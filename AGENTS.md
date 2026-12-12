@@ -19,3 +19,11 @@ Each subfolder has its own `AGENTS.md` with stack-specific rules and commands. R
 - When an API changes, update the backend, the app callers, and `docs/` together.
 - Never commit secrets. `.env` files stay local.
 - Write lasting architecture/API decisions into `docs/`.
+
+## Auto-commit
+
+- After every meaningful change (feature built, bug fixed, refactor, docs update), commit automatically without asking. One logical change per commit.
+- Before committing: run the affected folder's typecheck/lint and make sure it passes. Don't commit broken code.
+- Stage only the files for that change (no `git add -A` blindly). Never stage `.env*` (except `.env.example`) or other secrets.
+- Message format: short imperative summary, prefixed with scope, e.g. `app: add order details screen`, `backend: fix OTP expiry check`, `docs: document requests API`.
+- Commit only — do not push unless asked.
