@@ -1,0 +1,100 @@
+# Spare Setu API (v1)
+
+Base: `BETTER_AUTH_URL` (e.g. `http://localhost:3000`). All JSON. Money is **integer paise**. IDs are UUIDv7 strings.
+Design rationale: [Solution.md](./Solution.md). Auth and roles: [auth.md](./auth.md).
+
+## Conventions
+
+- **Auth:** Better Auth session (cookie or Expo bearer). The user's email must be verified, otherwise `403 EMAIL_NOT_VERIFIED`.
+- **Acting business:** send `X-Organization-Id: <orgId>`. If missing, the session's active organization is used; if there is none, `400 NO_ACTIVE_BUSINESS`.
+- **Errors:** `{ "error": { "code", "message", "details?", "requestId" } }`. Codes: `UNAUTHORIZED` 401, `FORBIDDEN` 403, `BUSINESS_NOT_VERIFIED` 403, `PROFILE_INCOMPLETE` 412, `NOT_FOUND` 404, `CONFLICT` 409, `VALIDATION`/`UNPROCESSABLE` 422, `HANDOVER_LOCKED` 423, `RATE_LIMITED` 429 (with `Retry-After`).
+- **Pagination:** `?limit=20&cursor=<id>` returns `{ items, nextCursor }`.
+
+Legend: 🔓 public · 👤 signed in · 🏭 acting as a business (role permission in brackets) · ✅ business must be verified · 🛡 staff
+
+## Auth (Better Auth) — `/api/auth/*`
+`POST sign-up/email`, `POST sign-in/email`, `POST sign-out`, `GET get-session`, `POST request-password-reset`, `POST reset-password`, `GET verify-email`, `POST send-verification-email`, `POST delete-user`.
+Team: `POST organization/set-active`, `POST organization/invite-member` (roles: owner, admin, procurement, maintenance, store_keeper, sales, viewer), `POST organization/accept-invitation`, `POST organization/update-member-role`, `POST organization/remove-member`.
+
+## Meta and catalog
+| | |
+|---|---|
+| 🔓 `GET /v1/meta/areas` | Industrial areas (`isLive` = launched) |
+| 🔓 `GET /v1/meta/categories` | Category tree with HSN hints (cached 5 min) |
+| 🔓 `GET /v1/meta/enums` | Display labels for conditions, urgencies, payment terms… |
+| 👤 `GET /v1/catalog/brands?q=` · 🏭 `POST /v1/catalog/brands` | Brand lookup / suggest |
+| 👤 `GET /v1/catalog/parts?q=&categoryId=&brandId=` | Fuzzy catalog search (PN trigram + aliases + full text) |
+| 👤 `GET /v1/catalog/parts/:id` · 🏭 `POST /v1/catalog/parts` | Part detail with aliases / suggest a part (unverified until staff verify) |
+
+## Businesses (KYB)
+| | |
+|---|---|
+| 👤 `POST /v1/businesses` | Register: creates the organization and profile. GSTIN is checksum-validated and unique, PAN is derived, phone is normalised to E.164. `acceptTerms: true` is required (consent is recorded). |
+| 👤 `GET /v1/businesses/mine` | My businesses with role and verification status |
+| 🏭 `GET /v1/businesses/me` | Full private profile, role, permissions, categories, brands, documents |
+| 🏭 `PATCH /v1/businesses/me` [business:update] | Changing legal fields on a verified business sends it back to `pending` |
+| 🏭 `PUT /v1/businesses/me/categories` · `PUT /me/brands` | What we deal in (drives request routing) |
+| 🏭 `POST /v1/businesses/me/documents` [business:submit_verification] | Attach an uploaded `verification_doc` |
+| 🏭 `POST /v1/businesses/me/verification` | Submit for review. Needs GST cert, or Udyam cert, or PAN + shop/factory licence. |
+| 🏭 `GET /v1/businesses/:id` | Public profile (masked GSTIN, no PAN, phone or email) |
+| 🏭 `GET /v1/businesses/me/members` · 🔓 `GET /v1/businesses/roles` | Team / role definitions |
+
+## Media (ImageKit)
+1. 🏭 `POST /v1/media/upload-auth { purpose }` returns `{ token, expire, signature, publicKey, urlEndpoint, folder, maxBytes, allowedMimeTypes, isPrivateFile }`
+2. Upload to ImageKit into `folder` (set `isPrivateFile` as returned).
+3. 🏭 `POST /v1/media { fileId, purpose }` verifies folder, type and size, then returns a `media_asset`.
+4. 👤 `GET /v1/media/:id/url` returns a URL. Private files get a signed URL (10 min), only for the owner business, the order counterparty, or staff.
+
+Purposes: `part_image`, `request_image`, `verification_doc`*, `business_logo`, `avatar`, `invoice`*, `import_file`*, `message_attachment`*, `dispute_evidence`* (* = private).
+
+## Inventory (seller)
+| | |
+|---|---|
+| 🏭 `GET /v1/inventory?q=&status=&stale=true` [inventory:read] | My stock |
+| 🏭 `POST /v1/inventory` [inventory:create] | Only `title` + `quantity` required. `rawPartNumber`, `brandText`, `unitPricePaise` (null = price on request), `gstRatePercent`, `partId`, `mediaIds`… are optional. |
+| 🏭 `PATCH /v1/inventory/:id` · `DELETE` | Quantity can't go below the reserved amount. Items with orders are archived, not deleted. |
+| 🏭 `POST /v1/inventory/confirm { ids? }` | "Still in stock": refreshes freshness |
+| 🏭 `POST /v1/inventory/import { filename, csv }` [inventory:import] | Loose-header CSV (≤20k rows). Up to 300 rows answers synchronously; larger files: poll `GET /v1/inventory/imports/:id` |
+| 🏭 `GET /v1/inventory/search?q=&partNumber=&radiusKm=&condition=&quantity=` | Verified stock nearby, ranked by score |
+
+## Requests (buyer ⇄ supplier)
+| | |
+|---|---|
+| 🏭 `POST /v1/requests` [request:create] | Returns `{ request, inStockNearby[] }` and broadcasts. Unverified buyers get up to 3 open requests. |
+| 🏭 `GET /v1/requests?status=` | My requests |
+| 🏭 `GET /v1/requests/:id` | Buyer view (with quotes and seller trust) **or** supplier view (no budget, no exact location; marks as seen) |
+| 🏭 `GET /v1/requests/:id/matches` | Live stock matches for my request |
+| 🏭 `PATCH /v1/requests/:id` · `POST /:id/widen { radiusKm }` · `POST /:id/cancel { reason }` | Edit / re-broadcast wider / cancel |
+| 🏭 `GET /v1/requests/incoming` [quote:read] | Supplier inbox: line-down first |
+| 🏭 `GET /v1/requests/nearby?radiusKm=&categoryId=` | Open requests near me that weren't routed to me |
+| 🏭 `POST /v1/requests/:id/decline { reason }` | "Don't have it" |
+
+## Quotes
+| | |
+|---|---|
+| 🏭✅ `POST /v1/requests/:id/quotes` [quote:create] | `partDescription, condition, quantity, unitPricePaise, fulfilmentMode, etaMinutes` plus optional `inventoryItemId, isEquivalent, gstRatePercent, deliveryFeePaise, warrantyDays, paymentTerms, validForHours`. One live quote per supplier per request. |
+| 🏭 `GET /v1/quotes/mine` · `POST /v1/quotes/:id/withdraw` | Supplier |
+| 🏭 `POST /v1/quotes/:id/accept { buyerPoNumber?, deliveryAddress? }` [purchase:accept_quote] | Returns `{ order, handoverCode }`. The **code is shown only once**; regenerate if lost. |
+| 🏭 `POST /v1/quotes/:id/reject { reason? }` [purchase:reject_quote] | |
+
+## Orders
+| | |
+|---|---|
+| 🏭 `POST /v1/orders { inventoryItemId, quantity, fulfilmentMode }` [purchase:place_order] | Buy a priced listing directly |
+| 🏭 `GET /v1/orders?side=buyer|seller&active=true` · `GET /v1/orders/:id` | Detail includes events, reviews, disputes and the counterparty's snapshot (phone revealed) |
+| 🏭 `POST /v1/orders/:id/status { status, note?, handoverCode? }` | Seller: `confirmed`, `ready_for_pickup`, `out_for_delivery`, `delivered` (requires the buyer's code, max 5 tries). Buyer: `completed`. Either side: `cancelled` (reason required). |
+| 🏭 `POST /v1/orders/:id/handover-code` [order:receive] | Buyer regenerates the code |
+| 🏭 `POST /v1/orders/:id/invoice { mediaId, invoiceNumber }` · `POST /:id/payment { paymentStatus }` | Seller attaches the GST invoice / records offline payment |
+| 🏭 `POST /v1/orders/:id/reviews { rating 1–5, … }` | After `completed`, once per side |
+| 🏭 `POST /v1/orders/:id/disputes { reason, description, evidenceMediaIds? }` | From `delivered` (within 48 h) or `completed` (≤7 days) |
+
+Lifecycle: `placed → confirmed → ready_for_pickup | out_for_delivery → delivered → completed`, with `cancelled` before delivery and `disputed → completed | cancelled` (staff decides). Delivered orders auto-complete after 48 h.
+
+## Messaging
+🏭 `GET /v1/threads` · `POST /v1/threads { requestId, sellerOrganizationId? }` (get-or-create) · `GET /v1/threads/:id/messages` · `POST /v1/threads/:id/messages { body?, mediaId? }`. Phone numbers and emails are rejected until an order exists.
+
+## Me
+👤 `GET /v1/me` · `POST /v1/me/legal/accept` · `GET /v1/me/notifications?unread=true` · `POST /v1/me/notifications/read` · `POST|DELETE /v1/me/push-tokens` · `POST /v1/me/reports` · `GET /v1/me/export` (DPDP data access) · 🏭 `GET /v1/me/dashboard`
+
+## Admin (staff) 🛡
+`GET /v1/admin/verifications?status=pending` (documents with signed URLs, risk flags) · `POST /v1/admin/businesses/:id/verification { decision: approve|reject|suspend|reinstate, note, documents[] }` · `POST /v1/admin/businesses/:id/brands/:brandId/authorisation` · `GET /v1/admin/disputes` · `POST /v1/admin/disputes/:id/resolve` · `GET /v1/admin/reports` · `POST /v1/admin/reports/:id` · `POST /v1/admin/categories` · `POST /v1/admin/parts/:id/verify` · `POST /v1/admin/brands/:id/verify` · `POST /v1/admin/areas` · `PATCH /v1/admin/areas/:id` · `GET /v1/admin/audit` · `GET /v1/admin/metrics?days=30` (minutes to first quote p50/p90, fill rate, GMV)

@@ -5,13 +5,33 @@
   "private": true,
   "scripts": {
     "dev": "bun --watch src/index.ts",
-    "start": "NODE_ENV=production bun src/index.ts",
+    "start": "NODE_ENV=production bun --env-file=.env.prod src/index.ts",
     "build": "bun build src/index.ts --target bun --outdir dist",
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "test": "bun test",
+    "test:e2e": "E2E=1 LOG_LEVEL=warn bun test",
+    "docker:up": "docker compose -f docker-compose.dev.yml up -d --wait",
+    "docker:down": "docker compose -f docker-compose.dev.yml down",
+    "docker:reset": "docker compose -f docker-compose.dev.yml down -v && docker compose -f docker-compose.dev.yml up -d --wait",
+    "docker:logs": "docker compose -f docker-compose.dev.yml logs -f",
+    "redis:cli": "docker compose -f docker-compose.dev.yml exec redis redis-cli",
+    "local:setup": "bun run docker:up && bun run db:migrate && bun run db:seed",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun src/scripts/migrate.ts",
+    "db:seed": "bun src/scripts/seed.ts",
+    "make-admin": "bun src/scripts/make-admin.ts",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "auth:generate": "bunx @better-auth/cli@latest generate --config src/lib/auth.ts --output src/db/schema/auth.ts -y",
+    "prod:check": "NODE_ENV=production bun --env-file=.env.prod -e \"await import('./src/config/env.ts'); console.log('.env.prod OK')\"",
+    "prod:migrate": "bun --env-file=.env.prod src/scripts/migrate.ts",
+    "prod:seed": "bun --env-file=.env.prod src/scripts/seed.ts",
+    "prod:make-admin": "bun --env-file=.env.prod src/scripts/make-admin.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^26.6.12",
+    "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
@@ -19,7 +39,11 @@
     "typescript": "^7"
   },
   "dependencies": {
-    "@elysia/node": "^1.4.7",
+    "@better-auth/expo": "^1.7.30",
+    "@elysiajs/cors": "^1.4.3",
+    "@neondatabase/serverless": "^1.2.2",
+    "better-auth": "^1.7.30",
+    "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32"
   }
 }

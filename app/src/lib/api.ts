@@ -1,0 +1,47 @@
+import { authClient } from "./auth-client";
+
+const baseURL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let activeOrgId: string | null = null;
+/** Acting business, sent as X-Organization-Id on every /v1 call. */
+export const setActiveOrg = (id: string | null) => {
+  activeOrgId = id;
+};
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown; query?: Record<string, string | number | boolean | undefined | null> } = {}): Promise<T> {
+  const qs = init.query
+    ? Object.entries(init.query)
+        .filter(([, v]) => v !== undefined && v !== null && v !== "")
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+        .join("&")
+    : "";
+  const cookie = await authClient.getCookie();
+  const res = await fetch(`${baseURL}${path}${qs ? `?${qs}` : ""}`, {
+    method: init.method ?? (init.body ? "POST" : "GET"),
+    // The session cookie comes from SecureStore (set below); keep iOS/Android cookie jars out of it.
+    credentials: "omit",
+    headers: {
+      Accept: "application/json",
+      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(cookie ? { Cookie: cookie } : {}),
+      ...(activeOrgId ? { "X-Organization-Id": activeOrgId } : {}),
+    },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) {
+    const e = data?.error;
+    throw new ApiError(res.status, e?.code ?? "HTTP_" + res.status, e?.message ?? "Something went wrong. Try again.");
+  }
+  return data as T;
+}

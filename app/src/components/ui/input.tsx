@@ -1,0 +1,43 @@
+import { useState } from "react";
+import { TextInput, View, type TextInputProps } from "react-native";
+import { useAppTheme } from "@/theme";
+import { Text } from "./text";
+
+export type InputProps = TextInputProps & { label?: string; error?: string };
+
+export function Input({ label, error, style, onFocus, onBlur, ...rest }: InputProps) {
+  const t = useAppTheme();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={{ gap: t.spacing.xs }}>
+      {label && <Text variant="label">{label}</Text>}
+      <TextInput
+        placeholderTextColor={t.colors.fieldPlaceholder}
+        selectionColor={t.colors.accent}
+        onFocus={(e) => (setFocused(true), onFocus?.(e))}
+        onBlur={(e) => (setFocused(false), onBlur?.(e))}
+        style={[
+          t.typography.body,
+          {
+            minHeight: 44,
+            paddingHorizontal: t.spacing.md,
+            paddingVertical: t.spacing.sm,
+            borderRadius: t.radius.md,
+            backgroundColor: t.colors.fieldBackground,
+            color: t.colors.fieldForeground,
+            borderWidth: 1.5,
+            borderColor: error ? t.colors.danger : focused ? t.colors.accent : t.colors.fieldBorder,
+            boxShadow: t.shadows.field,
+          },
+          style,
+        ]}
+        {...rest}
+      />
+      {error && (
+        <Text variant="caption" color="danger">
+          {error}
+        </Text>
+      )}
+    </View>
+  );
+}

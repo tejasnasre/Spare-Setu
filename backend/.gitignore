@@ -15,8 +15,11 @@ logs
 _.log
 report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
-# dotenv environment variable files
+# dotenv environment variable files — never commit. .env = local dev, .env.prod = production.
 .env
+.env.prod
+.env.*
+!.env.example
 .env.development.local
 .env.test.local
 .env.production.local
@@ -32,3 +35,4 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 # Finder (MacOS) folder config
 .DS_Store
+

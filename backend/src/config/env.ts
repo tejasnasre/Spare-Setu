@@ -1,0 +1,59 @@
+/**
+ * Validated environment. Fails fast at boot when required config is missing,
+ * so a misconfigured deploy never serves traffic.
+ */
+const isProd = process.env.NODE_ENV === "production";
+
+function required(name: string): string {
+  const v = process.env[name];
+  if (!v || !v.trim()) throw new Error(`Missing required env var: ${name}`);
+  return v.trim();
+}
+function optional(name: string, fallback = ""): string {
+  return process.env[name]?.trim() || fallback;
+}
+function list(name: string): string[] {
+  return optional(name)
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export const env = {
+  isProd,
+  port: Number(optional("PORT", "3000")),
+  databaseUrl: required("DATABASE_URL"),
+  authSecret: required("BETTER_AUTH_SECRET"),
+  authUrl: required("BETTER_AUTH_URL"),
+  corsOrigins: list("CORS_ORIGINS"),
+  trustedOrigins: list("TRUSTED_ORIGINS"),
+  /** Set when running behind a trusted reverse proxy / load balancer. */
+  trustProxy: optional("TRUST_PROXY") === "true",
+  redisUrl: optional("REDIS_URL"),
+  /** Dev only: Mailpit base URL (http://localhost:8025). Emails go there instead of Brevo. Ignored in production. */
+  mailCatcherUrl: isProd ? "" : optional("MAIL_CATCHER_URL"),
+  brevo: {
+    apiKey: optional("BREVO_API_KEY"),
+    senderEmail: optional("BREVO_SENDER_EMAIL", "no-reply@sparesetu.in"),
+    senderName: optional("BREVO_SENDER_NAME", "Spare Setu"),
+  },
+  imagekit: {
+    publicKey: optional("IMAGEKIT_PUBLIC_KEY"),
+    privateKey: optional("IMAGEKIT_PRIVATE_KEY"),
+    urlEndpoint: optional("IMAGEKIT_URL_ENDPOINT"),
+  },
+  /** Deep-link / web base used inside emails (verify email, reset password, invites). */
+  appUrl: optional("APP_URL", "sparesetu://"),
+  /** Current Terms of Service version users must accept. Bump to force re-acceptance. */
+  termsVersion: optional("TERMS_VERSION", "2026-12-01"),
+} as const;
+
+if (isProd) {
+  if (!/^https:\/\//.test(env.authUrl) || /localhost|127\.0\.0\.1/.test(env.authUrl)) {
+    throw new Error("BETTER_AUTH_URL must be the public https URL of the API in production (email links and cookies depend on it)");
+  }
+  if (process.env.NEON_LOCAL_PROXY) throw new Error("NEON_LOCAL_PROXY must not be set in production");
+  if (env.authSecret.length < 32) throw new Error("BETTER_AUTH_SECRET must be >= 32 chars in production");
+  if (!env.brevo.apiKey) throw new Error("BREVO_API_KEY is required in production");
+  if (!env.imagekit.privateKey) throw new Error("IMAGEKIT_PRIVATE_KEY is required in production");
+}

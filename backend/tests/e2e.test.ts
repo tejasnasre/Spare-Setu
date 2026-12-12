@@ -1,0 +1,232 @@
+/**
+ * End-to-end marketplace flow against a real Postgres (docker-compose.dev.yml).
+ * Skipped unless E2E=1. Run: E2E=1 bun test tests/e2e.test.ts
+ */
+import { beforeAll, describe, expect, test } from "bun:test";
+import { eq, inArray } from "drizzle-orm";
+import { makeGstin } from "./unit.test";
+
+const enabled = process.env.E2E === "1";
+const d = enabled ? describe : describe.skip;
+
+d("buyer finds a part, supplier quotes, order completes", async () => {
+  const { app } = await import("../src/index");
+  const { db } = await import("../src/db");
+  const S = await import("../src/db/schema");
+  const run = Date.now().toString(36);
+
+  const call = async (method: string, path: string, opts: { cookie?: string; org?: string; body?: unknown } = {}) => {
+    const res = await app.handle(
+      new Request(`http://localhost${path}`, {
+        method,
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3000",
+          ...(opts.cookie ? { cookie: opts.cookie } : {}),
+          ...(opts.org ? { "x-organization-id": opts.org } : {}),
+        },
+        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      }),
+    );
+    const text = await res.text();
+    let json: any = null;
+    try { json = JSON.parse(text); } catch { json = text; }
+    return { status: res.status, json, headers: res.headers };
+  };
+
+  const signUp = async (name: string, role?: string) => {
+    const email = `${name}-${run}@example.com`;
+    const r = await call("POST", "/api/auth/sign-up/email", { body: { email, password: "correct-horse-battery", name } });
+    expect(r.status).toBe(200);
+    await db.update(S.user).set({ emailVerified: true, ...(role ? { role } : {}) }).where(eq(S.user.email, email));
+    const s = await call("POST", "/api/auth/sign-in/email", { body: { email, password: "correct-horse-battery" } });
+    expect(s.status).toBe(200);
+    const cookie = s.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    return { email, cookie, id: s.json.user.id as string };
+  };
+
+  const randomPan = () => {
+    const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const r = (n: number) => Array.from({ length: n }, () => L[Math.floor(Math.random() * L.length)]).join("");
+    return `${r(3)}C${r(1)}${String(Math.floor(Math.random() * 9000) + 1000)}${r(1)}`;
+  };
+
+  const bizBody = (type: string, name: string, lat: number, lng: number) => ({
+    businessType: type,
+    legalName: `${name} Pvt Ltd`,
+    tradeName: name,
+    constitution: "private_limited",
+    gstin: makeGstin("27", randomPan()),
+    addressLine1: "Plot 12, MIDC Hingna",
+    city: "Nagpur",
+    district: "Nagpur",
+    pincode: "440016",
+    lat,
+    lng,
+    contactPhone: "98765 43210",
+    contactEmail: `${name.toLowerCase().replace(/\s/g, "")}@example.com`,
+    offersDelivery: true,
+    deliveryRadiusKm: 20,
+    acceptTerms: true,
+  });
+
+  let buyer: Awaited<ReturnType<typeof signUp>>, dealer: typeof buyer, staff: typeof buyer;
+  let buyerOrg: string, dealerOrg: string, itemId: string, requestId: string, quoteId: string, orderId: string, code: string;
+
+  beforeAll(async () => {
+    // Roles must be set before sign-in: sessions are cookie-cached for 5 minutes.
+    [buyer, dealer, staff] = [await signUp("buyer"), await signUp("dealer"), await signUp("staff", "admin")];
+  });
+
+  test("unauthenticated and unverified access is refused", async () => {
+    expect((await call("GET", "/v1/me")).status).toBe(401);
+    expect((await call("GET", "/v1/inventory", { cookie: buyer.cookie })).status).toBe(400); // no active business
+  });
+
+  test("register businesses with GSTIN validation", async () => {
+    const bad = await call("POST", "/v1/businesses", { cookie: buyer.cookie, body: { ...bizBody("manufacturer", "Bad Co", 21.1, 78.98), gstin: "27AAPFU0939F1ZX" } });
+    expect(bad.status).toBe(422);
+    const b = await call("POST", "/v1/businesses", { cookie: buyer.cookie, body: bizBody("manufacturer", "Vidarbha Castings", 21.1015, 78.9806) });
+    expect(b.status).toBe(201);
+    buyerOrg = b.json.organization.id;
+    expect(b.json.business.pan).toHaveLength(10);
+    expect(b.json.business.contactPhone).toBe("+919876543210");
+    const d2 = await call("POST", "/v1/businesses", { cookie: dealer.cookie, body: bizBody("dealer", "Hingna Bearing House", 21.11, 78.99) });
+    expect(d2.status).toBe(201);
+    dealerOrg = d2.json.organization.id;
+  });
+
+  test("staff RBAC: only verifiers can approve; approval flips status", async () => {
+    await db.update(S.businessProfile).set({ verificationStatus: "pending" }).where(inArray(S.businessProfile.organizationId, [buyerOrg, dealerOrg]));
+    expect((await call("POST", `/v1/admin/businesses/${dealerOrg}/verification`, { cookie: buyer.cookie, body: { decision: "approve" } })).status).toBe(403);
+    for (const org of [dealerOrg, buyerOrg]) {
+      const r = await call("POST", `/v1/admin/businesses/${org}/verification`, { cookie: staff.cookie, body: { decision: "approve" } });
+      expect(r.status).toBe(200);
+      expect(r.json.status).toBe("verified");
+    }
+  });
+
+  test("dealer lists stock manually and via messy CSV", async () => {
+    const r = await call("POST", "/v1/inventory", {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { title: "SKF bearing 6205 2RS", rawPartNumber: "6205-2RS", brandText: "SKF", quantity: 5, unitPricePaise: 45000, gstRatePercent: 18 },
+    });
+    expect(r.status).toBe(201);
+    expect(r.json.normalizedPartNumber).toBe("62052RS");
+    itemId = r.json.id;
+    const csv = 'Part No,Description,Qty,Make,Rate,UOM\nB-52,"V belt, B section",12,Fenner,"₹ 310.50",Nos\n,,,,\nE2E-X5ME1,Omron prox sensor,x,Omron,2400,pcs\n';
+    const imp = await call("POST", "/v1/inventory/import", { cookie: dealer.cookie, org: dealerOrg, body: { filename: "stock.csv", csv } });
+    expect(imp.status).toBe(202);
+    expect(imp.json.status).toBe("completed");
+    expect(imp.json.createdRows).toBe(1);
+    expect(imp.json.errors[0].message).toContain("quantity");
+  });
+
+  test("buyer posts a line-down request for the FAG equivalent and instantly sees nearby SKF stock", async () => {
+    const r = await call("POST", "/v1/requests", {
+      cookie: buyer.cookie, org: buyerOrg,
+      body: { title: "Bearing for conveyor drive", rawPartNumber: "6205-2RSR", brandText: "FAG", quantity: 2, urgency: "line_down", machineInfo: "Conveyor #3 tail pulley" },
+    });
+    expect(r.status).toBe(201);
+    requestId = r.json.request.id;
+    expect(r.json.request.code).toMatch(/^REQ-/);
+    const hit = r.json.inStockNearby.find((m: any) => m.itemId === itemId);
+    expect(hit).toBeTruthy();
+    expect(hit.textScore).toBeGreaterThanOrEqual(0.95); // matched through catalog cross-reference
+    expect(r.json.request.recipientsCount).toBeGreaterThanOrEqual(1);
+  });
+
+  test("supplier sees it in the inbox; budget and exact location are hidden", async () => {
+    const inbox = await call("GET", "/v1/requests/incoming", { cookie: dealer.cookie, org: dealerOrg });
+    expect(inbox.json.items.some((i: any) => i.id === requestId && i.reason === "stock_match")).toBe(true);
+    const det = await call("GET", `/v1/requests/${requestId}`, { cookie: dealer.cookie, org: dealerOrg });
+    expect(det.json.view).toBe("supplier");
+    expect(det.json.request.lat).toBeUndefined();
+    expect(det.json.request.maxBudgetPaise).toBeUndefined();
+    expect(det.json.buyer.gstinMasked).toContain("XXXX");
+  });
+
+  test("chat blocks phone numbers before an order", async () => {
+    const th = await call("POST", "/v1/threads", { cookie: dealer.cookie, org: dealerOrg, body: { requestId } });
+    expect(th.status).toBe(200);
+    const blocked = await call("POST", `/v1/threads/${th.json.id}/messages`, { cookie: dealer.cookie, org: dealerOrg, body: { body: "call me 9876543210" } });
+    expect(blocked.status).toBe(422);
+    const ok = await call("POST", `/v1/threads/${th.json.id}/messages`, { cookie: dealer.cookie, org: dealerOrg, body: { body: "SKF original, C3 clearance. Can be ready in 30 min." } });
+    expect(ok.status).toBe(201);
+  });
+
+  test("dealer quotes; condition rules enforced", async () => {
+    const bad = await call("POST", `/v1/requests/${requestId}/quotes`, {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { partDescription: "Used bearing", condition: "used_working", quantity: 2, unitPricePaise: 20000, fulfilmentMode: "pickup", etaMinutes: 30 },
+    });
+    expect(bad.status).toBe(422);
+    const q = await call("POST", `/v1/requests/${requestId}/quotes`, {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { inventoryItemId: itemId, partDescription: "SKF 6205-2RSH (equivalent of FAG 6205-2RSR)", partNumber: "6205-2RSH", brandText: "SKF", isEquivalent: true, condition: "new", quantity: 2, unitPricePaise: 45000, gstRatePercent: 18, fulfilmentMode: "seller_delivery", deliveryFeePaise: 10000, etaMinutes: 45, warrantyDays: 90 },
+    });
+    expect(q.status).toBe(201);
+    quoteId = q.json.id;
+    const dup = await call("POST", `/v1/requests/${requestId}/quotes`, {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { partDescription: "again", condition: "new", quantity: 1, unitPricePaise: 1, fulfilmentMode: "pickup", etaMinutes: 1 },
+    });
+    expect(dup.status).toBe(409); // one live quote per supplier
+  });
+
+  test("buyer accepts → order with GST, snapshots, stock reserved", async () => {
+    const a = await call("POST", `/v1/quotes/${quoteId}/accept`, { cookie: buyer.cookie, org: buyerOrg, body: { buyerPoNumber: "PO-778" } });
+    expect(a.status).toBe(201);
+    orderId = a.json.order.id;
+    code = a.json.handoverCode;
+    expect(code).toMatch(/^[0-9]{6}$/);
+    expect(a.json.order.handoverCodeHash).toBeUndefined();
+    expect(a.json.order.subtotalPaise).toBe(90000);
+    expect(a.json.order.cgstPaise + a.json.order.sgstPaise).toBe(18000); // (900+100) * 18%
+    expect(a.json.order.totalPaise).toBe(118000);
+    expect(a.json.order.sellerSnapshot.gstin).toHaveLength(15);
+    const [it] = await db.select().from(S.inventoryItem).where(eq(S.inventoryItem.id, itemId));
+    expect(it!.reservedQuantity).toBe(2);
+    const again = await call("POST", `/v1/quotes/${quoteId}/accept`, { cookie: buyer.cookie, org: buyerOrg, body: {} });
+    expect(again.status).toBe(409);
+  });
+
+  test("order lifecycle with handover code", async () => {
+    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: buyer.cookie, org: buyerOrg, body: { status: "confirmed" } })).status).toBe(403);
+    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "confirmed" } })).status).toBe(200);
+    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "completed" } })).status).toBe(409);
+    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "out_for_delivery" } })).status).toBe(200);
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "delivered", handoverCode: wrong } })).status).toBe(422);
+    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "delivered", handoverCode: code } })).status).toBe(200);
+    const [it] = await db.select().from(S.inventoryItem).where(eq(S.inventoryItem.id, itemId));
+    expect(it!.quantity).toBe(3);
+    expect(it!.reservedQuantity).toBe(0);
+    const done = await call("POST", `/v1/orders/${orderId}/status`, { cookie: buyer.cookie, org: buyerOrg, body: { status: "completed" } });
+    expect(done.status).toBe(200);
+    const det = await call("GET", `/v1/orders/${orderId}`, { cookie: buyer.cookie, org: buyerOrg });
+    expect(det.json.events.map((e: any) => e.toStatus)).toEqual(["placed", "confirmed", "out_for_delivery", "delivered", "completed"]);
+    expect(det.json.counterparty.phone).toBe("+919876543210");
+    const [req] = await db.select().from(S.partRequest).where(eq(S.partRequest.id, requestId));
+    expect(req!.status).toBe("fulfilled");
+  });
+
+  test("review updates seller reputation; one review per side", async () => {
+    const r = await call("POST", `/v1/orders/${orderId}/reviews`, { cookie: buyer.cookie, org: buyerOrg, body: { rating: 5, onTime: true, partAsDescribed: true, comment: "Line running in 1 hour!" } });
+    expect(r.status).toBe(201);
+    expect((await call("POST", `/v1/orders/${orderId}/reviews`, { cookie: buyer.cookie, org: buyerOrg, body: { rating: 1 } })).status).toBe(409);
+    const pub = await call("GET", `/v1/businesses/${dealerOrg}`, { cookie: buyer.cookie, org: buyerOrg });
+    expect(pub.json.rating).toEqual({ avg: 5, count: 1 });
+    expect(pub.json.ordersCompleted).toBe(1);
+    expect(pub.json.pan).toBeUndefined();
+  });
+
+  test("dashboard and admin metrics", async () => {
+    const dash = await call("GET", "/v1/me/dashboard", { cookie: dealer.cookie, org: dealerOrg });
+    expect(dash.status).toBe(200);
+    expect(dash.json.seller.activeListings).toBeGreaterThanOrEqual(2);
+    const m = await call("GET", "/v1/admin/metrics", { cookie: staff.cookie });
+    expect(m.status).toBe(200);
+    expect(m.json.minutesToFirstQuote.p50).not.toBeNull();
+  });
+});

@@ -1,0 +1,235 @@
+import type { ReactNode } from "react";
+import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { useAppTheme } from "@/theme";
+import { Badge, Button, Card, Icon, Text, type IconName } from "@/components/ui";
+import { ago, conditionLabels, eta, km, orderStatusLabels, rupees, urgencyLabels } from "@/lib/format";
+import type { Order, PartRequest, Quote, StockHit } from "@/lib/types";
+
+/** Big search field. Pass `onPress` to use it as a button that opens the Search tab. */
+export function SearchBar(props: { value?: string; onChangeText?: (v: string) => void; onSubmit?: () => void; onPress?: () => void; autoFocus?: boolean }) {
+  const t = useAppTheme();
+  const box = {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: t.spacing.sm,
+    height: 48,
+    paddingHorizontal: t.spacing.md,
+    borderRadius: t.radius.md,
+    backgroundColor: t.colors.fieldBackground,
+  };
+  if (props.onPress)
+    return (
+      <Pressable accessibilityRole="search" onPress={props.onPress} style={box}>
+        <Icon name="search" color="muted" size={20} />
+        <Text color="muted">Part number, name or brand</Text>
+      </Pressable>
+    );
+  return (
+    <View style={box}>
+      <Icon name="search" color="muted" size={20} />
+      <TextInput
+        style={[t.typography.body, { flex: 1, color: t.colors.fieldForeground }]}
+        placeholder="e.g. 6205-2RS, SKF bearing"
+        placeholderTextColor={t.colors.fieldPlaceholder}
+        selectionColor={t.colors.accent}
+        value={props.value}
+        onChangeText={props.onChangeText}
+        onSubmitEditing={props.onSubmit}
+        returnKeyType="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoFocus={props.autoFocus}
+      />
+      {!!props.value && (
+        <Pressable hitSlop={10} accessibilityLabel="Clear" onPress={() => props.onChangeText?.("")}>
+          <Icon name="close" color="muted" size={18} />
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <Text variant="heading">{title}</Text>
+      {action && (
+        <Pressable hitSlop={8} onPress={onAction}>
+          <Text variant="label" color="link">
+            {action}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, body, action, onAction }: { icon: IconName; title: string; body?: string; action?: string; onAction?: () => void }) {
+  const t = useAppTheme();
+  return (
+    <View style={{ alignItems: "center", gap: t.spacing.sm, paddingVertical: t.spacing["3xl"], paddingHorizontal: t.spacing.xl }}>
+      <Icon name={icon} size={40} color="muted" />
+      <Text variant="heading" style={{ textAlign: "center" }}>
+        {title}
+      </Text>
+      {body && (
+        <Text color="muted" style={{ textAlign: "center" }}>
+          {body}
+        </Text>
+      )}
+      {action && <Button title={action} onPress={onAction} style={{ marginTop: t.spacing.sm }} />}
+    </View>
+  );
+}
+
+export function Loading() {
+  const t = useAppTheme();
+  return <ActivityIndicator style={{ padding: t.spacing["2xl"] }} color={t.colors.accent} />;
+}
+
+export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  return (
+    <Card>
+      <Text color="danger">{error instanceof Error ? error.message : "Something went wrong."}</Text>
+      {onRetry && <Button title="Try again" size="sm" variant="secondary" onPress={onRetry} />}
+    </Card>
+  );
+}
+
+function Row({ children, onPress }: { children: ReactNode; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+      <Card>{children}</Card>
+    </Pressable>
+  );
+}
+
+function Meta({ items }: { items: (string | false | null | undefined)[] }) {
+  return (
+    <Text variant="caption" color="muted" numberOfLines={1}>
+      {items.filter(Boolean).join("  ·  ")}
+    </Text>
+  );
+}
+
+/** Product-style card for a stock listing. */
+export function StockCard({ hit, onPress }: { hit: StockHit; onPress?: () => void }) {
+  const t = useAppTheme();
+  const rating = Number(hit.sellerRating ?? 0);
+  return (
+    <Row onPress={onPress}>
+      <View style={{ flexDirection: "row", gap: t.spacing.md }}>
+        <View style={{ width: 56, height: 56, borderRadius: t.radius.md, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center" }}>
+          <Icon name="box" color="muted" />
+        </View>
+        <View style={{ flex: 1, gap: t.spacing.xxs }}>
+          <Text variant="label" numberOfLines={2}>
+            {hit.title}
+          </Text>
+          <Meta items={[hit.partNumber, conditionLabels[hit.condition] ?? hit.condition]} />
+          <Text variant="heading">{rupees(hit.unitPricePaise)}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
+        <Icon name="store" size={14} color="muted" />
+        <Text variant="caption" color="muted" style={{ flex: 1 }} numberOfLines={1}>
+          {hit.sellerName} · {km(hit.distanceKm)}
+          {hit.sellerRatingCount > 0 ? ` · ★ ${rating.toFixed(1)}` : ""}
+        </Text>
+        {hit.offersDelivery && <Badge label="Delivers" />}
+      </View>
+    </Row>
+  );
+}
+
+const urgencyTone = { line_down: "danger", urgent: "warning", planned: "default" } as const;
+const requestStatusTone: Record<string, "default" | "accent" | "success" | "warning" | "danger"> = {
+  open: "default",
+  quoted: "accent",
+  ordered: "success",
+  fulfilled: "success",
+  cancelled: "danger",
+  expired: "default",
+};
+
+export function RequestRow({ r, onPress }: { r: PartRequest; onPress?: () => void }) {
+  const t = useAppTheme();
+  return (
+    <Row onPress={onPress}>
+      <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "center" }}>
+        <Badge label={urgencyLabels[r.urgency]} tone={urgencyTone[r.urgency]} />
+        <Badge label={r.status === "quoted" ? `${r.quotesCount} offer${r.quotesCount === 1 ? "" : "s"}` : r.status} tone={requestStatusTone[r.status] ?? "default"} />
+        <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
+          {ago(r.createdAt)}
+        </Text>
+      </View>
+      <Text variant="label" numberOfLines={2}>
+        {r.title}
+      </Text>
+      <Meta items={[`${r.quantity} ${r.unit}`, r.rawPartNumber, r.brandText, r.code]} />
+    </Row>
+  );
+}
+
+export const orderTone = (s: string) =>
+  s === "completed" || s === "delivered" ? "success" : s === "cancelled" || s === "disputed" ? "danger" : s === "placed" ? "warning" : "accent";
+
+export function OrderRow({ o, onPress }: { o: Order; onPress?: () => void }) {
+  const t = useAppTheme();
+  const other = o.side === "buyer" ? o.sellerSnapshot : o.buyerSnapshot;
+  return (
+    <Row onPress={onPress}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+        <Badge label={orderStatusLabels[o.status] ?? o.status} tone={orderTone(o.status)} />
+        <Badge label={o.side === "buyer" ? "Bought" : "Sold"} />
+        <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
+          {ago(o.createdAt)}
+        </Text>
+      </View>
+      <Text variant="label" numberOfLines={2}>
+        {o.quantity} × {o.partSnapshot.description}
+      </Text>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <Meta items={[other.tradeName ?? other.legalName, o.code]} />
+        <Text variant="label">{rupees(o.totalPaise)}</Text>
+      </View>
+    </Row>
+  );
+}
+
+export function QuoteCard({ q, best, onAccept, accepting }: { q: Quote; best?: boolean; onAccept?: () => void; accepting?: boolean }) {
+  const t = useAppTheme();
+  return (
+    <Card style={best ? { borderWidth: 1.5, borderColor: t.colors.accent } : undefined}>
+      <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "center" }}>
+        {best && <Badge label="Fastest" tone="accent" />}
+        {q.isEquivalent && <Badge label="Equivalent part" tone="warning" />}
+        <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
+          {km(q.distanceKm)} away
+        </Text>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+        <View style={{ flex: 1, gap: t.spacing.xxs }}>
+          <Text variant="label" numberOfLines={2}>
+            {q.partDescription}
+          </Text>
+          <Meta items={[q.seller.name, conditionLabels[q.condition], q.warrantyDays ? `${q.warrantyDays}d warranty` : null]} />
+        </View>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text variant="heading">{rupees(q.unitPricePaise)}</Text>
+          <Text variant="caption" color="muted">
+            per unit + GST
+          </Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
+        <Icon name={q.fulfilmentMode === "pickup" ? "store" : "truck"} size={16} color="muted" />
+        <Text variant="caption" color="muted" style={{ flex: 1 }}>
+          {q.fulfilmentMode === "pickup" ? "Pickup" : "Delivery"} in {eta(q.etaMinutes)}
+        </Text>
+      </View>
+      {q.status === "submitted" && onAccept && <Button title={`Accept · ${q.quantity} for ${rupees(q.unitPricePaise * q.quantity)}`} loading={accepting} onPress={onAccept} />}
+      {q.status !== "submitted" && <Badge label={q.status} tone={q.status === "accepted" ? "success" : "default"} />}
+    </Card>
+  );
+}

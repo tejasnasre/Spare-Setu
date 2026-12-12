@@ -39,3 +39,10 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Reacticx components (MCP: `reacticx`)
+
+- Use the `reacticx` MCP server to look up and add components — but **do not pull in Reacticx components by default or wholesale**.
+- Add a Reacticx component only when it clearly improves UX for that specific screen (feedback, clarity, flow), not for decoration.
+- **Avoid shader / heavy GPU-based components** (Skia shaders, animated backgrounds, heavy blur/glow effects). Our users are on low/mid-range Android devices; these hurt frame rate, battery, and startup. Use them only if explicitly requested, and never in lists or frequently-mounted screens.
+- Prefer lightweight, Reanimated-based components; check the component's dependencies before adding it.
