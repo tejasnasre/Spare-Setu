@@ -5,7 +5,7 @@ import { signOut, useSession } from "@/lib/auth-client";
 import { useDashboard, useMyBusinesses } from "@/lib/queries";
 import { useSettingsStore, type ColorSchemePreference } from "@/stores";
 import { useAppTheme } from "@/theme";
-import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, Tabs, Text, type IconName } from "@/components/ui";
+import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, Text, type IconName } from "@/components/ui";
 import { initials, label } from "@/lib/format";
 
 export default function Account() {
@@ -44,19 +44,34 @@ export default function Account() {
       </List.Item>
     ));
 
+  const appearanceModes: { value: ColorSchemePreference; icon: IconName; title: string; subtitle: string }[] = [
+    { value: "system", icon: "contrast", title: "Match device", subtitle: "Follow your phone's light or dark setting" },
+    { value: "light", icon: "sun", title: "Light", subtitle: "Always light" },
+    { value: "dark", icon: "moon", title: "Dark", subtitle: "Always dark" },
+  ];
   const appearance = (
-    <View style={{ gap: t.spacing.sm }}>
-      <Text variant="label" color="muted">
-        Appearance
-      </Text>
-      <Tabs value={colorScheme} onValueChange={(v) => setColorScheme(v as ColorSchemePreference)}>
-        <Tabs.List>
-          <Tabs.Tab value="system">System</Tabs.Tab>
-          <Tabs.Tab value="light">Light</Tabs.Tab>
-          <Tabs.Tab value="dark">Dark</Tabs.Tab>
-        </Tabs.List>
-      </Tabs>
-    </View>
+    <List>
+      <List.Section>
+        <List.Section.Title>Appearance</List.Section.Title>
+        <List.Section.Content>
+          {appearanceModes.map((m) => {
+            const selected = colorScheme === m.value;
+            return (
+              <List.Item key={m.value} onPress={() => setColorScheme(m.value)}>
+                <List.Item.Icon>
+                  <Icon name={m.icon} size={20} color="muted" />
+                </List.Item.Icon>
+                <List.Item.Content>
+                  <List.Item.Title>{m.title}</List.Item.Title>
+                  <List.Item.Subtitle>{m.subtitle}</List.Item.Subtitle>
+                </List.Item.Content>
+                {selected ? <Icon name="check" size={22} color="accent" /> : null}
+              </List.Item>
+            );
+          })}
+        </List.Section.Content>
+      </List.Section>
+    </List>
   );
 
   if (!session)
