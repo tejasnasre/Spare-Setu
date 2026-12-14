@@ -97,6 +97,20 @@
       "skillPath": "plugins/expo/skills/expo-upgrade/SKILL.md",
       "source": "expo/skills",
       "sourceType": "github"
+    },
+    "react-native-executorch": {
+      "commit": "c8b363de4d580361a6f477184d43d742ae8b2f46",
+      "computedHash": "99809014b842ee0728f94758c5e862ad12c5b90cc6ce154501adc2a97b3ea038",
+      "skillPath": "skills/react-native-executorch/SKILL.md",
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
+    },
+    "react-native-vision-camera": {
+      "commit": "d774c5108c38ecf33dd9ecef5c55ee699ce268d0",
+      "computedHash": "04062fe8d2dfdb32f67bbed1e1fefb07492cf3e5b5c6d450e60ad5ecabc28edb",
+      "skillPath": "skills/react-native-vision-camera/SKILL.md",
+      "source": "margelo/react-native-skills",
+      "sourceType": "github"
     }
   },
   "version": 2
