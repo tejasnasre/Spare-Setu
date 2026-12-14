@@ -13,6 +13,7 @@ import { ordersModule } from "./modules/orders";
 import { messagingModule } from "./modules/messaging";
 import { meModule } from "./modules/me";
 import { adminModule } from "./modules/admin";
+import { browseModule } from "./modules/browse";
 import { startJobs } from "./jobs/sweeper";
 import { pool } from "./db";
 import { log } from "./lib/logger";
@@ -48,6 +49,7 @@ export const app = new Elysia({ serve: { maxRequestBodySize: 6 * 1024 * 1024 } }
       rateLimitStore: cache?.ok ? "redis" : "memory",
     };
   })
+  .use(browseModule)
   .use(metaModule)
   .use(catalogModule)
   .use(businessModule)

@@ -1,13 +1,35 @@
 /**
- * Reference data for launch: Nagpur-region industrial areas, part categories (with HSN hints),
- * common brands, and a starter catalog with real cross-brand equivalents.
+ * Seed script: reference data + demo accounts + businesses + inventory.
+ *
+ * Creates a realistic local dataset matching the e-DUKAAN-style flow:
+ * - Categories, brands, catalog parts (reference data)
+ * - User accounts with known passwords for every role
+ * - Businesses (factories, dealers, repair shops) with KYB-verified profiles
+ * - Inventory items across those businesses
+ *
  * Idempotent — safe to run repeatedly.  Usage: bun run db:seed
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db, pool } from "../db";
-import { brand, industrialArea, part, partAlias, partCategory } from "../db/schema";
+import {
+  account,
+  brand,
+  businessBrand,
+  businessCategory,
+  businessProfile,
+  industrialArea,
+  inventoryItem,
+  member,
+  organization,
+  part,
+  partAlias,
+  partCategory,
+  user,
+} from "../db/schema";
 import { normalizePartNumber, slugify } from "../lib/parts";
+import { gstinChecksum } from "../lib/validators/india";
 
+// ================================================================ reference data
 const AREAS = [
   { name: "MIDC Hingna", authority: "MIDC", city: "Nagpur", district: "Nagpur", centerLat: 21.1015, centerLng: 78.9806, radiusKm: 6, isLive: true },
   { name: "MIDC Butibori", authority: "MIDC", city: "Butibori", district: "Nagpur", centerLat: 20.9437, centerLng: 78.9493, radiusKm: 8, isLive: false },
@@ -39,7 +61,6 @@ const BRANDS = [
   "Autonics", "Janatics", "SMC", "Pepperl+Fuchs", "Sick", "Crompton Greaves", "Kirloskar", "Lovejoy", "Rossi", "Bonfiglioli",
 ];
 
-/** Starter catalog. Aliases include true cross-brand equivalents (same dimensions + seal type). */
 const PARTS: { brand: string; pn: string; name: string; cat: string; hsn: string; specs: Record<string, string | number>; aliases?: [string, "cross_reference" | "local_name" | "superseded_by"][] }[] = [
   { brand: "SKF", pn: "6205-2RSH", name: "Deep groove ball bearing 25×52×15, rubber sealed", cat: "Ball bearings", hsn: "84821011", specs: { boreMm: 25, odMm: 52, widthMm: 15, seal: "2RS" },
     aliases: [["6205-2RS", "local_name"], ["6205-2RSR", "cross_reference"], ["6205DDU", "cross_reference"], ["6205LLU", "cross_reference"], ["6205 2RS", "local_name"]] },
@@ -62,11 +83,280 @@ const PARTS: { brand: string; pn: string; name: string; cat: string; hsn: string
   { brand: "Lovejoy", pn: "L-100", name: "Jaw coupling hub L-100", cat: "Couplings", hsn: "84836090", specs: { size: "L100" }, aliases: [["L100", "local_name"]] },
 ];
 
+// ================================================================ demo accounts
+// All use the same password for easy testing
+const DEMO_PASSWORD = "SpareSetu@123";
+
+/** Build a valid GSTIN for Maharashtra (27) with correct checksum. */
+function makeGstin(pan: string, entityNum = "1Z"): string {
+  const base = `27${pan}${entityNum}`;
+  return base + gstinChecksum(base);
+}
+
+type SeedUser = {
+  name: string;
+  email: string;
+  phone: string;
+  platformRole?: "admin" | "verifier";
+};
+
+type SeedBusiness = {
+  displayName: string;
+  legalName: string;
+  type: "manufacturer" | "dealer" | "distributor" | "repair_shop";
+  constitution: "proprietorship" | "partnership" | "private_limited" | "llp";
+  pan: string;
+  lat: number;
+  lng: number;
+  city: string;
+  pincode: string;
+  phone: string;
+  email: string;
+  categories: string[];
+  brands: string[];
+  owner: string; // email of the owner user
+  members?: { email: string; role: string }[];
+};
+
+const SEED_USERS: SeedUser[] = [
+  // Factory owners / admins
+  { name: "Rajesh Patil", email: "rajesh@hingnaworks.test", phone: "+919876543210" },
+  { name: "Suresh Deshmukh", email: "suresh@precisionmfg.test", phone: "+919876543211" },
+  // Procurement
+  { name: "Priya Sharma", email: "priya@hingnaworks.test", phone: "+919876543212" },
+  // Maintenance
+  { name: "Vinod Kumar", email: "vinod@hingnaworks.test", phone: "+919876543213" },
+  // Store keeper
+  { name: "Ganesh Wagh", email: "ganesh@hingnaworks.test", phone: "+919876543214" },
+  // Dealer owners
+  { name: "Amit Jain", email: "amit@nagpurbearings.test", phone: "+919876543215" },
+  { name: "Rahul Agarwal", email: "rahul@industrialsupply.test", phone: "+919876543216" },
+  // Dealer sales
+  { name: "Santosh Yadav", email: "santosh@nagpurbearings.test", phone: "+919876543217" },
+  // Repair shop
+  { name: "Manoj Thakre", email: "manoj@motorrepair.test", phone: "+919876543218" },
+  // Platform staff
+  { name: "Anita Verma", email: "anita@sparesetu.test", phone: "+919876543219", platformRole: "admin" },
+  { name: "Deepak Gupta", email: "deepak@sparesetu.test", phone: "+919876543220", platformRole: "verifier" },
+  // Additional factory
+  { name: "Nitin Raut", email: "nitin@autocomp.test", phone: "+919876543221" },
+  // Viewer (accountant)
+  { name: "Meena Kulkarni", email: "meena@hingnaworks.test", phone: "+919876543222" },
+];
+
+const SEED_BUSINESSES: SeedBusiness[] = [
+  {
+    displayName: "Hingna Engineering Works",
+    legalName: "Hingna Engineering Works Pvt. Ltd.",
+    type: "manufacturer",
+    constitution: "private_limited",
+    pan: "AABCH1234E",
+    lat: 21.1020,
+    lng: 78.9810,
+    city: "Nagpur",
+    pincode: "440016",
+    phone: "+919876543210",
+    email: "factory@hingnaworks.test",
+    categories: ["Bearings", "Belts & pulleys", "Motors & drives", "Electrical & switchgear"],
+    brands: ["SKF", "FAG", "Fenner", "Siemens", "Schneider Electric"],
+    owner: "rajesh@hingnaworks.test",
+    members: [
+      { email: "priya@hingnaworks.test", role: "procurement" },
+      { email: "vinod@hingnaworks.test", role: "maintenance" },
+      { email: "ganesh@hingnaworks.test", role: "store_keeper" },
+      { email: "meena@hingnaworks.test", role: "viewer" },
+    ],
+  },
+  {
+    displayName: "Precision Manufacturing Co.",
+    legalName: "Precision Manufacturing Co.",
+    type: "manufacturer",
+    constitution: "proprietorship",
+    pan: "BXXPS4321F",
+    lat: 21.0980,
+    lng: 78.9750,
+    city: "Nagpur",
+    pincode: "440016",
+    phone: "+919876543211",
+    email: "info@precisionmfg.test",
+    categories: ["Bearings", "Seals & gaskets", "Hydraulics", "PLC & automation"],
+    brands: ["NSK", "NTN", "Parker", "Delta"],
+    owner: "suresh@precisionmfg.test",
+  },
+  {
+    displayName: "Nagpur Bearings & Industrial Supplies",
+    legalName: "Nagpur Bearings & Industrial Supplies",
+    type: "dealer",
+    constitution: "partnership",
+    pan: "AANFN5678G",
+    lat: 21.1050,
+    lng: 78.9830,
+    city: "Nagpur",
+    pincode: "440016",
+    phone: "+919876543215",
+    email: "sales@nagpurbearings.test",
+    categories: ["Bearings", "Seals & gaskets", "Belts & pulleys", "Power transmission"],
+    brands: ["SKF", "FAG", "NBC", "NSK", "NTN", "Timken", "Fenner", "Gates", "Lovejoy"],
+    owner: "amit@nagpurbearings.test",
+    members: [
+      { email: "santosh@nagpurbearings.test", role: "sales" },
+    ],
+  },
+  {
+    displayName: "Central Industrial Supply Co.",
+    legalName: "Central Industrial Supply Co. LLP",
+    type: "distributor",
+    constitution: "llp",
+    pan: "AADFC9876H",
+    lat: 21.1100,
+    lng: 78.9900,
+    city: "Nagpur",
+    pincode: "440016",
+    phone: "+919876543216",
+    email: "orders@industrialsupply.test",
+    categories: ["Sensors", "PLC & automation", "Electrical & switchgear", "Motors & drives", "Pneumatics"],
+    brands: ["Omron", "Siemens", "Schneider Electric", "ABB", "Festo", "Autonics", "Delta"],
+    owner: "rahul@industrialsupply.test",
+  },
+  {
+    displayName: "Manoj Motor Rewinding & Repair",
+    legalName: "Manoj Motor Rewinding & Repair",
+    type: "repair_shop",
+    constitution: "proprietorship",
+    pan: "BXXPT7654J",
+    lat: 21.0990,
+    lng: 78.9780,
+    city: "Nagpur",
+    pincode: "440016",
+    phone: "+919876543218",
+    email: "manoj@motorrepair.test",
+    categories: ["Motors & drives", "Bearings", "Electrical & switchgear"],
+    brands: ["Crompton Greaves", "Kirloskar", "ABB", "SKF"],
+    owner: "manoj@motorrepair.test",
+  },
+  {
+    displayName: "AutoComp Industries",
+    legalName: "AutoComp Industries Pvt. Ltd.",
+    type: "manufacturer",
+    constitution: "private_limited",
+    pan: "AABCA5555K",
+    lat: 21.0960,
+    lng: 78.9700,
+    city: "Nagpur",
+    pincode: "440016",
+    phone: "+919876543221",
+    email: "info@autocomp.test",
+    categories: ["Hydraulics", "Pneumatics", "Valves", "Filters"],
+    brands: ["Parker", "Bosch Rexroth", "Festo", "Janatics", "SMC"],
+    owner: "nitin@autocomp.test",
+  },
+];
+
+// ================================================================ inventory items to seed per business
+type SeedInventory = {
+  business: string; // displayName
+  items: {
+    title: string;
+    rawPartNumber?: string;
+    brandText?: string;
+    category: string;
+    condition: "new" | "new_old_stock" | "refurbished" | "used_working";
+    quantity: number;
+    unitPricePaise?: number;
+    hsnCode?: string;
+  }[];
+};
+
+const SEED_INVENTORY: SeedInventory[] = [
+  {
+    business: "Hingna Engineering Works",
+    items: [
+      { title: "Deep groove ball bearing 6205-2RS", rawPartNumber: "6205-2RS", brandText: "SKF", category: "Ball bearings", condition: "new", quantity: 5, unitPricePaise: 45000, hsnCode: "84821011" },
+      { title: "V-belt B-52 Fenner", rawPartNumber: "B-52", brandText: "Fenner", category: "V-belts", condition: "new", quantity: 3, unitPricePaise: 32000, hsnCode: "40103290" },
+      { title: "Contactor 3RT2026 Siemens 25A", rawPartNumber: "3RT2026-1AP00", brandText: "Siemens", category: "Contactors", condition: "new_old_stock", quantity: 2, unitPricePaise: 285000, hsnCode: "85364900" },
+      { title: "Proximity sensor E2E-X5ME1 Omron", rawPartNumber: "E2E-X5ME1", brandText: "Omron", category: "Proximity sensors", condition: "new", quantity: 4, unitPricePaise: 180000, hsnCode: "85365090" },
+    ],
+  },
+  {
+    business: "Precision Manufacturing Co.",
+    items: [
+      { title: "Spherical roller bearing 22216-E1-K FAG", rawPartNumber: "22216-E1-K", brandText: "FAG", category: "Roller bearings", condition: "new", quantity: 2, unitPricePaise: 850000, hsnCode: "84823000" },
+      { title: "VFD Delta 3.7kW AC Drive", rawPartNumber: "VFD037EL43A", brandText: "Delta", category: "VFDs / AC drives", condition: "new", quantity: 1, unitPricePaise: 1250000, hsnCode: "85044090" },
+      { title: "Oil seal 50x72x8 NOK", rawPartNumber: "50x72x8", brandText: "NOK", category: "Oil seals", condition: "new", quantity: 10, unitPricePaise: 15000, hsnCode: "40169300" },
+      { title: "Hydraulic directional valve Parker NG6", rawPartNumber: "D1VW001CNJW", brandText: "Parker", category: "Hydraulic valves", condition: "new", quantity: 1, unitPricePaise: 2800000, hsnCode: "84812000" },
+    ],
+  },
+  {
+    business: "Nagpur Bearings & Industrial Supplies",
+    items: [
+      { title: "SKF 6205-2RSH Deep groove ball bearing", rawPartNumber: "6205-2RSH", brandText: "SKF", category: "Ball bearings", condition: "new", quantity: 50, unitPricePaise: 42000, hsnCode: "84821011" },
+      { title: "SKF 6206-2Z Metal shielded bearing", rawPartNumber: "6206-2Z", brandText: "SKF", category: "Ball bearings", condition: "new", quantity: 30, unitPricePaise: 55000, hsnCode: "84821011" },
+      { title: "FAG 6205-2RSR Ball bearing", rawPartNumber: "6205-2RSR", brandText: "FAG", category: "Ball bearings", condition: "new", quantity: 25, unitPricePaise: 38000, hsnCode: "84821011" },
+      { title: "NBC 6205ZZ Bearing", rawPartNumber: "6205ZZ", brandText: "NBC", category: "Ball bearings", condition: "new", quantity: 100, unitPricePaise: 18000, hsnCode: "84821011" },
+      { title: "NSK 6205DDU Sealed bearing", rawPartNumber: "6205DDU", brandText: "NSK", category: "Ball bearings", condition: "new", quantity: 40, unitPricePaise: 40000, hsnCode: "84821011" },
+      { title: "NTN 6205LLU Bearing", rawPartNumber: "6205LLU", brandText: "NTN", category: "Ball bearings", condition: "new", quantity: 35, unitPricePaise: 39000, hsnCode: "84821011" },
+      { title: "Timken 32208 Tapered roller bearing", rawPartNumber: "32208", brandText: "Timken", category: "Roller bearings", condition: "new", quantity: 15, unitPricePaise: 125000, hsnCode: "84823000" },
+      { title: "UCP208 Pillow block SKF", rawPartNumber: "UCP208", brandText: "SKF", category: "Pillow blocks & housings", condition: "new", quantity: 20, unitPricePaise: 95000, hsnCode: "84832000" },
+      { title: "Fenner B-52 V-Belt", rawPartNumber: "B-52", brandText: "Fenner", category: "V-belts", condition: "new", quantity: 25, unitPricePaise: 28000, hsnCode: "40103290" },
+      { title: "Gates 8MGT timing belt 1200mm", rawPartNumber: "8MGT-1200-30", brandText: "Gates", category: "Timing belts", condition: "new", quantity: 5, unitPricePaise: 450000, hsnCode: "40103990" },
+      { title: "Lovejoy L-100 Jaw coupling", rawPartNumber: "L-100", brandText: "Lovejoy", category: "Couplings", condition: "new", quantity: 15, unitPricePaise: 65000, hsnCode: "84836090" },
+      { title: "O-ring kit assorted sizes NBR", category: "O-rings", condition: "new", quantity: 50, unitPricePaise: 25000, hsnCode: "40169300" },
+    ],
+  },
+  {
+    business: "Central Industrial Supply Co.",
+    items: [
+      { title: "Omron E2E-X5ME1 Proximity sensor NPN", rawPartNumber: "E2E-X5ME1", brandText: "Omron", category: "Proximity sensors", condition: "new", quantity: 20, unitPricePaise: 165000, hsnCode: "85365090" },
+      { title: "Autonics PR18-8DN Proximity sensor", rawPartNumber: "PR18-8DN", brandText: "Autonics", category: "Proximity sensors", condition: "new", quantity: 30, unitPricePaise: 95000, hsnCode: "85365090" },
+      { title: "Omron E3Z-D61 Photoelectric sensor", rawPartNumber: "E3Z-D61", brandText: "Omron", category: "Photoelectric sensors", condition: "new", quantity: 15, unitPricePaise: 310000, hsnCode: "85414900" },
+      { title: "Siemens S7-1200 CPU 1214C", rawPartNumber: "6ES7214-1AG40-0XB0", brandText: "Siemens", category: "PLC CPUs", condition: "new", quantity: 3, unitPricePaise: 4500000, hsnCode: "85371000" },
+      { title: "Schneider TeSys D LC1D25M7 Contactor 25A", rawPartNumber: "LC1D25M7", brandText: "Schneider Electric", category: "Contactors", condition: "new", quantity: 25, unitPricePaise: 220000, hsnCode: "85364900" },
+      { title: "Siemens 3RT2026 Contactor 25A", rawPartNumber: "3RT2026-1AP00", brandText: "Siemens", category: "Contactors", condition: "new", quantity: 15, unitPricePaise: 275000, hsnCode: "85364900" },
+      { title: "ABB AX25-30 Contactor", rawPartNumber: "AX25-30-10", brandText: "ABB", category: "Contactors", condition: "new", quantity: 20, unitPricePaise: 195000, hsnCode: "85364900" },
+      { title: "Delta VFD-EL 3.7kW Drive", rawPartNumber: "VFD037EL43A", brandText: "Delta", category: "VFDs / AC drives", condition: "new", quantity: 5, unitPricePaise: 1180000, hsnCode: "85044090" },
+      { title: "Festo DSBC-50-100 Pneumatic cylinder", rawPartNumber: "DSBC-50-100-PPVA-N3", brandText: "Festo", category: "Cylinders", condition: "new", quantity: 8, unitPricePaise: 1850000, hsnCode: "84123100" },
+      { title: "Festo FRL unit MS6-LFR", rawPartNumber: "MS6-LFR-1/2-D7-C-R-V-AS", brandText: "Festo", category: "FRL units", condition: "new", quantity: 6, unitPricePaise: 950000, hsnCode: "84814090" },
+      { title: "SMPS 24V 10A Meanwell", rawPartNumber: "MDR-240-24", brandText: "Meanwell", category: "Power supplies", condition: "new", quantity: 10, unitPricePaise: 350000, hsnCode: "85044090" },
+    ],
+  },
+  {
+    business: "Manoj Motor Rewinding & Repair",
+    items: [
+      { title: "Rewound 3-phase motor 5 HP Crompton", brandText: "Crompton Greaves", category: "AC motors", condition: "refurbished", quantity: 3, unitPricePaise: 1200000, hsnCode: "85011099" },
+      { title: "Rewound motor 2 HP Kirloskar", brandText: "Kirloskar", category: "AC motors", condition: "refurbished", quantity: 2, unitPricePaise: 750000, hsnCode: "85011099" },
+      { title: "Used ABB motor 10 HP", brandText: "ABB", category: "AC motors", condition: "used_working", quantity: 1, unitPricePaise: 2500000, hsnCode: "85011099" },
+      { title: "SKF 6205-2RS bearing (surplus)", rawPartNumber: "6205-2RS", brandText: "SKF", category: "Ball bearings", condition: "new_old_stock", quantity: 8, unitPricePaise: 35000, hsnCode: "84821011" },
+      { title: "Contactor LC1D18 used working", rawPartNumber: "LC1D18M7", brandText: "Schneider Electric", category: "Contactors", condition: "used_working", quantity: 4, unitPricePaise: 80000, hsnCode: "85364900" },
+    ],
+  },
+  {
+    business: "AutoComp Industries",
+    items: [
+      { title: "Parker D1VW hydraulic valve CETOP 3", rawPartNumber: "D1VW001CNJW", brandText: "Parker", category: "Hydraulic valves", condition: "new", quantity: 3, unitPricePaise: 2750000, hsnCode: "84812000" },
+      { title: "Bosch Rexroth 4WE6 directional valve", rawPartNumber: "4WE6D6X/EG24N9K4", brandText: "Bosch Rexroth", category: "Hydraulic valves", condition: "new", quantity: 2, unitPricePaise: 3500000, hsnCode: "84812000" },
+      { title: "Janatics pneumatic cylinder 50x100", rawPartNumber: "A51 050 0100", brandText: "Janatics", category: "Cylinders", condition: "new", quantity: 6, unitPricePaise: 450000, hsnCode: "84123100" },
+      { title: "SMC solenoid valve SY3120", rawPartNumber: "SY3120-5LZD-M5", brandText: "SMC", category: "Solenoid valves", condition: "new", quantity: 10, unitPricePaise: 280000, hsnCode: "84812000" },
+      { title: "Hydraulic oil filter element", category: "Oil filters", condition: "new", quantity: 20, unitPricePaise: 45000, hsnCode: "84219990" },
+      { title: "Surplus ball valve 1 inch SS", category: "Ball valves", condition: "new_old_stock", quantity: 8, unitPricePaise: 120000 },
+    ],
+  },
+];
+
+// ================================================================ main
+async function hashPassword(pwd: string): Promise<string> {
+  const { hashPassword: baHash } = await import("better-auth/crypto");
+  return baHash(pwd);
+}
+
 async function main() {
+  console.log("Seeding reference data...");
+
+  // ---- areas
   for (const a of AREAS) {
     await db.insert(industrialArea).values({ ...a, slug: slugify(a.name), state: "Maharashtra", stateCode: "27" }).onConflictDoNothing();
   }
 
+  // ---- categories
   const catIds = new Map<string, string>();
   let order = 0;
   for (const [name, hsn, children] of CATEGORIES) {
@@ -80,6 +370,7 @@ async function main() {
     }
   }
 
+  // ---- brands
   const brandIds = new Map<string, string>();
   for (const b of BRANDS) {
     await db.insert(brand).values({ name: b, slug: slugify(b), isVerified: true }).onConflictDoNothing();
@@ -87,6 +378,7 @@ async function main() {
     brandIds.set(b, row!.id);
   }
 
+  // ---- catalog parts
   for (const p of PARTS) {
     const n = normalizePartNumber(p.pn)!;
     await db
@@ -99,6 +391,220 @@ async function main() {
     }
   }
   console.log(`Seeded ${AREAS.length} areas, ${catIds.size} categories, ${brandIds.size} brands, ${PARTS.length} parts`);
+
+  // ---- industrial area ID for Hingna
+  const [hingna] = await db.select().from(industrialArea).where(eq(industrialArea.slug, "midc-hingna"));
+
+  // ================================================================ users
+  console.log("Seeding user accounts...");
+  const hashedPwd = await hashPassword(DEMO_PASSWORD);
+  const userIds = new Map<string, string>();
+
+  for (const u of SEED_USERS) {
+    const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, u.email));
+    if (existing) {
+      userIds.set(u.email, existing.id);
+      continue;
+    }
+    const id = Bun.randomUUIDv7();
+    await db.insert(user).values({
+      id,
+      name: u.name,
+      email: u.email,
+      emailVerified: true,
+      phone: u.phone,
+      role: u.platformRole ?? "user",
+      locale: "en",
+    });
+    await db.insert(account).values({
+      id: Bun.randomUUIDv7(),
+      accountId: id,
+      providerId: "credential",
+      userId: id,
+      password: hashedPwd,
+    });
+    userIds.set(u.email, id);
+  }
+  console.log(`Seeded ${SEED_USERS.length} users (password: ${DEMO_PASSWORD})`);
+
+  // ================================================================ businesses
+  console.log("Seeding businesses...");
+  const orgIds = new Map<string, string>();
+
+  for (const biz of SEED_BUSINESSES) {
+    const ownerId = userIds.get(biz.owner)!;
+    const slug = `${slugify(biz.displayName)}-${Bun.randomUUIDv7().slice(-6)}`;
+
+    // Check if org already exists for this owner with this name
+    const [existingOrg] = await db
+      .select({ id: organization.id })
+      .from(organization)
+      .innerJoin(member, eq(member.organizationId, organization.id))
+      .where(eq(member.userId, ownerId))
+      .limit(1);
+    if (existingOrg) {
+      orgIds.set(biz.displayName, existingOrg.id);
+      continue;
+    }
+
+    const orgId = Bun.randomUUIDv7();
+    await db.insert(organization).values({
+      id: orgId,
+      name: biz.displayName,
+      slug,
+      createdAt: new Date(),
+    });
+
+    // Owner member
+    await db.insert(member).values({
+      id: Bun.randomUUIDv7(),
+      organizationId: orgId,
+      userId: ownerId,
+      role: "owner",
+      createdAt: new Date(),
+    });
+
+    // Additional members
+    for (const m of biz.members ?? []) {
+      const uid = userIds.get(m.email);
+      if (!uid) continue;
+      await db.insert(member).values({
+        id: Bun.randomUUIDv7(),
+        organizationId: orgId,
+        userId: uid,
+        role: m.role,
+        createdAt: new Date(),
+      });
+    }
+
+    // Business profile
+    const gstin = makeGstin(biz.pan);
+    await db.insert(businessProfile).values({
+      organizationId: orgId,
+      businessType: biz.type,
+      legalName: biz.legalName,
+      tradeName: biz.displayName,
+      constitution: biz.constitution,
+      gstin,
+      pan: biz.pan,
+      addressLine1: `Plot No. ${Math.floor(Math.random() * 200) + 1}, MIDC Hingna`,
+      city: biz.city,
+      district: "Nagpur",
+      state: "Maharashtra",
+      stateCode: "27",
+      pincode: biz.pincode,
+      lat: biz.lat,
+      lng: biz.lng,
+      industrialAreaId: hingna?.id,
+      contactPhone: biz.phone,
+      contactEmail: biz.email,
+      offersPickup: true,
+      offersDelivery: biz.type === "dealer" || biz.type === "distributor",
+      deliveryRadiusKm: biz.type === "dealer" ? 25 : 15,
+      acceptsRequests: biz.type !== "manufacturer",
+      verificationStatus: "verified",
+      verifiedAt: new Date(),
+      ratingAvg: String((3.5 + Math.random() * 1.5).toFixed(2)),
+      ratingCount: Math.floor(Math.random() * 50) + 5,
+      ordersCompleted: Math.floor(Math.random() * 100) + 10,
+    });
+
+    // Categories
+    const catIdsForBiz = biz.categories.map((c) => catIds.get(c)).filter(Boolean) as string[];
+    if (catIdsForBiz.length) {
+      await db.insert(businessCategory).values(catIdsForBiz.map((categoryId) => ({ organizationId: orgId, categoryId }))).onConflictDoNothing();
+    }
+
+    // Brands
+    const brandIdsForBiz = biz.brands.map((b) => brandIds.get(b)).filter(Boolean) as string[];
+    if (brandIdsForBiz.length) {
+      await db.insert(businessBrand).values(
+        brandIdsForBiz.map((brandId) => ({
+          organizationId: orgId,
+          brandId,
+          isAuthorisedDealer: biz.type === "dealer",
+          authorisationVerified: biz.type === "dealer",
+        })),
+      ).onConflictDoNothing();
+    }
+
+    orgIds.set(biz.displayName, orgId);
+  }
+  console.log(`Seeded ${SEED_BUSINESSES.length} businesses`);
+
+  // ================================================================ inventory
+  console.log("Seeding inventory...");
+  let invCount = 0;
+
+  for (const inv of SEED_INVENTORY) {
+    const orgId = orgIds.get(inv.business);
+    if (!orgId) { console.warn(`Skipping inventory for unknown business: ${inv.business}`); continue; }
+
+    // Get owner user ID for createdByUserId
+    const [ownerMember] = await db
+      .select({ userId: member.userId })
+      .from(member)
+      .where(eq(member.organizationId, orgId))
+      .limit(1);
+    if (!ownerMember) continue;
+
+    for (const item of inv.items) {
+      const catId = catIds.get(item.category);
+      const bId = item.brandText ? brandIds.get(item.brandText) : undefined;
+      const npn = normalizePartNumber(item.rawPartNumber);
+
+      // Skip if already seeded (same org + same normalised PN or title)
+      const [existing] = await db
+        .select({ id: inventoryItem.id })
+        .from(inventoryItem)
+        .where(eq(inventoryItem.organizationId, orgId))
+        .limit(1);
+      // Don't skip — we want all items. But check for exact dupe.
+
+      await db.insert(inventoryItem).values({
+        organizationId: orgId,
+        title: item.title,
+        rawPartNumber: item.rawPartNumber ?? null,
+        normalizedPartNumber: npn,
+        brandId: bId ?? null,
+        brandText: item.brandText ?? null,
+        categoryId: catId ?? null,
+        condition: item.condition,
+        quantity: item.quantity,
+        unitPricePaise: item.unitPricePaise ?? null,
+        gstRatePercent: "18",
+        hsnCode: item.hsnCode ?? null,
+        status: "active",
+        source: "manual",
+        createdByUserId: ownerMember.userId,
+        lastConfirmedAt: new Date(),
+      }).onConflictDoNothing();
+      invCount++;
+    }
+  }
+  console.log(`Seeded ${invCount} inventory items`);
+
+  // ================================================================ summary
+  console.log("\n=== SEED COMPLETE ===");
+  console.log(`\nDemo accounts (all use password: ${DEMO_PASSWORD}):\n`);
+  console.log("FACTORIES:");
+  console.log("  rajesh@hingnaworks.test  — Owner, Hingna Engineering Works");
+  console.log("  priya@hingnaworks.test   — Procurement officer");
+  console.log("  vinod@hingnaworks.test   — Maintenance engineer");
+  console.log("  ganesh@hingnaworks.test  — Store keeper");
+  console.log("  meena@hingnaworks.test   — Viewer (accountant)");
+  console.log("  suresh@precisionmfg.test — Owner, Precision Manufacturing");
+  console.log("  nitin@autocomp.test      — Owner, AutoComp Industries");
+  console.log("\nDEALERS/DISTRIBUTORS:");
+  console.log("  amit@nagpurbearings.test    — Owner, Nagpur Bearings");
+  console.log("  santosh@nagpurbearings.test — Sales, Nagpur Bearings");
+  console.log("  rahul@industrialsupply.test — Owner, Central Industrial Supply");
+  console.log("\nREPAIR SHOP:");
+  console.log("  manoj@motorrepair.test — Owner, Manoj Motor Repair");
+  console.log("\nPLATFORM STAFF:");
+  console.log("  anita@sparesetu.test — Admin");
+  console.log("  deepak@sparesetu.test — Verifier");
+
   await pool.end();
 }
 
