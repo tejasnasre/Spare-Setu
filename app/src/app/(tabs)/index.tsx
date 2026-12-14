@@ -51,16 +51,26 @@ export default function Home() {
             )}
           </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="search"
-          onPress={() => router.push("/search")}
-          style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: 48, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
-        >
-          <Icon name="search" color="muted" size={20} />
-          <Text color="muted" style={{ flex: 1 }}>
-            Part number, name or brand
-          </Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+          <Pressable
+            accessibilityRole="search"
+            onPress={() => router.push("/search")}
+            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: 48, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+          >
+            <Icon name="search" color="muted" size={20} />
+            <Text color="muted" style={{ flex: 1 }}>
+              Part number, name or brand
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan text from a photo"
+            onPress={() => router.push("/ocr")}
+            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+          >
+            <Icon name="scan" size={22} color="muted" />
+          </Pressable>
+        </View>
         <LocationRow />
       </View>
 

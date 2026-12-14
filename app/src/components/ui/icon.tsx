@@ -15,6 +15,7 @@ const icons = {
   truck: { ios: "truck.box", android: "local_shipping" },
   bolt: { ios: "bolt.fill", android: "bolt" },
   camera: { ios: "camera", android: "photo_camera" },
+  scan: { ios: "text.viewfinder", android: "document_scanner" },
   mic: { ios: "mic", android: "mic" },
   pin: { ios: "mappin.and.ellipse", android: "location_on" },
   verified: { ios: "checkmark.seal.fill", android: "verified" },

@@ -67,6 +67,7 @@ function Gate() {
           <Stack.Screen name="orders/[id]" />
           <Stack.Screen name="camera" />
           <Stack.Screen name="audio" />
+          <Stack.Screen name="ocr" />
         </Stack.Protected>
       </Stack>
     </>
