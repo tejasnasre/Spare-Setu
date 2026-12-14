@@ -795,3 +795,15 @@ export const auditLog = pgTable(
   },
   (t) => [index().on(t.organizationId, t.createdAt), index().on(t.entityType, t.entityId), index().on(t.actorUserId, t.createdAt)],
 );
+
+/** Anonymous search queries — powers "trending searches". No user id is stored. */
+export const searchLog = pgTable(
+  "search_log",
+  {
+    id: id(),
+    query: text().notNull(),
+    resultCount: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt)],
+);

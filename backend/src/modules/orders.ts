@@ -36,6 +36,16 @@ const STATUS_COPY: Record<string, string> = {
   disputed: "A dispute was raised",
 };
 
+function notifySellerOfOrder(o: OrderRow) {
+  void notifyOrg(o.sellerOrganizationId, { order: ["fulfil"] }, {
+    type: "order.placed",
+    title: `🎉 Order ${o.code} placed`,
+    body: `${o.quantity} × ${o.partSnapshot.description} — confirm it now`,
+    data: { orderId: o.id },
+    email: { subject: `New order ${o.code} on Spare Setu`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/orders/${o.id}`, ctaLabel: "Confirm order" },
+  });
+}
+
 export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] })
   .use(http)
   .use(context)
@@ -79,13 +89,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
     "/",
     async ({ body, biz, user, ip, set }) => {
       const { order: o, handoverCode } = await buyListing({ ...body, buyerOrgId: biz.id, userId: user.id });
-      void notifyOrg(o.sellerOrganizationId, { order: ["fulfil"] }, {
-        type: "order.placed",
-        title: `🎉 Order ${o.code} placed`,
-        body: `${o.quantity} × ${o.partSnapshot.description} — confirm it now`,
-        data: { orderId: o.id },
-        email: { subject: `New order ${o.code} on Spare Setu`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/orders/${o.id}`, ctaLabel: "Confirm order" },
-      });
+      notifySellerOfOrder(o);
       await audit({ actorUserId: user.id, organizationId: biz.id, action: "order.placed", entityType: "order", entityId: o.id, ip, meta: { direct: true } });
       set.status = 201;
       return { order: present(o, biz.id), handoverCode };
@@ -97,6 +101,50 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
         inventoryItemId: Id,
         quantity: t.Integer({ minimum: 1, maximum: 100000 }),
         fulfilmentMode: FulfilmentT,
+        buyerPoNumber: t.Optional(t.String({ maxLength: 60 })),
+        deliveryAddress: t.Optional(t.String({ maxLength: 400 })),
+      }),
+    },
+  )
+
+  /**
+   * Check out a cart: one order per line (orders are single-listing). Each line is its own
+   * transaction, so one sold-out line doesn't block the rest; failures come back per line.
+   */
+  .post(
+    "/checkout",
+    async ({ body, biz, user, ip, set }) => {
+      const placed: { inventoryItemId: string; order: ReturnType<typeof present>; handoverCode: string }[] = [];
+      const failed: { inventoryItemId: string; error: string }[] = [];
+      for (const line of body.lines) {
+        try {
+          const { order: o, handoverCode } = await buyListing({
+            ...line,
+            buyerOrgId: biz.id,
+            userId: user.id,
+            buyerPoNumber: body.buyerPoNumber,
+            deliveryAddress: body.deliveryAddress,
+          });
+          notifySellerOfOrder(o);
+          placed.push({ inventoryItemId: line.inventoryItemId, order: present(o, biz.id), handoverCode });
+        } catch (e) {
+          failed.push({ inventoryItemId: line.inventoryItemId, error: e instanceof Error ? e.message : "Could not place order" });
+        }
+      }
+      if (placed.length) {
+        await audit({ actorUserId: user.id, organizationId: biz.id, action: "order.checkout", entityType: "order", entityId: placed[0]!.order.id, ip, meta: { orderIds: placed.map((p) => p.order.id), failed: failed.length } });
+      }
+      set.status = placed.length ? 201 : 422;
+      return { placed, failed };
+    },
+    {
+      business: { can: { purchase: ["place_order"] } },
+      rateLimit: { max: 10, windowSec: 600, scope: "order.checkout" },
+      body: t.Object({
+        lines: t.Array(
+          t.Object({ inventoryItemId: Id, quantity: t.Integer({ minimum: 1, maximum: 100000 }), fulfilmentMode: FulfilmentT }),
+          { minItems: 1, maxItems: 30 },
+        ),
         buyerPoNumber: t.Optional(t.String({ maxLength: 60 })),
         deliveryAddress: t.Optional(t.String({ maxLength: 400 })),
       }),

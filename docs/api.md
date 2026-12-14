@@ -26,6 +26,24 @@ Team: `POST organization/set-active`, `POST organization/invite-member` (roles: 
 | 👤 `GET /v1/catalog/parts?q=&categoryId=&brandId=` | Fuzzy catalog search (PN trigram + aliases + full text) |
 | 👤 `GET /v1/catalog/parts/:id` · 🏭 `POST /v1/catalog/parts` | Part detail with aliases / suggest a part (unverified until staff verify) |
 
+## Browse (public, no login) — `/v1/browse/*`
+Guests can browse, search, view items and price a cart. Login is required only at checkout, for requests and quotes.
+
+| | |
+|---|---|
+| 🔓 `GET /categories` | Category tree with `itemCount` (live listings, children included) |
+| 🔓 `GET /brands?q=` | Brand lookup |
+| 🔓 `GET /suggest?q=` | Autocomplete: `[{ type: category\|brand\|query, id, label, partNumber? }]` |
+| 🔓 `GET /trending` | Top search terms from the last 14 days (`string[]`) |
+| 🔓 `GET /search?q=&…filters` | Ranked search over live listings (PN exact/fuzzy, aliases via catalog, full text, brand) |
+| 🔓 `GET /items?…filters` | Listings by category (parent includes children), brand or seller |
+| 🔓 `GET /items/:id?lat=&lng=` | Detail: item + media, catalog part, seller, `otherSellers` (same part, cheapest first), `similar` (same category) |
+| 🔓 `POST /cart/price { lines: [{ inventoryItemId, quantity }] }` | Re-prices a device-local cart, grouped by seller. Per-line `issue`: `unavailable`, `out_of_stock`, `insufficient_stock`, `below_min_order`, `price_on_request`. GST is an estimate until checkout. |
+| 🔓 `GET /featured` | Home: `newArrivals`, `surplusDeals`, `topSellers`, `popularBrands` |
+
+**List filters** (`/search`, `/items`): `categoryId`, `brandId`, `sellerId`, `condition`, `sellerType`, `verifiedOnly`, `pricedOnly`, `priceMinPaise`, `priceMaxPaise`, `lat`+`lng` (adds `distanceKm`), `sort=relevance|newest|price_asc|price_desc|nearest`, `limit` (≤50), `cursor`.
+These lists can be sorted by price or distance, so their `cursor` is an **offset** string. Response: `{ items, total, sort, nextCursor }`. Every listing row has `thumbUrl`.
+
 ## Businesses (KYB)
 | | |
 |---|---|
@@ -81,6 +99,7 @@ Purposes: `part_image`, `request_image`, `verification_doc`*, `business_logo`, `
 | | |
 |---|---|
 | 🏭 `POST /v1/orders { inventoryItemId, quantity, fulfilmentMode }` [purchase:place_order] | Buy a priced listing directly |
+| 🏭 `POST /v1/orders/checkout { lines: [{ inventoryItemId, quantity, fulfilmentMode }], buyerPoNumber?, deliveryAddress? }` [purchase:place_order] | Cart checkout: one order per line, each in its own transaction. Returns `{ placed: [{ inventoryItemId, order, handoverCode }], failed: [{ inventoryItemId, error }] }`; 201 if any line was placed, else 422. |
 | 🏭 `GET /v1/orders?side=buyer|seller&active=true` · `GET /v1/orders/:id` | Detail includes events, reviews, disputes and the counterparty's snapshot (phone revealed) |
 | 🏭 `POST /v1/orders/:id/status { status, note?, handoverCode? }` | Seller: `confirmed`, `ready_for_pickup`, `out_for_delivery`, `delivered` (requires the buyer's code, max 5 tries). Buyer: `completed`. Either side: `cancelled` (reason required). |
 | 🏭 `POST /v1/orders/:id/handover-code` [order:receive] | Buyer regenerates the code |
