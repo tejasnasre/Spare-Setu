@@ -619,7 +619,7 @@ async function main() {
       provider: "external",
       providerFileId: fileId,
       filePath: `/seed/${fileId}.png`,
-      url: `https://placehold.co/600x600/1a1a2e/eaeaea?text=${label}`,
+      url: `https://placehold.co/600x600/f4f4f5/52525b/png?text=${label}`,
       mimeType: "image/png",
       sizeBytes: 0,
       width: 600,
