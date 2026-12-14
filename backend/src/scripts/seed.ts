@@ -31,6 +31,7 @@ import {
 } from "../db/schema";
 import { normalizePartNumber, slugify } from "../lib/parts";
 import { gstinChecksum } from "../lib/validators/india";
+import { SEED_IMAGES } from "./seed-images";
 
 // ================================================================ reference data
 const AREAS = [
@@ -594,36 +595,63 @@ async function main() {
   console.log(`Linked ${linked.rowCount ?? 0} listings to catalog parts`);
 
   // ================================================================ media for inventory
+  // Real factory/parts photos per category (./seed-images.ts). Existing seed
+  // placeholders (placehold.co) are updated in place; real uploads are kept.
   console.log("Seeding inventory media...");
-  let mediaCount = 0;
+  let mediaInserted = 0;
+  let mediaUpdated = 0;
 
-  const allItems = await db.select({ id: inventoryItem.id, title: inventoryItem.title, organizationId: inventoryItem.organizationId }).from(inventoryItem);
+  const allItems = await db
+    .select({ id: inventoryItem.id, title: inventoryItem.title, organizationId: inventoryItem.organizationId, category: partCategory.name })
+    .from(inventoryItem)
+    .leftJoin(partCategory, eq(inventoryItem.categoryId, partCategory.id))
+    .orderBy(inventoryItem.id);
 
+  const poolCursor = new Map<string, number>();
   for (const item of allItems) {
-    // Check if media already exists
-    const [existing] = await db.select({ mediaId: inventoryMedia.mediaId }).from(inventoryMedia).where(eq(inventoryMedia.inventoryItemId, item.id)).limit(1);
-    if (existing) continue;
+    const pool = item.category ? SEED_IMAGES[item.category] : undefined;
+    if (!pool?.length) continue;
+    const seen = poolCursor.get(item.category!) ?? 0;
+    poolCursor.set(item.category!, seen + 1);
+    const image = pool[seen % pool.length]!;
+    const fileId = `seed-${item.id}`;
+    const filePath = `/seed/${fileId}.jpg`;
+
+    const [existing] = await db
+      .select({ mediaId: inventoryMedia.mediaId, url: mediaAsset.url, filePath: mediaAsset.filePath })
+      .from(inventoryMedia)
+      .innerJoin(mediaAsset, eq(inventoryMedia.mediaId, mediaAsset.id))
+      .where(eq(inventoryMedia.inventoryItemId, item.id))
+      .limit(1);
+
+    if (existing) {
+      const isSeedPlaceholder = existing.url.includes("placehold.co") || existing.filePath.startsWith("/seed/");
+      if (!isSeedPlaceholder || existing.url === image.url) continue;
+      await db
+        .update(mediaAsset)
+        .set({ url: image.url, filePath, mimeType: "image/jpeg", width: image.width, height: image.height })
+        .where(eq(mediaAsset.id, existing.mediaId));
+      mediaUpdated++;
+      continue;
+    }
 
     // Get owner for this org
     const [ownerMember] = await db.select({ userId: member.userId }).from(member).where(eq(member.organizationId, item.organizationId)).limit(1);
     if (!ownerMember) continue;
 
-    const label = encodeURIComponent(item.title.slice(0, 30));
     const mediaId = Bun.randomUUIDv7();
-    const fileId = `seed-${mediaId}`;
-
     await db.insert(mediaAsset).values({
       id: mediaId,
       ownerUserId: ownerMember.userId,
       organizationId: item.organizationId,
       provider: "external",
       providerFileId: fileId,
-      filePath: `/seed/${fileId}.png`,
-      url: `https://placehold.co/600x600/f4f4f5/52525b/png?text=${label}`,
-      mimeType: "image/png",
+      filePath,
+      url: image.url,
+      mimeType: "image/jpeg",
       sizeBytes: 0,
-      width: 600,
-      height: 600,
+      width: image.width,
+      height: image.height,
       purpose: "part_image",
       isPrivate: false,
     });
@@ -633,9 +661,9 @@ async function main() {
       mediaId,
       sortOrder: 0,
     });
-    mediaCount++;
+    mediaInserted++;
   }
-  console.log(`Seeded ${mediaCount} media assets`);
+  console.log(`Seeded ${mediaInserted} media assets, updated ${mediaUpdated} placeholders`);
 
   // ================================================================ trending searches
   const [logRow] = await db.select({ n: sql<number>`count(*)::int` }).from(searchLog);
