@@ -58,6 +58,7 @@ function Gate() {
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="product/[id]" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="scan" options={{ animation: "fade" }} />
           <Stack.Screen name="ocr" />
         </Stack.Protected>
         <Stack.Protected guard={!viewer.signedIn}>

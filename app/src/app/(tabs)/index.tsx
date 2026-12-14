@@ -64,6 +64,14 @@ export default function Home() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Scan a part barcode or QR code"
+            onPress={() => router.push("/scan")}
+            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+          >
+            <Icon name="qr" size={22} color="muted" />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Scan text from a photo"
             onPress={() => router.push("/ocr")}
             style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}

@@ -75,6 +75,17 @@ export default function Search() {
             )}
           </View>
         )}
+        {!scoped && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan a barcode or QR code"
+            hitSlop={6}
+            onPress={() => router.push("/scan")}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+          >
+            <Icon name="qr" size={20} color="muted" />
+          </Pressable>
+        )}
       </View>
 
       {submitted ? (

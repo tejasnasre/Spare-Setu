@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
+import { router } from "expo-router";
 import { models, useOpticalCharacterRecognizer, type OcrDetection } from "react-native-executorch";
 import { Button, Card, Icon, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { pickOcrImage, type OcrImage } from "@/lib/ocr";
@@ -207,6 +208,15 @@ export default function OcrScreen() {
                     </Text>
                   </View>
                   {copied === index ? <Icon name="check" size={18} color="success" /> : <Text variant="caption" color="muted">Copy</Text>}
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Search for ${line.text}`}
+                    hitSlop={8}
+                    onPress={() => router.push({ pathname: "/search", params: { q: line.text } })}
+                    style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: t.radius.full, backgroundColor: t.colors.fieldBackground }}
+                  >
+                    <Icon name="search" size={16} color="muted" />
+                  </Pressable>
                 </Pressable>
               ))}
             </View>

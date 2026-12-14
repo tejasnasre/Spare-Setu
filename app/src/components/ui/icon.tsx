@@ -16,6 +16,7 @@ const icons = {
   bolt: { ios: "bolt.fill", android: "bolt" },
   camera: { ios: "camera", android: "photo_camera" },
   scan: { ios: "text.viewfinder", android: "document_scanner" },
+  qr: { ios: "qrcode.viewfinder", android: "qr_code_scanner" },
   mic: { ios: "mic", android: "mic" },
   pin: { ios: "mappin.and.ellipse", android: "location_on" },
   verified: { ios: "checkmark.seal.fill", android: "verified" },

@@ -1,6 +1,6 @@
 # Camera — VisionCamera v5
 
-Packages (installed with `bun add`): `react-native-vision-camera` 5.x, `react-native-nitro-modules`, `react-native-nitro-image`. v5 is built on Nitro Modules. It needs a development build (prebuild), not Expo Go.
+Packages (installed with `bun add`): `react-native-vision-camera` 5.x, `react-native-vision-camera-barcode-scanner`, `react-native-nitro-modules`, `react-native-nitro-image`. v5 is built on Nitro Modules. It needs a development build (prebuild), not Expo Go.
 
 - No config plugin. Permissions are set directly in `app/app.json`: iOS `NSCameraUsageDescription` / `NSMicrophoneUsageDescription` in `ios.infoPlist`, Android `CAMERA` / `RECORD_AUDIO` in `android.permissions`.
 - Screen: `app/src/app/camera.tsx` (route `/camera`, linked from home):

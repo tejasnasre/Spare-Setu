@@ -1,19 +1,11 @@
 import { useEffect, useState } from "react";
-import { AppState, Linking, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import { Stack, useIsFocused } from "expo-router";
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from "react-native-vision-camera";
 import { Button, Screen, Text } from "@/components/ui";
+import { useAppActive } from "@/lib/use-app-active";
 import { useAppTheme } from "@/theme";
-
-function useAppActive() {
-  const [active, setActive] = useState(AppState.currentState === "active");
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => setActive(s === "active"));
-    return () => sub.remove();
-  }, []);
-  return active;
-}
 
 export default function CameraScreen() {
   const t = useAppTheme();
