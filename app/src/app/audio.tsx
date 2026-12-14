@@ -51,7 +51,7 @@ export default function AudioScreen() {
   };
 
   return (
-    <Screen style={{ gap: 16 }}>
+    <Screen edges={["bottom"]} style={{ gap: 16 }}>
       <Stack.Screen options={{ title: "Voice note" }} />
       {denied && (
         <Card>

@@ -77,7 +77,7 @@ export default function Onboarding() {
   }
 
   return (
-    <Screen scroll style={{ gap: t.spacing.lg }}>
+    <Screen scroll edges={["bottom"]} style={{ gap: t.spacing.lg }}>
       <Text color="muted">One step before you can buy or sell. Takes about a minute.</Text>
       <View style={{ gap: t.spacing.sm }}>
         <Text variant="label">You are a</Text>

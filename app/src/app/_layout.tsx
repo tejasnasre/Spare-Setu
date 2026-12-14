@@ -50,14 +50,14 @@ function Gate() {
         }}
       >
         <Stack.Protected guard={needsBusiness}>
-          <Stack.Screen name="onboarding" options={{ title: "Your business" }} />
+          <Stack.Screen name="onboarding" options={{ title: "Your business", headerTransparent: false, headerStyle: { backgroundColor: t.colors.background } }} />
         </Stack.Protected>
         <Stack.Protected guard={!needsBusiness}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="search" options={{ headerShown: false, animation: "fade" }} />
           <Stack.Screen name="category/[id]" options={{ title: "" }} />
           <Stack.Screen name="product/[id]" options={{ title: "" }} />
-          <Stack.Screen name="account" options={{ title: "Account" }} />
+          <Stack.Screen name="account" options={{ title: "Account", headerTransparent: false, headerStyle: { backgroundColor: t.colors.background } }} />
         </Stack.Protected>
         <Stack.Protected guard={!viewer.signedIn}>
           <Stack.Screen name="sign-in" options={{ presentation: "modal", headerShown: false }} />
@@ -66,7 +66,7 @@ function Gate() {
           <Stack.Screen name="requests/[id]" options={{ title: "Request" }} />
           <Stack.Screen name="orders/[id]" options={{ title: "Order" }} />
           <Stack.Screen name="camera" options={{ headerShown: false }} />
-          <Stack.Screen name="audio" options={{ title: "Voice note" }} />
+          <Stack.Screen name="audio" options={{ title: "Voice note", headerTransparent: false, headerStyle: { backgroundColor: t.colors.background } }} />
         </Stack.Protected>
       </Stack>
     </>

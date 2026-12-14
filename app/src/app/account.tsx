@@ -61,7 +61,7 @@ export default function Account() {
 
   if (!session)
     return (
-      <Screen scroll style={{ gap: t.spacing.xl }}>
+      <Screen scroll edges={["bottom"]} style={{ gap: t.spacing.xl }}>
         <View style={{ gap: t.spacing.sm }}>
           <Text variant="title">Welcome</Text>
           <Text color="muted">Browse freely. Sign in to order, post requests, and sell your spare stock.</Text>
@@ -72,7 +72,7 @@ export default function Account() {
     );
 
   return (
-    <Screen scroll style={{ gap: t.spacing.xl }}>
+    <Screen scroll edges={["bottom"]} style={{ gap: t.spacing.xl }}>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <Avatar size={56}>

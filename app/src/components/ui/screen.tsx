@@ -1,14 +1,16 @@
 import { ScrollView, View, type ViewProps } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
 
-export type ScreenProps = ViewProps & { scroll?: boolean; padded?: boolean };
+export type ScreenProps = ViewProps & { scroll?: boolean; padded?: boolean; edges?: Edge[] };
 
-export function Screen({ scroll, padded = true, style, children, ...rest }: ScreenProps) {
+// Screens under a native stack header pass edges={["bottom"]}: the navigator already
+// insets content below the header, so a top safe-area here would double-count it.
+export function Screen({ scroll, padded = true, edges = ["top", "bottom"], style, children, ...rest }: ScreenProps) {
   const t = useAppTheme();
   const inner = [{ flexGrow: 1, padding: padded ? t.spacing.lg : 0 }, style];
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.background }} edges={["top", "bottom"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.background }} edges={edges}>
       {scroll ? (
         <ScrollView contentContainerStyle={inner} keyboardShouldPersistTaps="handled">
           {children}
