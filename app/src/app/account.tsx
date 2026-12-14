@@ -5,14 +5,14 @@ import { signOut, useSession } from "@/lib/auth-client";
 import { useDashboard, useMyBusinesses } from "@/lib/queries";
 import { useSettingsStore, type ColorSchemePreference } from "@/stores";
 import { useAppTheme } from "@/theme";
-import { Avatar, Badge, ConfirmDialog, Icon, List, Screen, Tabs, Text, type IconName } from "@/components/ui";
+import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, Tabs, Text, type IconName } from "@/components/ui";
 import { initials, label } from "@/lib/format";
 
 export default function Account() {
   const t = useAppTheme();
   const { data: session } = useSession();
-  const biz = useMyBusinesses(true);
-  const dash = useDashboard();
+  const biz = useMyBusinesses(!!session);
+  const dash = useDashboard(!!session && !!biz.data?.length);
   const colorScheme = useSettingsStore((s) => s.colorScheme);
   const setColorScheme = useSettingsStore((s) => s.setColorScheme);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -44,9 +44,35 @@ export default function Account() {
       </List.Item>
     ));
 
+  const appearance = (
+    <View style={{ gap: t.spacing.sm }}>
+      <Text variant="label" color="muted">
+        Appearance
+      </Text>
+      <Tabs value={colorScheme} onValueChange={(v) => setColorScheme(v as ColorSchemePreference)}>
+        <Tabs.List>
+          <Tabs.Tab value="system">System</Tabs.Tab>
+          <Tabs.Tab value="light">Light</Tabs.Tab>
+          <Tabs.Tab value="dark">Dark</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+    </View>
+  );
+
+  if (!session)
+    return (
+      <Screen scroll style={{ gap: t.spacing.xl }}>
+        <View style={{ gap: t.spacing.sm }}>
+          <Text variant="title">Welcome</Text>
+          <Text color="muted">Browse freely. Sign in to order, post requests, and sell your spare stock.</Text>
+        </View>
+        <Button title="Sign in or create account" size="lg" onPress={() => router.push("/sign-in")} />
+        {appearance}
+      </Screen>
+    );
+
   return (
     <Screen scroll style={{ gap: t.spacing.xl }}>
-      <Text variant="title">Account</Text>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <Avatar size={56}>
@@ -76,18 +102,7 @@ export default function Account() {
         </List.Section>
       </List>
 
-      <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label" color="muted">
-          Appearance
-        </Text>
-        <Tabs value={colorScheme} onValueChange={(v) => setColorScheme(v as ColorSchemePreference)}>
-          <Tabs.List>
-            <Tabs.Tab value="system">System</Tabs.Tab>
-            <Tabs.Tab value="light">Light</Tabs.Tab>
-            <Tabs.Tab value="dark">Dark</Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-      </View>
+      {appearance}
 
       <List>
         <List.Section>
@@ -113,7 +128,7 @@ export default function Account() {
         tone="danger"
         onConfirm={() => {
           setConfirmSignOut(false);
-          void signOut();
+          void signOut().then(() => router.navigate("/"));
         }}
       />
     </Screen>

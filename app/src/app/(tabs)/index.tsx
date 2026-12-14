@@ -1,151 +1,280 @@
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
-import { Avatar, Card, Icon, Notice, Text, type IconName } from "@/components/ui";
+import { Avatar, Icon, Text, type IconName } from "@/components/ui";
+import { SectionHeader } from "@/components/shop";
+import { CategoryTile, ProductCard, ProductRail, RailScroll } from "@/components/shop/catalog";
+import { useBrowseCategories, useDashboard, useFeatured } from "@/lib/queries";
+import { useViewer } from "@/lib/session";
+import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
 import { initials } from "@/lib/format";
-import { EmptyState, RequestRow, SearchBar, SectionHeader } from "@/components/shop";
-import { useCategories, useDashboard, useMyBusinesses, useMyRequests } from "@/lib/queries";
+import { useBrowseStore } from "@/stores";
 
 /**
- * Store-style home: search first, one big "line down" action, then shortcuts,
- * categories and what needs attention. Everything is ≤ 2 taps from here.
+ * Store-style home that works signed out: search, location, category rail, the
+ * "machine down" request CTA, then shelves of stock. Everything is ≤ 2 taps away.
  */
 export default function Home() {
   const t = useAppTheme();
-  const biz = useMyBusinesses(true);
-  const dash = useDashboard();
-  const cats = useCategories();
-  const reqs = useMyRequests();
-  const me = biz.data?.[0];
-  const verified = dash.data?.verificationStatus === "verified";
+  const viewer = useViewer();
+  const featured = useFeatured();
+  const cats = useBrowseCategories();
+  const dash = useDashboard(viewer.ready);
+  const viewed = useBrowseStore((s) => s.recentlyViewed);
 
-  const refresh = () => void Promise.all([dash.refetch(), reqs.refetch(), cats.refetch()]);
-
-  const shortcuts: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: "add", label: "Request", onPress: () => router.push("/request") },
-    { icon: "camera", label: "Photo", onPress: () => router.push("/camera") },
-    { icon: "mic", label: "Voice", onPress: () => router.push("/audio") },
-    { icon: "orders", label: "Orders", onPress: () => router.push("/orders") },
-  ];
-
-  const stats = [
-    { label: "Open requests", value: dash.data?.buyer.openRequests },
-    { label: "Offers waiting", value: dash.data?.buyer.awaitingDecision },
-    { label: "Active orders", value: dash.data?.buyer.activeOrders },
-  ];
+  const refresh = () => void Promise.all([featured.refetch(), cats.refetch(), viewer.ready ? dash.refetch() : null]);
+  const stockedCats = (cats.data ?? []).filter((c) => c.itemCount > 0);
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      {/* Header: business + verification + alerts */}
-      <View style={{ paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.md, gap: t.spacing.md }}>
+      <View style={{ paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm, paddingBottom: t.spacing.sm, gap: t.spacing.md }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
-          <Avatar size={40}>
-            <Avatar.Fallback>
-              <Text variant="label" style={{ fontWeight: "600" }}>
-                {initials(me?.name)}
-              </Text>
-            </Avatar.Fallback>
-          </Avatar>
           <View style={{ flex: 1 }}>
-            <Text variant="caption" color="muted">
-              Buying as
+            <Text variant="title">Spare Setu</Text>
+            <Text variant="caption" color="muted" numberOfLines={1}>
+              {viewer.business ? `Buying as ${viewer.business.name}` : "Industrial spares from sellers near you"}
             </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
-              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {me?.name ?? "Your business"}
-              </Text>
-              {verified && <Icon name="verified" size={16} color="accent" />}
-            </View>
           </View>
-          <Pressable accessibilityLabel="Notifications" hitSlop={10} onPress={() => router.push("/orders")}>
-            <Icon name="bell" />
+          <Pressable accessibilityLabel="Account" hitSlop={10} onPress={() => router.push("/account")}>
+            {viewer.signedIn ? (
+              <Avatar size={36}>
+                <Avatar.Fallback>
+                  <Text variant="caption" style={{ fontWeight: "600" }}>
+                    {initials(viewer.business?.name ?? viewer.user?.name)}
+                  </Text>
+                </Avatar.Fallback>
+              </Avatar>
+            ) : (
+              <Icon name="account" size={30} />
+            )}
           </Pressable>
         </View>
-        <SearchBar onPress={() => router.push("/search")} />
+        <Pressable
+          accessibilityRole="search"
+          onPress={() => router.push("/search")}
+          style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: 48, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+        >
+          <Icon name="search" color="muted" size={20} />
+          <Text color="muted" style={{ flex: 1 }}>
+            Part number, name or brand
+          </Text>
+        </Pressable>
+        <LocationRow />
       </View>
 
       <ScrollView
-        contentContainerStyle={{ padding: t.spacing.lg, paddingTop: 0, gap: t.spacing.xl }}
-        refreshControl={<RefreshControl refreshing={dash.isRefetching} onRefresh={refresh} tintColor={t.colors.accent} />}
+        contentContainerStyle={{ paddingBottom: t.spacing["2xl"], gap: t.spacing.xl }}
+        refreshControl={<RefreshControl refreshing={featured.isRefetching} onRefresh={refresh} tintColor={t.colors.accent} />}
       >
-        {/* Hero action */}
-        <Pressable onPress={() => router.push({ pathname: "/request", params: { urgency: "line_down" } })}>
-          <View style={{ backgroundColor: t.colors.accent, borderRadius: t.radius.lg, padding: t.spacing.lg, gap: t.spacing.xs }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
-              <Icon name="bolt" color="accentForeground" size={18} />
-              <Text variant="label" color="accentForeground">
-                Machine down?
-              </Text>
-            </View>
-            <Text variant="title" color="accentForeground">
-              Get offers from nearby sellers in minutes
-            </Text>
-            <Text color="accentForeground">Tell us the part. We alert every seller around you.</Text>
-          </View>
-        </Pressable>
-
-        {dash.data && !verified && (
-          <Notice tone="warning" title="Business not verified yet">
-            Verification lets you place orders and sell. You can still post up to 3 requests.
-          </Notice>
+        {/* Category rail */}
+        {stockedCats.length > 0 && (
+          <RailScroll gap={t.spacing.sm}>
+            {stockedCats.map((c) => (
+              <CategoryTile key={c.id} name={c.name} slug={c.slug} size={60} onPress={() => router.push(`/category/${c.id}`)} />
+            ))}
+          </RailScroll>
         )}
 
-        {/* Shortcuts */}
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          {shortcuts.map((s) => (
-            <Pressable key={s.label} onPress={s.onPress} style={{ alignItems: "center", gap: t.spacing.xs, width: 72 }}>
-              <View style={{ width: 56, height: 56, borderRadius: t.radius.lg, backgroundColor: t.colors.default, borderWidth: 1, borderColor: t.colors.border, alignItems: "center", justifyContent: "center" }}>
-                <Icon name={s.icon} color="accent" />
+        <View style={{ paddingHorizontal: t.spacing.lg, gap: t.spacing.xl }}>
+          {/* Our "banner": the urgent-request promise, not an ad */}
+          <Pressable onPress={() => router.push({ pathname: "/request", params: { urgency: "line_down" } })}>
+            <View style={{ backgroundColor: t.colors.accent, borderRadius: t.radius.lg, padding: t.spacing.lg, gap: t.spacing.xs }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
+                <Icon name="bolt" color="accentForeground" size={18} />
+                <Text variant="label" color="accentForeground">
+                  Machine down?
+                </Text>
               </View>
-              <Text variant="caption">{s.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {/* Status strip */}
-        <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
-          {stats.map((s) => (
-            <Card key={s.label} style={{ flex: 1, padding: t.spacing.md, gap: t.spacing.xxs }}>
-              <Text variant="title">{s.value ?? "–"}</Text>
-              <Text variant="caption" color="muted">
-                {s.label}
+              <Text variant="title" color="accentForeground">
+                Get offers from nearby sellers in minutes
               </Text>
-            </Card>
-          ))}
-        </View>
+              <Text color="accentForeground">Tell us the part. We alert every seller around you.</Text>
+            </View>
+          </Pressable>
 
-        {/* Categories */}
-        {!!cats.data?.length && (
-          <View style={{ gap: t.spacing.md }}>
-            <SectionHeader title="Shop by category" />
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-              {cats.data.slice(0, 8).map((c) => (
-                <Pressable
-                  key={c.id}
-                  onPress={() => router.push({ pathname: "/search", params: { q: c.name } })}
-                  style={{ width: "23.5%", aspectRatio: 1, borderRadius: t.radius.md, backgroundColor: t.colors.default, borderWidth: 1, borderColor: t.colors.border, padding: t.spacing.sm, justifyContent: "space-between" }}
-                >
-                  <Icon name="grid" color="accent" size={20} />
-                  <Text variant="caption" numberOfLines={2} style={{ fontWeight: "500" }}>
-                    {c.name}
-                  </Text>
-                </Pressable>
-              ))}
+          {viewer.ready && dash.data && <BuyerStrip openRequests={dash.data.buyer.openRequests} offers={dash.data.buyer.awaitingDecision} orders={dash.data.buyer.activeOrders} />}
+
+          {viewed.length > 0 && (
+            <Shelf title="Recently viewed">
+              <RailScroll>
+                {viewed.slice(0, 8).map((l) => (
+                  <ProductCard key={l.id} listing={l} width={156} />
+                ))}
+              </RailScroll>
+            </Shelf>
+          )}
+
+          {featured.isPending && <ActivityIndicator color={t.colors.accent} />}
+
+          {!!featured.data?.newArrivals.length && (
+            <Shelf title="New in stock" action="View all" onAction={() => router.push({ pathname: "/search", params: { browse: "newest" } })}>
+              <ProductRail items={featured.data.newArrivals} />
+            </Shelf>
+          )}
+
+          <Promises />
+
+          {!!featured.data?.surplusDeals.length && (
+            <Shelf title="Surplus & refurbished" subtitle="Factory surplus and reconditioned parts at lower prices">
+              <ProductRail items={featured.data.surplusDeals} />
+            </Shelf>
+          )}
+
+          {!!featured.data?.popularBrands.length && (
+            <View style={{ gap: t.spacing.md }}>
+              <SectionHeader title="Popular brands" />
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
+                {featured.data.popularBrands.map((b) => (
+                  <Pressable
+                    key={b.id}
+                    onPress={() => router.push({ pathname: "/search", params: { brandId: b.id, title: b.name } })}
+                    style={({ pressed }) => ({ paddingHorizontal: t.spacing.md, paddingVertical: t.spacing.sm, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.7 : 1 })}
+                  >
+                    <Text variant="label" style={{ fontWeight: "600" }}>
+                      {b.name}
+                    </Text>
+                    <Text variant="caption" color="muted">
+                      {b.listingCount} listed
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {!!featured.data?.topSellers.length && (
+            <Shelf title="Trusted sellers nearby">
+              <RailScroll>
+                {featured.data.topSellers.map((s) => (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => router.push({ pathname: "/search", params: { sellerId: s.id, title: s.name } })}
+                    style={({ pressed }) => ({ width: 200, padding: t.spacing.md, gap: t.spacing.xs, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.7 : 1 })}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
+                      <Icon name="store" size={16} color="accent" />
+                      <Icon name="verified" size={14} color="accent" />
+                    </View>
+                    <Text variant="label" numberOfLines={2} style={{ fontWeight: "600", minHeight: 40 }}>
+                      {s.name}
+                    </Text>
+                    <Text variant="caption" color="muted" numberOfLines={1}>
+                      {s.city} · ★ {Number(s.ratingAvg ?? 0).toFixed(1)} · {s.listingCount} parts
+                    </Text>
+                  </Pressable>
+                ))}
+              </RailScroll>
+            </Shelf>
+          )}
+
+          {/* Didn't find it → request, the marketplace's fallback */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, padding: t.spacing.lg, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border }}>
+            <Icon name="question" size={36} color="accent" />
+            <View style={{ flex: 1, gap: t.spacing.sm }}>
+              <Text variant="label">Didn&apos;t find the part you need?</Text>
+              <Pressable onPress={() => router.push("/request")} style={({ pressed }) => ({ alignSelf: "flex-start", paddingVertical: t.spacing.sm, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, borderWidth: 1.5, borderColor: t.colors.accent, opacity: pressed ? 0.7 : 1 })}>
+                <Text variant="label" color="accent" style={{ fontWeight: "600" }}>
+                  Post a request
+                </Text>
+              </Pressable>
             </View>
           </View>
-        )}
-
-        {/* Recent requests */}
-        <View style={{ gap: t.spacing.md }}>
-          <SectionHeader title="Your requests" action={reqs.data?.items.length ? "See all" : undefined} onAction={() => router.push("/orders")} />
-          {reqs.data?.items.length ? (
-            reqs.data.items.slice(0, 3).map((r) => <RequestRow key={r.id} r={r} onPress={() => router.push(`/requests/${r.id}`)} />)
-          ) : (
-            <EmptyState icon="box" title="No requests yet" body="Need a part? Post a request and sellers nearby will send offers." />
-          )}
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function Shelf({ title, subtitle, action, onAction, children }: { title: string; subtitle?: string; action?: string; onAction?: () => void; children: React.ReactNode }) {
+  const t = useAppTheme();
+  return (
+    <View style={{ gap: t.spacing.md }}>
+      <View style={{ gap: t.spacing.xxs }}>
+        <SectionHeader title={title} action={action} onAction={onAction} />
+        {subtitle && (
+          <Text variant="caption" color="muted">
+            {subtitle}
+          </Text>
+        )}
+      </View>
+      <View style={{ marginHorizontal: -t.spacing.lg }}>{children}</View>
+    </View>
+  );
+}
+
+function Promises() {
+  const t = useAppTheme();
+  const items: { icon: IconName; label: string }[] = [
+    { icon: "shield", label: "KYB-verified sellers" },
+    { icon: "pin", label: "Pickup nearby" },
+    { icon: "receipt", label: "GST invoice" },
+  ];
+  return (
+    <View style={{ flexDirection: "row", backgroundColor: t.colors.default, borderRadius: t.radius.lg, paddingVertical: t.spacing.md }}>
+      {items.map((i) => (
+        <View key={i.label} style={{ flex: 1, alignItems: "center", gap: t.spacing.xs, paddingHorizontal: t.spacing.xs }}>
+          <Icon name={i.icon} size={22} color="accent" />
+          <Text variant="caption" style={{ textAlign: "center", fontWeight: "500" }}>
+            {i.label}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function BuyerStrip({ openRequests, offers, orders }: { openRequests: number; offers: number; orders: number }) {
+  const t = useAppTheme();
+  const stats = [
+    { label: "Open requests", value: openRequests },
+    { label: "Offers waiting", value: offers },
+    { label: "Active orders", value: orders },
+  ];
+  return (
+    <Pressable onPress={() => router.push("/orders")} style={{ flexDirection: "row", gap: t.spacing.sm }}>
+      {stats.map((s) => (
+        <View key={s.label} style={{ flex: 1, padding: t.spacing.md, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, gap: t.spacing.xxs }}>
+          <Text variant="title">{s.value}</Text>
+          <Text variant="caption" color="muted">
+            {s.label}
+          </Text>
+        </View>
+      ))}
+    </Pressable>
+  );
+}
+
+/** "Near: current location" — sets lat/lng used for distance and nearest-first sorting. */
+function LocationRow() {
+  const t = useAppTheme();
+  const place = useBrowseStore((s) => s.place);
+  const setPlace = useBrowseStore((s) => s.setPlace);
+  const [busy, setBusy] = useState(false);
+  const [denied, setDenied] = useState(false);
+
+  async function locate() {
+    setBusy(true);
+    try {
+      if (!(await requestLocationPermission())) return setDenied(true);
+      const loc = await getCurrentLocation();
+      setDenied(false);
+      setPlace({ lat: loc.coords.latitude, lng: loc.coords.longitude, label: "Current location" });
+    } catch {
+      setDenied(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Pressable accessibilityRole="button" onPress={locate} disabled={busy} style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
+      <Icon name="pin" size={16} color="accent" />
+      <Text variant="label" color={place ? "foreground" : "accent"} style={{ flex: 1 }} numberOfLines={1}>
+        {place ? `Showing distance from ${place.label.toLowerCase()}` : denied ? "Location off — tap to try again" : "Use my location to see what's nearest"}
+      </Text>
+      {busy ? <ActivityIndicator size="small" color={t.colors.accent} /> : <Icon name="chevron" size={14} color="muted" />}
+    </Pressable>
   );
 }

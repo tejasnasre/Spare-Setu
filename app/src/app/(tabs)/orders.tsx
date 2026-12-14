@@ -1,3 +1,5 @@
+import { useViewer } from "@/lib/session";
+import { SignInPrompt } from "@/components/shop/catalog";
 import { useState } from "react";
 import { RefreshControl, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
@@ -11,7 +13,7 @@ import { useMyRequests, useOrders } from "@/lib/queries";
 type Tab = "requests" | "buying" | "selling";
 
 /** Requests (waiting for offers) and orders (in progress) in one place. */
-export default function Orders() {
+function OrdersScreen() {
   const t = useAppTheme();
   const [tab, setTab] = useState<Tab>("requests");
   const reqs = useMyRequests();
@@ -69,6 +71,17 @@ export default function Orders() {
           )
         }
       />
+    </SafeAreaView>
+  );
+}
+
+export default function Orders() {
+  const viewer = useViewer();
+  const t = useAppTheme();
+  if (viewer.ready) return <OrdersScreen />;
+  return (
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
+      <SignInPrompt icon="orders" title="Track your orders here" body="Sign in to see orders, requests and the offers sellers send you." />
     </SafeAreaView>
   );
 }

@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Category, Dashboard, MyBusiness, Order, Page, PartRequest, Quote, StockHit } from "./types";
+import type { BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, ItemDetail, ListingPage, MyBusiness, Order, Page, PartRequest, Quote, SellerType, Sort, StockHit, Suggestion } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -16,7 +16,7 @@ export const keys = {
 
 export const useMyBusinesses = (enabled: boolean) => useQuery({ queryKey: keys.businesses, queryFn: () => api<MyBusiness[]>("/v1/businesses/mine"), enabled });
 
-export const useDashboard = () => useQuery({ queryKey: keys.dashboard, queryFn: () => api<Dashboard>("/v1/me/dashboard") });
+export const useDashboard = (enabled = true) => useQuery({ queryKey: keys.dashboard, queryFn: () => api<Dashboard>("/v1/me/dashboard"), enabled });
 
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>("/v1/meta/categories"), staleTime: 5 * 60_000 });
 
@@ -64,5 +64,76 @@ export function usePlaceOrder() {
     mutationFn: (body: { inventoryItemId: string; quantity: number; fulfilmentMode: "pickup" | "seller_delivery" }) =>
       api<{ order: Order; handoverCode: string }>("/v1/orders", { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["orders"] }),
+  });
+}
+
+// ---------------------------------------------------------------- public browse (works signed out)
+
+export type ListingFilters = {
+  q?: string;
+  categoryId?: string;
+  brandId?: string;
+  sellerId?: string;
+  condition?: Condition;
+  sellerType?: SellerType;
+  verifiedOnly?: boolean;
+  priceMinPaise?: number;
+  priceMaxPaise?: number;
+  sort?: Sort;
+  lat?: number;
+  lng?: number;
+};
+
+export const useBrowseCategories = () =>
+  useQuery({ queryKey: ["browse", "categories"], queryFn: () => api<BrowseCategory[]>("/v1/browse/categories"), staleTime: 5 * 60_000 });
+
+export const useBrowseBrands = () =>
+  useQuery({ queryKey: ["browse", "brands"], queryFn: () => api<{ id: string; name: string }[]>("/v1/browse/brands"), staleTime: 10 * 60_000 });
+
+export const useFeatured = () => useQuery({ queryKey: ["browse", "featured"], queryFn: () => api<Featured>("/v1/browse/featured") });
+
+export const useTrending = () => useQuery({ queryKey: ["browse", "trending"], queryFn: () => api<string[]>("/v1/browse/trending"), staleTime: 5 * 60_000 });
+
+export const useSuggest = (q: string) =>
+  useQuery({
+    queryKey: ["browse", "suggest", q],
+    queryFn: () => api<Suggestion[]>("/v1/browse/suggest", { query: { q } }),
+    enabled: q.trim().length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+
+/** Paged listings. `q` switches to ranked search; otherwise browse by category/brand/seller. */
+export const useListings = (f: ListingFilters, enabled = true) =>
+  useInfiniteQuery({
+    queryKey: ["browse", "listings", f],
+    queryFn: ({ pageParam }) =>
+      api<ListingPage>(f.q ? "/v1/browse/search" : "/v1/browse/items", { query: { ...f, cursor: pageParam ?? undefined, limit: 20 } }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
+  });
+
+export const useItem = (id: string, at?: { lat: number; lng: number } | null) =>
+  useQuery({ queryKey: ["browse", "item", id, at?.lat, at?.lng], queryFn: () => api<ItemDetail>(`/v1/browse/items/${id}`, { query: { lat: at?.lat, lng: at?.lng } }) });
+
+export const useCartPrice = (lines: { inventoryItemId: string; quantity: number }[]) =>
+  useQuery({
+    queryKey: ["browse", "cart", lines],
+    queryFn: () => api<CartPrice>("/v1/browse/cart/price", { body: { lines } }),
+    enabled: lines.length > 0,
+    placeholderData: keepPreviousData,
+  });
+
+export function useCheckout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { lines: { inventoryItemId: string; quantity: number; fulfilmentMode: "pickup" | "seller_delivery" }[]; deliveryAddress?: string }) =>
+      api<CheckoutResult>("/v1/orders/checkout", { body }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["browse"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
   });
 }

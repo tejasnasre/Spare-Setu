@@ -83,3 +83,99 @@ export type Dashboard = {
   buyer: { openRequests: number; awaitingDecision: number; activeOrders: number };
   seller: { newRequests: number; activeListings: number; staleListings: number; ordersToConfirm: number; activeOrders: number; liveQuotes: number };
 };
+
+// ---------------------------------------------------------------- public browse (/v1/browse)
+export type Condition = "new" | "new_old_stock" | "refurbished" | "used_working" | "for_parts";
+export type SellerType = "manufacturer" | "dealer" | "distributor" | "repair_shop";
+export type Sort = "relevance" | "newest" | "price_asc" | "price_desc" | "nearest";
+
+export type Listing = {
+  id: string;
+  title: string;
+  rawPartNumber: string | null;
+  brandName: string | null;
+  categoryId: string | null;
+  condition: Condition;
+  available: number;
+  unit: string;
+  unitPricePaise: number | null;
+  gstRatePercent: string;
+  minOrderQuantity: number;
+  thumbUrl: string | null;
+  sellerId: string;
+  sellerName: string;
+  sellerCity: string;
+  sellerType: SellerType;
+  sellerVerified: boolean;
+  sellerRating: string | null;
+  distanceKm: number | null;
+  createdAt: string;
+};
+
+export type ListingPage = { items: Listing[]; total: number; sort: Sort; nextCursor: string | null };
+
+export type BrowseCategory = { id: string; name: string; slug: string; parentId: string | null; itemCount: number; children: BrowseCategory[] };
+
+export type Suggestion = { type: "category" | "brand" | "query"; id: string | null; label: string; partNumber?: string | null };
+
+export type Featured = {
+  newArrivals: Listing[];
+  surplusDeals: Listing[];
+  topSellers: { id: string; name: string; businessType: SellerType; city: string; ratingAvg: string | null; ordersCompleted: number; listingCount: number }[];
+  popularBrands: { id: string; name: string; listingCount: number }[];
+};
+
+export type PublicSeller = {
+  id: string;
+  name: string;
+  businessType: SellerType;
+  city: string | null;
+  district: string | null;
+  verificationStatus: string;
+  offersPickup: boolean;
+  offersDelivery: boolean;
+  deliveryRadiusKm: number | null;
+  rating: { avg: number; count: number };
+  ordersCompleted: number;
+  memberSince: string;
+};
+
+export type ItemDetail = {
+  item: {
+    id: string;
+    title: string;
+    rawPartNumber: string | null;
+    brandName: string | null;
+    description: string | null;
+    condition: Condition;
+    available: number;
+    unit: string;
+    unitPricePaise: number | null;
+    gstRatePercent: string;
+    hsnCode: string | null;
+    minOrderQuantity: number;
+    lastConfirmedAt: string;
+    category: { id: string; name: string; parentId: string | null } | null;
+    media: { id: string; url: string; width: number | null; height: number | null }[];
+  };
+  catalogPart: { partNumber: string; name: string; specs: Record<string, string | number> | null; aliases: { alias: string; kind: string }[] } | null;
+  seller: PublicSeller | null;
+  otherSellers: Listing[];
+  similar: Listing[];
+};
+
+export type CartIssue = "unavailable" | "out_of_stock" | "insufficient_stock" | "below_min_order" | "price_on_request";
+export type CartLinePriced = { inventoryItemId: string; quantity: number; listing: Listing | null; issue: CartIssue | null; subtotalPaise: number; gstPaise: number };
+export type CartPrice = {
+  sellers: { sellerId: string; sellerName: string; sellerCity: string; lines: CartLinePriced[]; subtotalPaise: number; gstPaise: number; totalPaise: number }[];
+  unavailable: CartLinePriced[];
+  subtotalPaise: number;
+  gstPaise: number;
+  totalPaise: number;
+  hasIssues: boolean;
+};
+
+export type CheckoutResult = {
+  placed: { inventoryItemId: string; order: Order; handoverCode: string }[];
+  failed: { inventoryItemId: string; error: string }[];
+};

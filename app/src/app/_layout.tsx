@@ -7,9 +7,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppThemeProvider, useAppTheme } from "@/theme";
 import { configureNotificationHandler } from "@/lib/notifications";
 import { useNotifications } from "@/lib/notifications/use-notifications";
-import { useSession } from "@/lib/auth-client";
 import { setActiveOrg } from "@/lib/api";
-import { useMyBusinesses } from "@/lib/queries";
+import { useViewer } from "@/lib/session";
 
 configureNotificationHandler();
 
@@ -17,41 +16,27 @@ configureNotificationHandler();
 LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 
 /**
- * Three gates, so the user is always one obvious step from buying:
- * signed out → (auth) · signed in, no business yet → onboarding · otherwise → (tabs).
+ * Browse-first: anyone can use the tabs, search and product pages. Signing in is a modal
+ * opened only when needed (checkout, requests, orders). A signed-in user without a business
+ * is sent to onboarding before anything else.
  */
 function Gate() {
   const t = useAppTheme();
-  const session = useSession();
-  const signedIn = !!session.data;
-  const businesses = useMyBusinesses(signedIn);
+  const viewer = useViewer();
   useNotifications();
-  const statusBar = (
-    <StatusBar style={t.scheme === "dark" ? "light" : "dark"} />
-  );
+  const statusBar = <StatusBar style={t.scheme === "dark" ? "light" : "dark"} />;
 
-  if (session.isPending || (signedIn && businesses.isPending)) {
+  if (viewer.pending) {
     return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: t.colors.background,
-        }}
-      >
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background }}>
         {statusBar}
         <ActivityIndicator color={t.colors.accent} />
       </View>
     );
   }
 
-  const list = businesses.data ?? [];
-  const active =
-    list.find((b) => b.id === session.data?.session.activeOrganizationId) ??
-    list.find((b) => b.profileComplete);
-  setActiveOrg(active?.id ?? null);
-  const ready = signedIn && !!active;
+  setActiveOrg(viewer.business?.id ?? null);
+  const needsBusiness = viewer.signedIn && !viewer.business;
 
   return (
     <>
@@ -64,17 +49,20 @@ function Gate() {
           statusBarStyle: t.scheme === "dark" ? "light" : "dark",
         }}
       >
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        <Stack.Protected guard={needsBusiness}>
+          <Stack.Screen name="onboarding" options={{ title: "Your business" }} />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && !active}>
-          <Stack.Screen
-            name="onboarding"
-            options={{ title: "Your business" }}
-          />
-        </Stack.Protected>
-        <Stack.Protected guard={ready}>
+        <Stack.Protected guard={!needsBusiness}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="search" options={{ headerShown: false, animation: "fade" }} />
+          <Stack.Screen name="category/[id]" options={{ title: "" }} />
+          <Stack.Screen name="product/[id]" options={{ title: "" }} />
+          <Stack.Screen name="account" options={{ title: "Account" }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!viewer.signedIn}>
+          <Stack.Screen name="sign-in" options={{ presentation: "modal", headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={viewer.ready}>
           <Stack.Screen name="requests/[id]" options={{ title: "Request" }} />
           <Stack.Screen name="orders/[id]" options={{ title: "Order" }} />
           <Stack.Screen name="camera" options={{ headerShown: false }} />

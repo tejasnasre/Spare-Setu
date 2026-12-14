@@ -1,3 +1,6 @@
+import { useViewer } from "@/lib/session";
+import { SignInPrompt } from "@/components/shop/catalog";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -13,7 +16,7 @@ const urgencyHints: Record<Urgency, string> = {
 };
 
 /** One screen, one required field. Everything else helps matching but is optional. */
-export default function NewRequest() {
+function NewRequestScreen() {
   const t = useAppTheme();
   const p = useLocalSearchParams<{ title?: string; partNumber?: string; urgency?: Urgency }>();
   const [title, setTitle] = useState("");
@@ -110,5 +113,16 @@ export default function NewRequest() {
         <Button title={urgency === "line_down" ? "Alert sellers now" : "Send request"} size="lg" loading={create.isPending} disabled={title.trim().length < 2} onPress={submit} />
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+export default function NewRequest() {
+  const viewer = useViewer();
+  const t = useAppTheme();
+  if (viewer.ready) return <NewRequestScreen />;
+  return (
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
+      <SignInPrompt icon="add" title="Can't find a part?" body="Sign in and post a request. Every seller nearby who deals in it gets alerted and sends you an offer." />
+    </SafeAreaView>
   );
 }

@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { router } from "expo-router";
 import { signIn, signUp } from "@/lib/auth-client";
 import { useAppTheme } from "@/theme";
 import { Button, Icon, Input, Notice, Screen, Text } from "@/components/ui";
 
-/** One screen for sign in and sign up: toggle instead of navigating. */
-export default function AuthScreen() {
+/**
+ * Modal sign in / sign up, opened only when an action needs an account.
+ * On success the auth guard removes this route and the user is back where they were.
+ */
+export default function SignIn() {
   const t = useAppTheme();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [name, setName] = useState("");
@@ -40,9 +44,12 @@ export default function AuthScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Screen scroll style={{ justifyContent: "center", gap: t.spacing.lg }}>
+        <Pressable accessibilityLabel="Close" hitSlop={12} onPress={() => router.back()} style={{ alignSelf: "flex-end" }}>
+          <Icon name="close" />
+        </Pressable>
         <View style={{ gap: t.spacing.xs }}>
           <Text variant="display">Spare Setu</Text>
-          <Text color="muted">Spare parts from businesses near you, fast.</Text>
+          <Text color="muted">Sign in to order, post requests and track deliveries. Your cart is kept.</Text>
         </View>
         {mode === "up" && <Input label="Your name" value={name} onChangeText={setName} autoComplete="name" />}
         <Input label="Work email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />

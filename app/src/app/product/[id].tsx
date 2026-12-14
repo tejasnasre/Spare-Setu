@@ -1,0 +1,272 @@
+import { useState } from "react";
+import { Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
+import { Image } from "expo-image";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useAppTheme } from "@/theme";
+import { Badge, Button, Icon, Text } from "@/components/ui";
+import { ErrorBox, Loading, SectionHeader } from "@/components/shop";
+import { AddToCart, PartImage, ProductRail, openListing } from "@/components/shop/catalog";
+import { useItem } from "@/lib/queries";
+import { ago, conditionLabels, km, label, rupees } from "@/lib/format";
+import { useBrowseStore, useCartQuantity } from "@/stores";
+import type { ItemDetail, Listing } from "@/lib/types";
+
+function toListing(d: ItemDetail): Listing {
+  const { item, seller } = d;
+  return {
+    id: item.id,
+    title: item.title,
+    rawPartNumber: item.rawPartNumber,
+    brandName: item.brandName,
+    categoryId: item.category?.id ?? null,
+    condition: item.condition,
+    available: item.available,
+    unit: item.unit,
+    unitPricePaise: item.unitPricePaise,
+    gstRatePercent: item.gstRatePercent,
+    minOrderQuantity: item.minOrderQuantity,
+    thumbUrl: item.media[0]?.url ?? null,
+    sellerId: seller?.id ?? "",
+    sellerName: seller?.name ?? "",
+    sellerCity: seller?.city ?? "",
+    sellerType: seller?.businessType ?? "dealer",
+    sellerVerified: seller?.verificationStatus === "verified",
+    sellerRating: seller ? String(seller.rating.avg) : null,
+    distanceKm: null,
+    createdAt: item.lastConfirmedAt,
+  };
+}
+
+export default function Product() {
+  const t = useAppTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const place = useBrowseStore((s) => s.place);
+  const q = useItem(id, place);
+  const inCart = useCartQuantity(id);
+
+  if (q.isPending) return <Loading />;
+  if (q.error) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  const d = q.data;
+  const { item, seller, catalogPart } = d;
+  const listing = toListing(d);
+  const gst = Number(item.gstRatePercent);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+      <Stack.Screen
+        options={{
+          title: item.rawPartNumber ?? "",
+          headerRight: () => (
+            <Pressable
+              accessibilityLabel="Share"
+              hitSlop={10}
+              onPress={() => void Share.share({ message: `${item.title}${item.rawPartNumber ? ` (${item.rawPartNumber})` : ""} — ${rupees(item.unitPricePaise)} on Spare Setu\nsparesetu://product/${item.id}` })}
+            >
+              <Icon name="share" size={20} />
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+        <Gallery urls={item.media.map((m) => m.url)} />
+
+        <View style={{ padding: t.spacing.lg, gap: t.spacing.md }}>
+          <View style={{ gap: t.spacing.xs }}>
+            <View style={{ flexDirection: "row", gap: t.spacing.sm, flexWrap: "wrap" }}>
+              <Badge label={conditionLabels[item.condition] ?? item.condition} tone={item.condition === "new" ? "success" : "warning"} />
+              {item.brandName && <Badge label={item.brandName} />}
+            </View>
+            {item.rawPartNumber && (
+              <Text variant="heading" selectable style={{ fontVariant: ["tabular-nums"] }}>
+                {item.rawPartNumber}
+              </Text>
+            )}
+            <Text variant="body">{item.title}</Text>
+          </View>
+
+          <View style={{ gap: t.spacing.xxs }}>
+            <Text variant="display">{rupees(item.unitPricePaise)}</Text>
+            {item.unitPricePaise != null && (
+              <Text variant="caption" color="muted">
+                per {item.unit} · + {gst}% GST ({rupees(Math.round((item.unitPricePaise * gst) / 100))})
+              </Text>
+            )}
+          </View>
+
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
+            {item.hsnCode && <Fact k="HSN" v={item.hsnCode} />}
+            <Fact k="GST" v={`${gst}%`} />
+            <Fact k="In stock" v={`${item.available} ${item.unit}`} tone={item.available <= 2 ? "warning" : undefined} />
+            {item.minOrderQuantity > 1 && <Fact k="Min. order" v={String(item.minOrderQuantity)} />}
+          </View>
+          <Text variant="caption" color="muted">
+            Stock confirmed by seller {ago(item.lastConfirmedAt)}
+          </Text>
+        </View>
+
+        {seller && (
+          <Section title="Sold by">
+            <View style={{ padding: t.spacing.md, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, gap: t.spacing.sm }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+                <View style={{ width: 40, height: 40, borderRadius: t.radius.md, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center" }}>
+                  <Icon name="store" color="accent" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
+                    <Text variant="label" numberOfLines={1} style={{ flexShrink: 1, fontWeight: "600" }}>
+                      {seller.name}
+                    </Text>
+                    {seller.verificationStatus === "verified" && <Icon name="verified" size={14} color="accent" />}
+                  </View>
+                  <Text variant="caption" color="muted">
+                    {label(seller.businessType)} · {seller.city}
+                  </Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: "row", gap: t.spacing.lg }}>
+                <Stat v={seller.rating.count ? `★ ${seller.rating.avg.toFixed(1)}` : "New"} k={seller.rating.count ? `${seller.rating.count} ratings` : "No ratings yet"} />
+                <Stat v={String(seller.ordersCompleted)} k="Orders done" />
+                <Stat v={seller.offersDelivery ? `${seller.deliveryRadiusKm ?? "–"} km` : "Pickup"} k={seller.offersDelivery ? "Delivers within" : "Only"} />
+              </View>
+              <Button title="More from this seller" variant="secondary" size="sm" onPress={() => router.push({ pathname: "/search", params: { sellerId: seller.id, title: seller.name } })} />
+            </View>
+          </Section>
+        )}
+
+        {d.otherSellers.length > 0 && (
+          <Section title={`Same part from ${d.otherSellers.length} other seller${d.otherSellers.length === 1 ? "" : "s"}`}>
+            <View style={{ borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, overflow: "hidden" }}>
+              {d.otherSellers.map((o, i) => (
+                <Pressable
+                  key={o.id}
+                  onPress={() => openListing(o)}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: t.spacing.md, padding: t.spacing.md, borderTopWidth: i ? 1 : 0, borderTopColor: t.colors.divider, opacity: pressed ? 0.6 : 1 })}
+                >
+                  <PartImage uri={o.thumbUrl} size={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="label" numberOfLines={1}>
+                      {o.sellerName}
+                    </Text>
+                    <Text variant="caption" color="muted" numberOfLines={1}>
+                      {[o.rawPartNumber, o.brandName, conditionLabels[o.condition], o.distanceKm != null && km(o.distanceKm)].filter(Boolean).join(" · ")}
+                    </Text>
+                  </View>
+                  <Text variant="label" style={{ fontWeight: "600" }}>
+                    {rupees(o.unitPricePaise)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </Section>
+        )}
+
+        {(catalogPart?.specs || item.description || catalogPart?.aliases.length) && (
+          <Section title="Specification">
+            <View style={{ gap: t.spacing.sm }}>
+              {item.description && <Text>{item.description}</Text>}
+              {catalogPart && <Row k="Catalog name" v={catalogPart.name} />}
+              {Object.entries(catalogPart?.specs ?? {}).map(([k, v]) => (
+                <Row key={k} k={label(k.replace(/([A-Z])/g, " $1").toLowerCase())} v={String(v)} />
+              ))}
+              {!!catalogPart?.aliases.length && <Row k="Also known as" v={catalogPart.aliases.map((a) => a.alias).join(", ")} />}
+              {item.category && <Row k="Category" v={item.category.name} />}
+            </View>
+          </Section>
+        )}
+
+        {d.similar.length > 0 && (
+          <Section title="Similar parts" flush>
+            <ProductRail items={d.similar} />
+          </Section>
+        )}
+      </ScrollView>
+
+      {/* Sticky buy bar */}
+      <SafeAreaView edges={["bottom"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.md, paddingBottom: t.spacing.sm }}>
+          <View style={{ flex: 1 }}>
+            <AddToCart listing={listing} />
+          </View>
+          {inCart > 0 && <Button title="Go to cart" variant="secondary" onPress={() => router.navigate("/cart")} />}
+        </View>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+function Gallery({ urls }: { urls: string[] }) {
+  const t = useAppTheme();
+  const { width } = useWindowDimensions();
+  const [index, setIndex] = useState(0);
+  if (!urls.length) return <PartImage uri={null} style={{ borderRadius: 0 }} />;
+  return (
+    <View>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
+        {urls.map((u) => (
+          <Image key={u} source={u} style={{ width, height: width * 0.8, backgroundColor: t.colors.default }} contentFit="contain" transition={150} />
+        ))}
+      </ScrollView>
+      {urls.length > 1 && (
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: t.spacing.sm }}>
+          {urls.map((u, i) => (
+            <View key={u} style={{ width: i === index ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? t.colors.accent : t.colors.border }} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Section({ title, children, flush }: { title: string; children: React.ReactNode; flush?: boolean }) {
+  const t = useAppTheme();
+  return (
+    <View style={{ paddingTop: t.spacing.lg, paddingBottom: t.spacing.sm, gap: t.spacing.md, borderTopWidth: 8, borderTopColor: t.colors.default }}>
+      <View style={{ paddingHorizontal: t.spacing.lg }}>
+        <SectionHeader title={title} />
+      </View>
+      <View style={{ paddingHorizontal: flush ? 0 : t.spacing.lg }}>{children}</View>
+    </View>
+  );
+}
+
+function Fact({ k, v, tone }: { k: string; v: string; tone?: "warning" }) {
+  const t = useAppTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: t.spacing.xs, paddingHorizontal: t.spacing.sm, paddingVertical: t.spacing.xs, borderRadius: t.radius.sm, borderWidth: 1, borderColor: tone ? t.colors.warning : t.colors.border }}>
+      <Text variant="caption" color="muted">
+        {k}
+      </Text>
+      <Text variant="caption" style={{ fontWeight: "600" }}>
+        {v}
+      </Text>
+    </View>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  const t = useAppTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: t.spacing.md }}>
+      <Text variant="label" color="muted" style={{ width: 120 }}>
+        {k}
+      </Text>
+      <Text variant="label" style={{ flex: 1, fontWeight: "600" }}>
+        {v}
+      </Text>
+    </View>
+  );
+}
+
+function Stat({ v, k }: { v: string; k: string }) {
+  return (
+    <View>
+      <Text variant="label" style={{ fontWeight: "600" }}>
+        {v}
+      </Text>
+      <Text variant="caption" color="muted">
+        {k}
+      </Text>
+    </View>
+  );
+}
