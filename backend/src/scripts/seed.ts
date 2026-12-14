@@ -26,6 +26,7 @@ import {
   part,
   partAlias,
   partCategory,
+  searchLog,
   user,
 } from "../db/schema";
 import { normalizePartNumber, slugify } from "../lib/parts";
@@ -550,18 +551,13 @@ async function main() {
       .limit(1);
     if (!ownerMember) continue;
 
+    const [hasStock] = await db.select({ id: inventoryItem.id }).from(inventoryItem).where(eq(inventoryItem.organizationId, orgId)).limit(1);
+    if (hasStock) continue;
+
     for (const item of inv.items) {
       const catId = catIds.get(item.category);
       const bId = item.brandText ? brandIds.get(item.brandText) : undefined;
       const npn = normalizePartNumber(item.rawPartNumber);
-
-      // Skip if already seeded (same org + same normalised PN or title)
-      const [existing] = await db
-        .select({ id: inventoryItem.id })
-        .from(inventoryItem)
-        .where(eq(inventoryItem.organizationId, orgId))
-        .limit(1);
-      // Don't skip — we want all items. But check for exact dupe.
 
       await db.insert(inventoryItem).values({
         organizationId: orgId,
@@ -585,6 +581,17 @@ async function main() {
     }
   }
   console.log(`Seeded ${invCount} inventory items`);
+
+  // ---- link listings to catalog parts by part number or known alias
+  const linked = await db.execute(sql`
+    update inventory_item i set part_id = coalesce(
+      (select p.id from part p where p.normalized_part_number = i.normalized_part_number limit 1),
+      (select a.part_id from part_alias a where a.normalized_alias = i.normalized_part_number limit 1)
+    )
+    where i.part_id is null and i.normalized_part_number is not null
+      and (exists (select 1 from part p where p.normalized_part_number = i.normalized_part_number)
+        or exists (select 1 from part_alias a where a.normalized_alias = i.normalized_part_number))`);
+  console.log(`Linked ${linked.rowCount ?? 0} listings to catalog parts`);
 
   // ================================================================ media for inventory
   console.log("Seeding inventory media...");
@@ -629,6 +636,20 @@ async function main() {
     mediaCount++;
   }
   console.log(`Seeded ${mediaCount} media assets`);
+
+  // ================================================================ trending searches
+  const [logRow] = await db.select({ n: sql<number>`count(*)::int` }).from(searchLog);
+  if (!logRow?.n) {
+    const TRENDING: [string, number][] = [
+      ["6205", 24], ["bearing", 19], ["contactor", 15], ["proximity sensor", 12], ["v-belt", 10],
+      ["vfd", 8], ["pneumatic cylinder", 7], ["solenoid valve", 6], ["oil seal", 5], ["plc", 4],
+    ];
+    const rows = TRENDING.flatMap(([query, times]) =>
+      Array.from({ length: times }, (_, i) => ({ query, resultCount: 3, createdAt: new Date(Date.now() - (i % 10) * 86_400_000) })),
+    );
+    await db.insert(searchLog).values(rows);
+    console.log(`Seeded ${rows.length} search log entries`);
+  }
 
   // ================================================================ summary
   console.log("\n=== SEED COMPLETE ===");
