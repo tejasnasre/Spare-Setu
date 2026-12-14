@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
-import { Badge, Card, ConfirmDialog, Notice, Text } from "@/components/ui";
+import { Badge, Card, ConfirmDialog, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { EmptyState, ErrorBox, Loading, QuoteCard } from "@/components/shop";
 import { useAcceptQuote, useRequest } from "@/lib/queries";
 import { ago, urgencyLabels } from "@/lib/format";
@@ -16,8 +16,18 @@ export default function RequestDetail() {
   const [code, setCode] = useState<{ code: string; orderId: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
 
-  if (q.isPending) return <Loading />;
-  if (q.error) return <View style={{ padding: t.spacing.lg }}><ErrorBox error={q.error} onRetry={() => q.refetch()} /></View>;
+  if (q.isPending)
+    return (
+      <Screen style={{ alignItems: "center", justifyContent: "center" }}>
+        <Loading />
+      </Screen>
+    );
+  if (q.error)
+    return (
+      <Screen>
+        <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+      </Screen>
+    );
 
   const { request: r, quotes = [] } = q.data;
   const open = r.status === "open" || r.status === "quoted";
@@ -36,10 +46,10 @@ export default function RequestDetail() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: t.colors.background }}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.lg }}
+    <Screen
+      scroll
+      header={<ScreenHeader title="Request" />}
+      style={{ gap: t.spacing.lg }}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={t.colors.accent} />}
     >
       {code && (
@@ -88,6 +98,6 @@ export default function RequestDetail() {
       >
         {accept.error ? <Notice tone="destructive" title="Couldn't accept">{accept.error.message}</Notice> : null}
       </ConfirmDialog>
-    </ScrollView>
+    </Screen>
   );
 }

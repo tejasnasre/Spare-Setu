@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
-import { router, Stack, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { router, useLocalSearchParams } from "expo-router";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
-import { Badge, Button, Icon, Text } from "@/components/ui";
+import { Badge, Button, Icon, Screen, Text } from "@/components/ui";
 import { ErrorBox, Loading, SectionHeader } from "@/components/shop";
 import { AddToCart, PartImage, ProductRail, openListing } from "@/components/shop/catalog";
 import { useItem } from "@/lib/queries";
@@ -40,34 +40,68 @@ function toListing(d: ItemDetail): Listing {
 
 export default function Product() {
   const t = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const place = useBrowseStore((s) => s.place);
   const q = useItem(id, place);
   const inCart = useCartQuantity(id);
 
-  if (q.isPending) return <Loading />;
-  if (q.error) return <ErrorBox error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isPending)
+    return (
+      <Screen style={{ alignItems: "center", justifyContent: "center" }}>
+        <Loading />
+      </Screen>
+    );
+  if (q.error)
+    return (
+      <Screen>
+        <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+      </Screen>
+    );
   const d = q.data;
   const { item, seller, catalogPart } = d;
   const listing = toListing(d);
   const gst = Number(item.gstRatePercent);
+  const circleButton = {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    backgroundColor: t.colors.background,
+    borderWidth: 1,
+    borderColor: t.colors.border,
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <Stack.Screen
-        options={{
-          title: item.rawPartNumber ?? "",
-          headerRight: () => (
-            <Pressable
-              accessibilityLabel="Share"
-              hitSlop={10}
-              onPress={() => void Share.share({ message: `${item.title}${item.rawPartNumber ? ` (${item.rawPartNumber})` : ""} — ${rupees(item.unitPricePaise)} on Spare Setu\nsparesetu://product/${item.id}` })}
-            >
-              <Icon name="share" size={20} />
-            </Pressable>
-          ),
+      {/* In-app floating bar over the gallery, inset below the status bar (no native header). */}
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 10,
+          paddingTop: insets.top + t.spacing.xs,
+          paddingHorizontal: t.spacing.lg,
+          flexDirection: "row",
+          justifyContent: "space-between",
         }}
-      />
+      >
+        <Pressable accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()} style={circleButton}>
+          <Icon name="back" size={20} />
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Share"
+          hitSlop={10}
+          onPress={() => void Share.share({ message: `${item.title}${item.rawPartNumber ? ` (${item.rawPartNumber})` : ""} — ${rupees(item.unitPricePaise)} on Spare Setu\nsparesetu://product/${item.id}` })}
+          style={circleButton}
+        >
+          <Icon name="share" size={20} />
+        </Pressable>
+      </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <Gallery urls={item.media.map((m) => m.url)} />
 

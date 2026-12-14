@@ -41,32 +41,32 @@ function Gate() {
   return (
     <>
       {statusBar}
+      {/* No native headers anywhere: every screen renders its own header (ScreenHeader)
+          and owns its top safe-area. The stack only handles transitions + status bar. */}
       <Stack
         screenOptions={{
-          headerBackButtonDisplayMode: "minimal",
-          headerShadowVisible: false,
-          // Native-stack screens own the status bar; follow the in-app theme, not the OS setting.
+          headerShown: false,
           statusBarStyle: t.scheme === "dark" ? "light" : "dark",
         }}
       >
         <Stack.Protected guard={needsBusiness}>
-          <Stack.Screen name="onboarding" options={{ title: "Your business", headerTransparent: false, headerStyle: { backgroundColor: t.colors.background } }} />
+          <Stack.Screen name="onboarding" />
         </Stack.Protected>
         <Stack.Protected guard={!needsBusiness}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="search" options={{ headerShown: false, animation: "fade" }} />
-          <Stack.Screen name="category/[id]" options={{ title: "" }} />
-          <Stack.Screen name="product/[id]" options={{ title: "" }} />
-          <Stack.Screen name="account" options={{ title: "Account", headerTransparent: false, headerStyle: { backgroundColor: t.colors.background } }} />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="search" options={{ animation: "fade" }} />
+          <Stack.Screen name="category/[id]" />
+          <Stack.Screen name="product/[id]" />
+          <Stack.Screen name="account" />
         </Stack.Protected>
         <Stack.Protected guard={!viewer.signedIn}>
-          <Stack.Screen name="sign-in" options={{ presentation: "modal", headerShown: false }} />
+          <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
         </Stack.Protected>
         <Stack.Protected guard={viewer.ready}>
-          <Stack.Screen name="requests/[id]" options={{ title: "Request" }} />
-          <Stack.Screen name="orders/[id]" options={{ title: "Order" }} />
-          <Stack.Screen name="camera" options={{ headerShown: false }} />
-          <Stack.Screen name="audio" options={{ title: "Voice note", headerTransparent: false, headerStyle: { backgroundColor: t.colors.background } }} />
+          <Stack.Screen name="requests/[id]" />
+          <Stack.Screen name="orders/[id]" />
+          <Stack.Screen name="camera" />
+          <Stack.Screen name="audio" />
         </Stack.Protected>
       </Stack>
     </>

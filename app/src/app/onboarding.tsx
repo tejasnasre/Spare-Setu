@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { useLocation } from "@/lib/location";
 import { useAppTheme } from "@/theme";
-import { Button, Card, Chip, Icon, Input, Notice, Screen, Text } from "@/components/ui";
+import { Button, Card, Chip, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 
 const types = [
   ["manufacturer", "Factory"],
@@ -77,7 +77,7 @@ export default function Onboarding() {
   }
 
   return (
-    <Screen scroll edges={["bottom"]} style={{ gap: t.spacing.lg }}>
+    <Screen scroll header={<ScreenHeader title="Your business" showBack={false} />} style={{ gap: t.spacing.lg }}>
       <Text color="muted">One step before you can buy or sell. Takes about a minute.</Text>
       <View style={{ gap: t.spacing.sm }}>
         <Text variant="label">You are a</Text>

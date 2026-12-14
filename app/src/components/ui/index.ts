@@ -4,6 +4,7 @@ export * from "./card";
 export * from "./divider";
 export * from "./input";
 export * from "./screen";
+export * from "./screen-header";
 export * from "./text";
 export * from "./icon";
 export * from "./chip";

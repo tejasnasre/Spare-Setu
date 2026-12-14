@@ -1,7 +1,7 @@
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
-import { Badge, Card, Divider, Icon, Text } from "@/components/ui";
+import { Badge, Card, Divider, Icon, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
 import { useOrder } from "@/lib/queries";
 import { conditionLabels, orderStatusLabels, rupees } from "@/lib/format";
@@ -14,8 +14,18 @@ export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
 
-  if (q.isPending) return <Loading />;
-  if (q.error) return <View style={{ padding: t.spacing.lg }}><ErrorBox error={q.error} onRetry={() => q.refetch()} /></View>;
+  if (q.isPending)
+    return (
+      <Screen style={{ alignItems: "center", justifyContent: "center" }}>
+        <Loading />
+      </Screen>
+    );
+  if (q.error)
+    return (
+      <Screen>
+        <ErrorBox error={q.error} onRetry={() => q.refetch()} />
+      </Screen>
+    );
 
   const { order: o, counterparty } = q.data;
   const steps = o.fulfilmentMode === "pickup" ? pickupSteps : deliverySteps;
@@ -23,10 +33,10 @@ export default function OrderDetail() {
   const gst = o.cgstPaise + o.sgstPaise + o.igstPaise;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: t.colors.background }}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.lg }}
+    <Screen
+      scroll
+      header={<ScreenHeader title="Order" />}
+      style={{ gap: t.spacing.lg }}
       refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} tintColor={t.colors.accent} />}
     >
       <View style={{ gap: t.spacing.xs }}>
@@ -69,7 +79,7 @@ export default function OrderDetail() {
           Payment: {o.paymentStatus} · {o.fulfilmentMode === "pickup" ? "Pickup" : "Delivery"}
         </Text>
       </Card>
-    </ScrollView>
+    </Screen>
   );
 }
 

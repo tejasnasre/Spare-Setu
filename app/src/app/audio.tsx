@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
-import { Stack } from "expo-router";
 import {
   RecordingPresets,
   useAudioPlayer,
@@ -8,7 +7,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
-import { Button, Card, Screen, Text } from "@/components/ui";
+import { Button, Card, Screen, ScreenHeader, Text } from "@/components/ui";
 import { enablePlaybackMode, enableRecordingMode, requestMicrophonePermission } from "@/lib/audio";
 
 const fmt = (ms: number) => {
@@ -51,8 +50,7 @@ export default function AudioScreen() {
   };
 
   return (
-    <Screen edges={["bottom"]} style={{ gap: 16 }}>
-      <Stack.Screen options={{ title: "Voice note" }} />
+    <Screen header={<ScreenHeader title="Voice note" />} style={{ gap: 16 }}>
       {denied && (
         <Card>
           <Text color="danger">Microphone access is off.</Text>

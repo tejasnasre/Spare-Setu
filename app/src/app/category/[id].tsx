@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { router, Stack, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
-import { Chip } from "@/components/ui";
+import { Chip, ScreenHeader } from "@/components/ui";
 import { EmptyState } from "@/components/shop";
 import { RailScroll } from "@/components/shop/catalog";
 import { ListingBrowser } from "@/components/shop/listing-browser";
@@ -27,8 +28,10 @@ export default function CategoryScreen() {
   const children = (cat?.children ?? []).filter((c) => c.itemCount > 0);
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <Stack.Screen options={{ title: cat?.name ?? "" }} />
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
+      <View style={{ paddingHorizontal: t.spacing.lg, paddingTop: t.spacing.sm }}>
+        <ScreenHeader title={cat?.name ?? ""} />
+      </View>
       <ListingBrowser
         key={sub ?? id}
         base={{ categoryId: sub ?? id }}
@@ -54,6 +57,6 @@ export default function CategoryScreen() {
           />
         }
       />
-    </View>
+    </SafeAreaView>
   );
 }

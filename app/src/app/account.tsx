@@ -5,7 +5,7 @@ import { signOut, useSession } from "@/lib/auth-client";
 import { useDashboard, useMyBusinesses } from "@/lib/queries";
 import { useSettingsStore, type ColorSchemePreference } from "@/stores";
 import { useAppTheme } from "@/theme";
-import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, Text, type IconName } from "@/components/ui";
+import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, ScreenHeader, Text, type IconName } from "@/components/ui";
 import { initials, label } from "@/lib/format";
 
 export default function Account() {
@@ -76,7 +76,7 @@ export default function Account() {
 
   if (!session)
     return (
-      <Screen scroll edges={["bottom"]} style={{ gap: t.spacing.xl }}>
+      <Screen scroll header={<ScreenHeader title="Account" />} style={{ gap: t.spacing.xl }}>
         <View style={{ gap: t.spacing.sm }}>
           <Text variant="title">Welcome</Text>
           <Text color="muted">Browse freely. Sign in to order, post requests, and sell your spare stock.</Text>
@@ -87,7 +87,7 @@ export default function Account() {
     );
 
   return (
-    <Screen scroll edges={["bottom"]} style={{ gap: t.spacing.xl }}>
+    <Screen scroll header={<ScreenHeader title="Account" />} style={{ gap: t.spacing.xl }}>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <Avatar size={56}>
