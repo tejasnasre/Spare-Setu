@@ -58,6 +58,7 @@ function Gate() {
           <Stack.Screen name="category/[id]" />
           <Stack.Screen name="product/[id]" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="ocr" />
         </Stack.Protected>
         <Stack.Protected guard={!viewer.signedIn}>
           <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
@@ -67,7 +68,6 @@ function Gate() {
           <Stack.Screen name="orders/[id]" />
           <Stack.Screen name="camera" />
           <Stack.Screen name="audio" />
-          <Stack.Screen name="ocr" />
         </Stack.Protected>
       </Stack>
     </>
