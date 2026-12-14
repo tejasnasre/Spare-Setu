@@ -19,6 +19,8 @@ import {
   businessProfile,
   industrialArea,
   inventoryItem,
+  inventoryMedia,
+  mediaAsset,
   member,
   organization,
   part,
@@ -583,6 +585,50 @@ async function main() {
     }
   }
   console.log(`Seeded ${invCount} inventory items`);
+
+  // ================================================================ media for inventory
+  console.log("Seeding inventory media...");
+  let mediaCount = 0;
+
+  const allItems = await db.select({ id: inventoryItem.id, title: inventoryItem.title, organizationId: inventoryItem.organizationId }).from(inventoryItem);
+
+  for (const item of allItems) {
+    // Check if media already exists
+    const [existing] = await db.select({ mediaId: inventoryMedia.mediaId }).from(inventoryMedia).where(eq(inventoryMedia.inventoryItemId, item.id)).limit(1);
+    if (existing) continue;
+
+    // Get owner for this org
+    const [ownerMember] = await db.select({ userId: member.userId }).from(member).where(eq(member.organizationId, item.organizationId)).limit(1);
+    if (!ownerMember) continue;
+
+    const label = encodeURIComponent(item.title.slice(0, 30));
+    const mediaId = Bun.randomUUIDv7();
+    const fileId = `seed-${mediaId}`;
+
+    await db.insert(mediaAsset).values({
+      id: mediaId,
+      ownerUserId: ownerMember.userId,
+      organizationId: item.organizationId,
+      provider: "external",
+      providerFileId: fileId,
+      filePath: `/seed/${fileId}.png`,
+      url: `https://placehold.co/600x600/1a1a2e/eaeaea?text=${label}`,
+      mimeType: "image/png",
+      sizeBytes: 0,
+      width: 600,
+      height: 600,
+      purpose: "part_image",
+      isPrivate: false,
+    });
+
+    await db.insert(inventoryMedia).values({
+      inventoryItemId: item.id,
+      mediaId,
+      sortOrder: 0,
+    });
+    mediaCount++;
+  }
+  console.log(`Seeded ${mediaCount} media assets`);
 
   // ================================================================ summary
   console.log("\n=== SEED COMPLETE ===");
