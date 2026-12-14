@@ -90,7 +90,20 @@
           "cameraPermission": "Spare Setu uses the camera to photograph parts and documents."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "react-native-blob-util",
+      "@kesha-antonov/react-native-background-downloader",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "17.0"
+          },
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
