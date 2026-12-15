@@ -257,6 +257,7 @@ export const businessModule = new Elysia({ prefix: "/v1/businesses", tags: ["Bus
         role: r.role,
         verificationStatus: r.profile?.verificationStatus ?? null,
         profileComplete: !!r.profile,
+        acceptsRequests: r.profile?.acceptsRequests ?? null,
       }));
     },
     { auth: true },
