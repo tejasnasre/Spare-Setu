@@ -182,6 +182,76 @@ export function useInventory(filters: InventoryFilters = {}, enabled = true) {
   });
 }
 
+export type InventoryInput = {
+  title: string;
+  rawPartNumber?: string;
+  brandText?: string;
+  description?: string;
+  condition?: Condition;
+  quantity: number;
+  unit?: string;
+  unitPricePaise?: number | null;
+  gstRatePercent?: number;
+  hsnCode?: string;
+  minOrderQuantity?: number;
+  storeLocation?: string;
+  status?: InventoryStatus;
+  source?: "manual" | "photo" | "voice";
+  mediaIds?: string[];
+};
+
+export const useInventoryItem = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: keys.inventoryItem(id),
+    queryFn: () => api<InventoryItem>(`/v1/inventory/${id}`),
+    enabled: enabled && !!id,
+  });
+
+export function useCreateInventory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: InventoryInput) => api<InventoryItem>("/v1/inventory", { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useUpdateInventory(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<InventoryInput>) => api<InventoryItem>(`/v1/inventory/${id}`, { method: "PATCH", body }),
+    onSuccess: (item) => {
+      qc.setQueryData(keys.inventoryItem(id), item);
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useDeleteInventory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<{ ok: true; archived: boolean }>(`/v1/inventory/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useConfirmInventory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids?: string[]) => api<{ confirmed: number }>("/v1/inventory/confirm", { body: ids ? { ids } : {} }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["inventory"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
 export const useOrders = (side: "buyer" | "seller" | "any") =>
   useQuery({ queryKey: keys.orders(side), queryFn: () => api<Page<Order>>("/v1/orders", { query: { side: side === "any" ? undefined : side } }) });
 
