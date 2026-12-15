@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ActivityIndicator, LogBox, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, LogBox, StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -97,6 +97,45 @@ function Gate() {
   );
 }
 
+/**
+ * Remount the whole navigation tree when the effective language changes.
+ * Translated strings come from a stable `translate` fn + global i18n.locale,
+ * so a store-driven re-render doesn't reliably re-translate every already
+ * mounted screen (focused screens can keep stale strings). Keying `Gate` on
+ * the locale forces every screen to re-render in the new language at once.
+ *
+ * That remount takes a beat, so we show a brief spinner over the old UI first
+ * (painted before we swap the key) and clear it once the new tree has mounted.
+ */
+function LocaleGate() {
+  const t = useAppTheme();
+  const targetLocale = useEffectiveLocale();
+  const [renderLocale, setRenderLocale] = useState(targetLocale);
+
+  // When the language changes, hold the rendered tree for one frame so the
+  // spinner paints over the old UI, then swap the key to remount. The spinner
+  // frame stays on screen while the remount blocks the JS thread, so the user
+  // sees a loading state instead of a frozen/half-swapped UI.
+  useEffect(() => {
+    if (targetLocale === renderLocale) return;
+    const raf = requestAnimationFrame(() => setRenderLocale(targetLocale));
+    return () => cancelAnimationFrame(raf);
+  }, [targetLocale, renderLocale]);
+
+  const switching = targetLocale !== renderLocale;
+
+  return (
+    <>
+      <Gate key={renderLocale} />
+      {switching ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.background, alignItems: "center", justifyContent: "center", zIndex: 10000 }]}>
+          <ActivityIndicator size="large" color={t.colors.accent} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 export default function RootLayout() {
   const [client] = useState(
     () =>
@@ -104,17 +143,11 @@ export default function RootLayout() {
         defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
       }),
   );
-  // Remount the whole navigation tree when the effective language changes.
-  // Translated strings come from a stable `translate` fn + global i18n.locale,
-  // so a store-driven re-render doesn't reliably re-translate every already
-  // mounted screen (focused screens can keep stale strings). Keying on the
-  // locale forces every screen to re-render in the new language at once.
-  const locale = useEffectiveLocale();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={client}>
         <AppThemeProvider>
-          <Gate key={locale} />
+          <LocaleGate />
         </AppThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
