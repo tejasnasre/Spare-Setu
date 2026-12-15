@@ -149,7 +149,7 @@ function FilterPanel({ initial, start, sorts, onApply, onClose }: { initial: Ref
       ? sorts.map((s) => ({ label: sortLabels[s], selected: draft.sort === s, onPress: () => setDraft({ ...draft, sort: s }) }))
       : facet === "condition"
         ? (Object.keys(conditionLabels) as Condition[])
-            .filter((c) => c !== ("for_repair" as Condition))
+            .filter((c) => c !== "for_repair")
             .map((c) => ({ label: conditionLabels[c]!, selected: draft.condition === c, onPress: () => setDraft({ ...draft, condition: draft.condition === c ? undefined : c }) }))
         : facet === "sellerType"
           ? (Object.keys(sellerTypeLabels) as SellerType[]).map((s) => ({ label: sellerTypeLabels[s], selected: draft.sellerType === s, onPress: () => setDraft({ ...draft, sellerType: draft.sellerType === s ? undefined : s }) }))

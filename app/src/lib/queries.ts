@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, ItemDetail, ListingPage, MyBusiness, Order, Page, PartRequest, Quote, SellerType, Sort, StockHit, Suggestion } from "./types";
+import type { BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, ItemDetail, ListingPage, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -25,8 +25,58 @@ export const useStockSearch = (q: string) =>
 
 export const useMyRequests = () => useQuery({ queryKey: keys.requests, queryFn: () => api<Page<PartRequest>>("/v1/requests") });
 
-export const useRequest = (id: string) =>
-  useQuery({ queryKey: keys.request(id), queryFn: () => api<{ view: "buyer" | "supplier"; request: PartRequest; quotes?: Quote[] }>(`/v1/requests/${id}`) });
+export type RequestDetail =
+  | { view: "buyer"; request: PartRequest; quotes: Quote[] }
+  | { view: "supplier"; request: PartRequest; buyer: PublicBusiness | null; myQuote: Quote | null; routing: RequestRouting | null };
+
+export const useRequest = (id: string) => useQuery({ queryKey: keys.request(id), queryFn: () => api<RequestDetail>(`/v1/requests/${id}`), enabled: !!id });
+
+export type RequestPatch = {
+  title?: string;
+  description?: string;
+  rawPartNumber?: string;
+  brandText?: string;
+  machineInfo?: string;
+  quantity?: number;
+  maxBudgetPaise?: number;
+  acceptableConditions?: Condition[];
+};
+
+export function useUpdateRequest(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: RequestPatch) => api<PartRequest>(`/v1/requests/${id}`, { method: "PATCH", body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(id) });
+      qc.invalidateQueries({ queryKey: keys.requests });
+    },
+  });
+}
+
+export function useWidenRequest(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (radiusKm: number) => api<{ request: PartRequest; inStockNearby: StockHit[] }>(`/v1/requests/${id}/widen`, { body: { radiusKm } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(id) });
+      qc.invalidateQueries({ queryKey: keys.requests });
+    },
+  });
+}
+
+export function useCancelRequest(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reason: "found_elsewhere" | "repaired_in_house" | "no_longer_needed" | "wrong_details" | "other") =>
+      api<{ ok: true }>(`/v1/requests/${id}/cancel`, { body: { reason } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(id) });
+      qc.invalidateQueries({ queryKey: keys.requests });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+      qc.invalidateQueries({ queryKey: ["incoming"] });
+    },
+  });
+}
 
 export const useOrders = (side: "buyer" | "seller" | "any") =>
   useQuery({ queryKey: keys.orders(side), queryFn: () => api<Page<Order>>("/v1/orders", { query: { side: side === "any" ? undefined : side } }) });

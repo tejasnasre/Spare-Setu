@@ -66,6 +66,68 @@ export type PartRequest = {
   declinedAt?: string | null;
 };
 
+export type PublicBusiness = {
+  id: string;
+  name: string;
+  slug?: string;
+  logo?: string | null;
+  businessType?: string;
+  tradeName?: string | null;
+  legalName?: string | null;
+  city?: string | null;
+  district?: string | null;
+  state?: string | null;
+  hasGstin?: boolean;
+  gstinMasked?: string | null;
+  isMsme?: boolean;
+  verificationStatus?: string;
+  verifiedAt?: string | null;
+  offersPickup?: boolean;
+  offersDelivery?: boolean;
+  deliveryRadiusKm?: number | null;
+  description?: string | null;
+  rating?: { avg: number; count: number };
+  ordersCompleted?: number;
+  memberSince?: string;
+};
+
+export type IncomingRequest = {
+  id: string;
+  code: string;
+  title: string;
+  rawPartNumber: string | null;
+  brandText: string | null;
+  quantity: number;
+  unit: string;
+  urgency: "line_down" | "urgent" | "planned";
+  status: string;
+  neededBy: string | null;
+  expiresAt: string;
+  createdAt: string;
+  quotesCount: number;
+  reason: string;
+  distanceKm: number;
+  matchedItemId: string | null;
+  seenAt: string | null;
+  declinedAt: string | null;
+  buyerName: string;
+  buyerVerified: boolean;
+  myQuoteStatus: string | null;
+};
+
+export type RequestRouting = {
+  requestId: string;
+  organizationId: string;
+  reason: string;
+  matchScore: number;
+  distanceKm: number;
+  matchedItemId: string | null;
+  notifiedAt: string;
+  seenAt: string | null;
+  declinedAt: string | null;
+  declineReason: string | null;
+};
+
 export type Quote = {
   id: string;
   requestId?: string;
@@ -120,7 +182,7 @@ export type Dashboard = {
 };
 
 // ---------------------------------------------------------------- public browse (/v1/browse)
-export type Condition = "new" | "new_old_stock" | "refurbished" | "used_working" | "for_parts";
+export type Condition = "new" | "new_old_stock" | "refurbished" | "used_working" | "for_repair";
 export type SellerType = "manufacturer" | "dealer" | "distributor" | "repair_shop";
 export type Sort = "relevance" | "newest" | "price_asc" | "price_desc" | "nearest";
 
