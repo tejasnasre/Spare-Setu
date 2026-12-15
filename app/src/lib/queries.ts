@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
+import type { AppNotification, BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -20,6 +20,36 @@ export const keys = {
 };
 
 export const useMyBusinesses = (enabled: boolean) => useQuery({ queryKey: keys.businesses, queryFn: () => api<MyBusiness[]>("/v1/businesses/mine"), enabled });
+
+// ---------------------------------------------------------------- notifications
+
+export const useMe = (enabled = true) => useQuery({ queryKey: keys.me, queryFn: () => api<Me>("/v1/me"), enabled });
+
+export const useUnreadNotifications = (enabled = true) => useMe(enabled).data?.unreadNotifications ?? 0;
+
+export function useNotificationsList(unread = false, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: ["notifications", "list", unread],
+    queryFn: ({ pageParam }) =>
+      api<Page<AppNotification>>("/v1/me/notifications", {
+        query: { unread: unread || undefined, cursor: pageParam ?? undefined, limit: 30 },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
+  });
+}
+
+export function useMarkNotificationsRead() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids?: string[]) => api<{ ok: true }>("/v1/me/notifications/read", { body: ids ? { ids } : {} }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+      qc.invalidateQueries({ queryKey: keys.me });
+    },
+  });
+}
 
 export const useDashboard = (enabled = true) => useQuery({ queryKey: keys.dashboard, queryFn: () => api<Dashboard>("/v1/me/dashboard"), enabled });
 

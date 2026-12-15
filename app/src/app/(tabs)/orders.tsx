@@ -3,7 +3,7 @@ import { SignInPrompt } from "@/components/shop/catalog";
 import { useState } from "react";
 import { RefreshControl, View } from "react-native";
 import { LegendList } from "@legendapp/list/react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
 import { Tabs, Text } from "@/components/ui";
@@ -15,7 +15,14 @@ type Tab = "requests" | "buying" | "selling";
 /** Requests (waiting for offers) and orders (in progress) in one place. */
 function OrdersScreen() {
   const t = useAppTheme();
-  const [tab, setTab] = useState<Tab>("requests");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const initialTab: Tab = params.tab === "buying" || params.tab === "selling" ? params.tab : "requests";
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [lastParamTab, setLastParamTab] = useState<string | undefined>(params.tab);
+  if (params.tab !== lastParamTab) {
+    setLastParamTab(params.tab);
+    if (params.tab === "buying" || params.tab === "selling" || params.tab === "requests") setTab(params.tab);
+  }
   const reqs = useMyRequests();
   const buying = useOrders("buyer");
   const selling = useOrders("seller");

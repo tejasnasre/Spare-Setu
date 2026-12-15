@@ -204,6 +204,25 @@ export type Order = {
   sellerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
 };
 
+export type AppNotification = {
+  id: string;
+  userId?: string;
+  organizationId?: string | null;
+  type: string;
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  readAt: string | null;
+  createdAt: string;
+};
+
+export type Me = {
+  user?: { id: string; name?: string | null; email?: string | null };
+  activeBusinessId?: string | null;
+  businesses?: { id: string; name: string; role: string }[];
+  unreadNotifications: number;
+};
+
 export type Dashboard = {
   verificationStatus: string;
   buyer: { openRequests: number; awaitingDecision: number; activeOrders: number };

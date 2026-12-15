@@ -2,7 +2,9 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { signOut, useSession } from "@/lib/auth-client";
-import { useDashboard, useMyBusinesses } from "@/lib/queries";
+import { useDashboard, useMyBusinesses, useUnreadNotifications } from "@/lib/queries";
+import { api } from "@/lib/api";
+import { clearStoredPushToken, getStoredPushToken } from "@/lib/notifications/use-push-registration";
 import { useSettingsStore, type ColorSchemePreference } from "@/stores";
 import { useAppTheme } from "@/theme";
 import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, ScreenHeader, Text, type IconName } from "@/components/ui";
@@ -18,21 +20,23 @@ export default function Account() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const me = biz.data?.[0];
   const status = dash.data?.verificationStatus ?? me?.verificationStatus ?? "pending";
+  const unread = useUnreadNotifications(!!session);
 
-  const buying: { icon: IconName; title: string; value?: number }[] = [
-    { icon: "box", title: "Open requests", value: dash.data?.buyer.openRequests },
-    { icon: "bell", title: "Offers waiting", value: dash.data?.buyer.awaitingDecision },
-    { icon: "orders", title: "Active orders", value: dash.data?.buyer.activeOrders },
+  type RowItem = { icon: IconName; title: string; value?: number; to: string };
+  const buying: RowItem[] = [
+    { icon: "box", title: "Open requests", value: dash.data?.buyer.openRequests, to: "/orders?tab=requests" },
+    { icon: "bell", title: "Offers waiting", value: dash.data?.buyer.awaitingDecision, to: "/orders?tab=requests" },
+    { icon: "orders", title: "Active orders", value: dash.data?.buyer.activeOrders, to: "/orders?tab=buying" },
   ];
-  const selling: { icon: IconName; title: string; value?: number }[] = [
-    { icon: "bell", title: "New requests for you", value: dash.data?.seller.newRequests },
-    { icon: "orders", title: "Orders to confirm", value: dash.data?.seller.ordersToConfirm },
-    { icon: "box", title: "Active listings", value: dash.data?.seller.activeListings },
+  const selling: RowItem[] = [
+    { icon: "bell", title: "New requests for you", value: dash.data?.seller.newRequests, to: "/incoming" },
+    { icon: "orders", title: "Orders to confirm", value: dash.data?.seller.ordersToConfirm, to: "/orders?tab=selling" },
+    { icon: "box", title: "Active listings", value: dash.data?.seller.activeListings, to: "/inventory" },
   ];
 
-  const rows = (items: typeof buying) =>
+  const rows = (items: RowItem[]) =>
     items.map((r) => (
-      <List.Item key={r.title} onPress={() => router.push("/orders")}>
+      <List.Item key={r.title} onPress={() => router.push(r.to as never)}>
         <List.Item.Icon>
           <Icon name={r.icon} size={20} color="muted" />
         </List.Item.Icon>
@@ -108,6 +112,20 @@ export default function Account() {
 
       <List>
         <List.Section>
+          <List.Section.Content>
+            <List.Item onPress={() => router.push("/notifications")}>
+              <List.Item.Icon>
+                <Icon name="bell" size={20} color="muted" />
+              </List.Item.Icon>
+              <List.Item.Content>
+                <List.Item.Title>Notifications</List.Item.Title>
+              </List.Item.Content>
+              <List.Item.Value>{unread > 0 ? unread : "–"}</List.Item.Value>
+              <List.Item.Chevron />
+            </List.Item>
+          </List.Section.Content>
+        </List.Section>
+        <List.Section>
           <List.Section.Title>Buying</List.Section.Title>
           <List.Section.Content>{rows(buying)}</List.Section.Content>
         </List.Section>
@@ -143,6 +161,12 @@ export default function Account() {
         tone="danger"
         onConfirm={() => {
           setConfirmSignOut(false);
+          const token = getStoredPushToken();
+          if (token) {
+            void api("/v1/me/push-tokens", { method: "DELETE", body: { token } })
+              .catch(() => undefined)
+              .finally(clearStoredPushToken);
+          }
           void signOut().then(() => router.navigate("/"));
         }}
       />

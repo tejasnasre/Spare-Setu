@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppThemeProvider, useAppTheme } from "@/theme";
 import { configureNotificationHandler } from "@/lib/notifications";
 import { useNotifications } from "@/lib/notifications/use-notifications";
+import { usePushRegistration } from "@/lib/notifications/use-push-registration";
 import { setActiveOrg } from "@/lib/api";
 import { useViewer } from "@/lib/session";
 
@@ -24,6 +25,7 @@ function Gate() {
   const t = useAppTheme();
   const viewer = useViewer();
   useNotifications();
+  usePushRegistration(viewer.signedIn);
   const statusBar = <StatusBar style={t.scheme === "dark" ? "light" : "dark"} />;
 
   if (viewer.pending) {
@@ -66,6 +68,7 @@ function Gate() {
         </Stack.Protected>
         <Stack.Protected guard={viewer.ready}>
           <Stack.Screen name="incoming" />
+          <Stack.Screen name="notifications" />
           <Stack.Screen name="inventory/index" />
           <Stack.Screen name="inventory/new" />
           <Stack.Screen name="inventory/[id]" />

@@ -6,7 +6,7 @@ import { useAppTheme } from "@/theme";
 import { Avatar, Icon, Text, type IconName } from "@/components/ui";
 import { SectionHeader } from "@/components/shop";
 import { CategoryTile, ProductCard, ProductRail, RailScroll } from "@/components/shop/catalog";
-import { useBrowseCategories, useDashboard, useFeatured } from "@/lib/queries";
+import { useBrowseCategories, useDashboard, useFeatured, useUnreadNotifications } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
 import { initials } from "@/lib/format";
@@ -22,6 +22,7 @@ export default function Home() {
   const featured = useFeatured();
   const cats = useBrowseCategories();
   const dash = useDashboard(viewer.ready);
+  const unread = useUnreadNotifications(viewer.signedIn);
   const viewed = useBrowseStore((s) => s.recentlyViewed);
 
   const refresh = () => void Promise.all([featured.refetch(), cats.refetch(), viewer.ready ? dash.refetch() : null]);
@@ -37,6 +38,18 @@ export default function Home() {
               {viewer.business ? `Buying as ${viewer.business.name}` : "Industrial spares from sellers near you"}
             </Text>
           </View>
+          {viewer.signedIn && (
+            <Pressable accessibilityLabel={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`} hitSlop={10} onPress={() => router.push("/notifications")} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="bell" size={24} />
+              {unread > 0 && (
+                <View style={{ position: "absolute", top: 2, right: 0, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.danger }}>
+                  <Text variant="caption" color="dangerForeground" style={{ fontWeight: "700", fontSize: 10, lineHeight: 13 }}>
+                    {unread > 99 ? "99+" : unread}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          )}
           <Pressable accessibilityLabel="Account" hitSlop={10} onPress={() => router.push("/account")}>
             {viewer.signedIn ? (
               <Avatar size={36}>
@@ -113,6 +126,37 @@ export default function Home() {
           </Pressable>
 
           {viewer.ready && dash.data && <BuyerStrip openRequests={dash.data.buyer.openRequests} offers={dash.data.buyer.awaitingDecision} orders={dash.data.buyer.activeOrders} />}
+
+          {viewer.ready && dash.data && (
+            <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/incoming")}
+                style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, padding: t.spacing.md, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}
+              >
+                <Icon name="bell" size={20} color="accent" />
+                <View style={{ flex: 1 }}>
+                  <Text variant="label">{dash.data.seller.newRequests > 0 ? `${dash.data.seller.newRequests} new request${dash.data.seller.newRequests === 1 ? "" : "s"}` : "Requests for you"}</Text>
+                  <Text variant="caption" color="muted">
+                    Sell to nearby buyers
+                  </Text>
+                </View>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push("/inventory")}
+                style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, padding: t.spacing.md, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}
+              >
+                <Icon name="box" size={20} color="accent" />
+                <View style={{ flex: 1 }}>
+                  <Text variant="label">My stock</Text>
+                  <Text variant="caption" color="muted">
+                    {dash.data.seller.activeListings} active · {dash.data.seller.staleListings} stale
+                  </Text>
+                </View>
+              </Pressable>
+            </View>
+          )}
 
           {viewed.length > 0 && (
             <Shelf title="Recently viewed">
