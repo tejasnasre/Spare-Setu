@@ -66,10 +66,8 @@
   },
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "a": "expo run:android",
-    "web": "expo start --web",
     "lint": "expo lint"
   },
   "private": true,
