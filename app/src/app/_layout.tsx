@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppThemeProvider, useAppTheme } from "@/theme";
 import { configureNotificationHandler } from "@/lib/notifications";
 import { useNotifications } from "@/lib/notifications/use-notifications";
@@ -24,15 +25,24 @@ LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 function Gate() {
   const t = useAppTheme();
   const viewer = useViewer();
+  const insets = useSafeAreaInsets();
   useNotifications();
   usePushRegistration(viewer.signedIn);
-  const statusBar = <StatusBar style={t.scheme === "dark" ? "light" : "dark"} />;
+  // Coloured status bar: SDK 58 expo-status-bar has no background-color prop
+  // and Android edge-to-edge ignores the native bar colour, so paint the top
+  // safe-area strip in accent amber and keep dark icons readable on it in
+  // both colour schemes.
+  const statusBar = <StatusBar style="dark" animated />;
+  const statusBarStrip = insets.top > 0 ? (
+    <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.colors.accent, zIndex: 9999 }} />
+  ) : null;
 
   if (viewer.pending) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background }}>
         {statusBar}
         <ActivityIndicator color={t.colors.accent} />
+        {statusBarStrip}
       </View>
     );
   }
@@ -48,7 +58,7 @@ function Gate() {
       <Stack
         screenOptions={{
           headerShown: false,
-          statusBarStyle: t.scheme === "dark" ? "light" : "dark",
+          statusBarStyle: "dark",
         }}
       >
         <Stack.Protected guard={needsBusiness}>
@@ -81,6 +91,7 @@ function Gate() {
           <Stack.Screen name="audio" />
         </Stack.Protected>
       </Stack>
+      {statusBarStrip}
     </>
   );
 }
