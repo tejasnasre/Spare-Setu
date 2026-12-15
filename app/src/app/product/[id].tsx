@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LayoutAnimation, Platform, Pressable, ScrollView, Share, UIManager, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,18 +11,6 @@ import { useItem } from "@/lib/queries";
 import { ago, conditionLabels, km, label, rupees } from "@/lib/format";
 import { useBrowseStore, useCartQuantity } from "@/stores";
 import type { ItemDetail, Listing } from "@/lib/types";
-
-// Smoothly animate the gallery stage when swiping between photos of different heights.
-if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
-const MIN_RATIO = 0.8; // tallest stage: 4:5 (extreme portraits letterbox inside it)
-const MAX_RATIO = 1.91; // widest stage: 16:9
-
-function clampRatio(ratio: number) {
-  return Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
-}
 
 function toListing(d: ItemDetail): Listing {
   const { item, seller } = d;
@@ -242,45 +230,36 @@ export default function Product() {
 }
 
 /**
- * Photo carousel. Every photo keeps its natural proportions: the stage height
- * follows the current photo's aspect ratio (from stored media dimensions, or
- * measured on load when missing), clamped so extreme portraits/wides still fit
- * the screen. `contain` guarantees the whole photo is always visible — never
- * cropped or distorted.
+ * Photo carousel on a fixed white stage. Every slide shares the same stage
+ * height, so swiping between photos of different dimensions never shifts the
+ * content below. Photos are `contain`-fitted and centered in the stage —
+ * white space fills top/bottom (or sides) instead of cropping or distorting.
  */
 function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
   const t = useAppTheme();
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
-  const [measured, setMeasured] = useState<Record<string, number>>({});
   const slides = media.filter((m, i, arr) => m.url && arr.findIndex((x) => x.id === m.id) === i);
+  const stageHeight = width * 0.8;
 
   if (!slides.length)
     return (
-      <View style={{ width, aspectRatio: 4 / 3, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width, height: stageHeight, backgroundColor: t.colors.background, alignItems: "center", justifyContent: "center" }}>
         <Icon name="box" color="muted" size={40} />
       </View>
     );
 
-  const ratioFor = (m: ItemDetail["item"]["media"][number]) => {
-    const known = measured[m.id] ?? (m.width && m.height ? m.width / m.height : undefined);
-    return clampRatio(known ?? 4 / 3);
-  };
   const current = Math.min(index, slides.length - 1);
-  const stageHeight = width / ratioFor(slides[current]);
 
   return (
-    <View style={{ height: stageHeight, backgroundColor: t.colors.default }}>
+    <View style={{ height: stageHeight, backgroundColor: t.colors.background }}>
       <ScrollView
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onScroll={(e) => {
           const next = Math.round(e.nativeEvent.contentOffset.x / width);
-          if (next !== index && next >= 0 && next < slides.length) {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setIndex(next);
-          }
+          if (next !== index && next >= 0 && next < slides.length) setIndex(next);
         }}
         scrollEventThrottle={16}
         contentContainerStyle={{ height: stageHeight }}
@@ -294,13 +273,6 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
               contentFit="contain"
               transition={200}
               recyclingKey={m.id}
-              onLoad={(e) => {
-                const s = e.source;
-                if (s?.width && s?.height) {
-                  const ratio = s.width / s.height;
-                  setMeasured((prev) => (prev[m.id] === ratio ? prev : { ...prev, [m.id]: ratio }));
-                }
-              }}
             />
           </View>
         ))}
@@ -309,7 +281,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
         <>
           <View
             pointerEvents="none"
-            style={{ position: "absolute", bottom: t.spacing.sm, alignSelf: "center", flexDirection: "row", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.colors.background, opacity: 0.88 }}
+            style={{ position: "absolute", bottom: t.spacing.sm, alignSelf: "center", flexDirection: "row", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.colors.default }}
           >
             {slides.map((m, i) => (
               <View key={m.id} style={{ width: i === current ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === current ? t.colors.accent : t.colors.border }} />
@@ -317,7 +289,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
           </View>
           <View
             pointerEvents="none"
-            style={{ position: "absolute", bottom: t.spacing.sm, right: t.spacing.md, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: t.colors.background, opacity: 0.88 }}
+            style={{ position: "absolute", bottom: t.spacing.sm, right: t.spacing.md, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: t.colors.default }}
           >
             <Text variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
               {current + 1} / {slides.length}
