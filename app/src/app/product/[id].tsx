@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
+import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -230,17 +230,21 @@ export default function Product() {
 }
 
 /**
- * Photo carousel on a fixed white stage. Every slide shares the same stage
- * height, so swiping between photos of different dimensions never shifts the
- * content below. Photos are `contain`-fitted and centered in the stage —
- * white space fills top/bottom (or sides) instead of cropping or distorting.
+ * Photo carousel on a fixed square white stage (Amazon-style product gallery).
+ * Every slide shares the same stage, so swiping between photos of different
+ * dimensions never shifts the content below. Photos are `contain`-fitted and
+ * centered — white space fills top/bottom (or sides), the photo stays as large
+ * as possible, and nothing is cropped or distorted. Tapping a photo opens it
+ * full-screen.
  */
 function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
   const t = useAppTheme();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const slides = media.filter((m, i, arr) => m.url && arr.findIndex((x) => x.id === m.id) === i);
-  const stageHeight = width * 0.8;
+  const stageHeight = width;
 
   if (!slides.length)
     return (
@@ -265,7 +269,16 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
         contentContainerStyle={{ height: stageHeight }}
       >
         {slides.map((m, i) => (
-          <View key={m.id} style={{ width, height: stageHeight }}>
+          <Pressable
+            key={m.id}
+            accessibilityRole="button"
+            accessibilityLabel={`View photo ${i + 1} of ${slides.length}`}
+            style={{ width, height: stageHeight }}
+            onPress={() => {
+              setIndex(i);
+              setViewerOpen(true);
+            }}
+          >
             <Image
               source={{ uri: m.url }}
               accessibilityLabel={`Photo ${i + 1} of ${slides.length}`}
@@ -274,7 +287,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
               transition={200}
               recyclingKey={m.id}
             />
-          </View>
+          </Pressable>
         ))}
       </ScrollView>
       {slides.length > 1 && (
@@ -297,6 +310,39 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
           </View>
         </>
       )}
+      <Modal visible={viewerOpen} animationType="fade" statusBarTranslucent onRequestClose={() => setViewerOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+          <View style={{ paddingTop: insets.top + t.spacing.sm, paddingHorizontal: t.spacing.lg, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text variant="label" color="muted" style={{ fontVariant: ["tabular-nums"] }}>
+              {slides.length > 1 ? `${current + 1} / ${slides.length}` : ""}
+            </Text>
+            <Pressable
+              accessibilityLabel="Close photo viewer"
+              hitSlop={10}
+              onPress={() => setViewerOpen(false)}
+              style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background, borderWidth: 1, borderColor: t.colors.border }}
+            >
+              <Icon name="close" size={20} />
+            </Pressable>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Image
+              source={{ uri: slides[current].url }}
+              accessibilityLabel={`Photo ${current + 1} of ${slides.length}`}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="contain"
+              transition={150}
+              recyclingKey={slides[current].id}
+            />
+          </View>
+          {slides.length > 1 && (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: t.spacing.lg, paddingBottom: insets.bottom + t.spacing.md, paddingTop: t.spacing.sm }}>
+              <Button title="Previous" variant="secondary" size="sm" disabled={current === 0} onPress={() => setIndex(current - 1)} />
+              <Button title="Next" variant="secondary" size="sm" disabled={current === slides.length - 1} onPress={() => setIndex(current + 1)} />
+            </View>
+          )}
+        </View>
+      </Modal>
     </View>
   );
 }
