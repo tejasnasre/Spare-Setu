@@ -3,9 +3,10 @@
 Who it's for: maintenance engineers and purchase officers at SME factories, plus dealers. They are often on a cheap Android phone with weak network and need a part fast. So the app copies the **layout** of a store app (search on top, one big action, category grid, bottom tabs) but uses our own design system (docs/design-system.md). Every main job is no more than 2 taps from Home.
 
 ## Navigation (`src/app/_layout.tsx`)
-Guest-first, like the e-DUKAAN app this layout is modelled on: there is no login wall. Signed-out users land straight in `(tabs)` and can browse categories, search, view product details and fill the cart. Top-level stack routes: `(tabs)`, `search`, `category/[id]`, `product/[id]`, `sign-in`, `account`, `onboarding`, `requests/[id]`, `orders/[id]`, `camera`, `audio`, `scan`, `ocr`.
+Guest-first, like the e-DUKAAN app this layout is modelled on: there is no login wall. Signed-out users land straight in `(tabs)` and can browse categories, search, view product details and fill the cart. Top-level stack routes: `(tabs)`, `search`, `category/[id]`, `product/[id]`, `sign-in`, `account`, `onboarding`, `requests/[id]`, `requests/edit`, `orders/[id]`, `incoming`, `quote/[id]`, `inventory/index`, `inventory/new`, `inventory/[id]`, `inventory/review`, `notifications`, `camera`, `audio`, `scan`, `ocr`.
 
-- `sign-in` is a modal route (sign in / sign up on one screen, email verification required). `account` is top-level too: signed out it shows a welcome + appearance setting; signed in it shows business, verification, seller counters, theme, sign out (`/v1/businesses/mine`, `/v1/me/dashboard`).
+- `sign-in` is a modal route (sign in / sign up on one screen, email verification required). `account` is top-level too: signed out it shows a welcome + appearance setting; signed in it shows business, verification, seller counters, notifications, theme, sign out (`/v1/businesses/mine`, `/v1/me/dashboard`).
+- Signed-in/business routes sit behind `Stack.Protected guard={viewer.ready}` and still render their own signed-out prompt when reached via deep links.
 - Gates live inside screens, not the router: the Request and Orders tabs show a sign-in prompt (with "Keep browsing") when signed out. In Cart, Proceed goes to `sign-in` when signed out, or to `onboarding` when signed in without a business (minimum KYB: type, legal name, optional GSTIN, address, phone, GPS; `POST /v1/businesses`, then `organization.setActive`), otherwise it checks out.
 - Browse/search/product/cart-price APIs under `/v1/browse/*` are public and need no auth; only checkout needs a signed-in business.
 
@@ -14,18 +15,22 @@ The acting business id is sent as `X-Organization-Id` by `src/lib/api.ts`.
 ## Tabs (`src/app/(tabs)/`)
 | Tab | Purpose | API |
 |---|---|---|
-| Home | Search bar, location row, category tiles, "Machine down?" hero, shelves (new in stock, brands, sellers) | `/v1/browse/featured`, `/v1/browse/categories`, `/v1/browse/brands`, `/v1/browse/trending` |
+| Home | Search bar, location row, category tiles, "Machine down?" hero, notification bell with unread badge, supplier shortcuts (requests for you, My stock), shelves (new in stock, brands, sellers) | `/v1/browse/featured`, `/v1/browse/categories`, `/v1/browse/brands`, `/v1/browse/trending`, `/v1/me` |
 | Categories | Full category grid with live stock counts → `category/[id]` listing browser | `/v1/browse/categories`, `/v1/browse/items` |
-| Request | One required field (part name), urgency chips, optional PN, brand, qty and notes. Signed out: sign-in prompt. | `POST /v1/requests` |
+| Request | One required field (part name), urgency chips, optional PN, brand, qty, notes, attached photos and one voice note. Signed out: sign-in prompt. | `POST /v1/requests`, media uploads |
 | Cart | Guest cart grouped by seller, re-priced by the server before checkout, sticky total bar, login gate on Proceed | `POST /v1/browse/cart/price`, `POST /v1/orders/checkout` |
-| Orders | Requests / Buying / Selling. Signed out: sign-in prompt. | `/v1/requests`, `/v1/orders?side=` |
+| Orders | Requests / Buying / Selling tabs, preselectable via `?tab=requests|buying|selling`. Signed out: sign-in prompt. | `/v1/requests`, `/v1/orders?side=` |
 
 Top-level `search` (`src/app/search.tsx`) holds recent + trending searches, live suggestions, then results in the shared listing browser (`src/components/shop/listing-browser.tsx`: grid, Sort/Filter bar, two-pane filter screen); empty results offer a prefilled request. `product/[id]` shows the image pager, price + GST facts, stock/HSN chips, seller card, other sellers for the same part, specs, similar items and a sticky add-to-cart bar (`/v1/browse/items/:id`).
 
-Request detail lists offers (fastest first) with one-tap accept. The handover code is shown once, right after accepting. Order detail shows a status timeline, the counterparty and the GST breakdown.
+Request detail is a discriminated union by view: buyers see offers (fastest first) with one-tap accept, reject, edit/widen/cancel the request; suppliers see the redacted request plus their own quote and can withdraw it or decline with a reason. Quote submission lives at `/quote/[id]`. The handover code is shown once, right after accepting. Order detail shows a status timeline, the counterparty and the GST breakdown.
+
+Supplier surfaces: Home shortcuts and Account rows lead to `/incoming` (routed requests), `/inventory` (stock list with search, status chips, "needs check" filter, confirm-all freshness and pagination), `/inventory/new`, `/inventory/[id]` (edit, photos, sold/relist, confirm, archive/delete) and `/inventory/review` (editable scan/OCR drafts). `/scan?for=inventory` collects multiple label codes and `/ocr?for=inventory` parses register lines into drafts for review.
+
+Notifications: `/notifications` lists the paginated feed with unread badge, "Mark all read" and per-row deep links. The bell sits on Home for signed-in users; unread count comes from `/v1/me`; push registration and sign-out cleanup live in `src/lib/notifications/`.
 
 ## Data
-Server data goes through React Query (`src/lib/queries.ts`, staleTime 30 s). Response types are in `src/lib/types.ts`. Money is paise, formatted by `rupees()` in `src/lib/format.ts`. Guest cart, recent searches, recently viewed and location persist on-device (`src/stores/cart.ts`, `src/stores/browse.ts`); the cart survives sign-in and is re-priced server-side at checkout.
+Server data goes through React Query (`src/lib/queries.ts`, staleTime 30 s). Response types are in `src/lib/types.ts`. Money is paise, formatted by `rupees()` in `src/lib/format.ts`. Guest cart, recent searches, recently viewed and location persist on-device (`src/stores/cart.ts`, `src/stores/browse.ts`); the cart survives sign-in and is re-priced server-side at checkout. A lightweight non-persisted capture store passes camera/audio results back to the calling form, and an inventory-draft store holds scanned/OCR rows until reviewed.
 
 ## Not built yet
-Seller flows (incoming inbox, quoting, inventory, CSV import), KYB document upload, notifications list, chat, photo/voice → request (the shortcuts open the existing camera/audio screens). Barcode/QR scanning and OCR have entry points (docs/scanning.md); parsing OCR text into stock rows is still open.
+CSV import UI, KYB document upload, chat/messaging, disputes/reviews UI, admin screens, explicit buyer/supplier role at sign-up, AI photo+voice request draft (V2), five-best-first alerting and timed widen, AI extraction for scans, and V4 substitute finder.

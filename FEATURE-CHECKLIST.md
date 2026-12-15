@@ -1,6 +1,6 @@
 # Spare Setu — Feature Checklist
 
-Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 14 Dec 2026 (commit `48b25a9`).
+Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2026.
 
 **Legend:** ✅ done · 🟡 partially done / backend only / foundation exists · ⬜ not started
 
@@ -8,20 +8,20 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 14 Dec 2
 
 | Version | ✅ Done | 🟡 Partial | ⬜ Not started | Total |
 |---|---:|---:|---:|---:|
-| V1 — Core request flow | 23 | 6 | 5 | 34 |
+| V1 — Core request flow | 33 | 1 | 0 | 34 |
 | V2 — Snap and Speak AI | 0 | 2 | 9 | 11 |
-| V3 — Inventory and Smart Match | 1 | 7 | 4 | 12 |
+| V3 — Inventory and Smart Match | 7 | 5 | 0 | 12 |
 | V4 — Substitute Finder | 0 | 1 | 8 | 9 |
 | Later (pitch slide) | 1 | 1 | 3 | 5 |
-| **Total** | **25** | **17** | **29** | **71** |
+| **Total** | **41** | **10** | **20** | **71** |
 
-**Bottom line:** the buying side of V1 is demo-ready (post request → compare offers → accept → track order). The supplier side of V1 is missing in the app, so the two-phone demo still needs an API client or the supplier screens. V2 (AI) is not started. V3 is mostly backend. V4 is not started.
+**Bottom line:** the V1 request flow now works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), with push registration, in-app notifications, and inventory management (list/search, add/edit, sold, scan/OCR → review). What remains is explicit buyer/supplier roles, V2 AI request drafting, the V3 five-best-first alerting/AI extraction, and V4 substitute finder.
 
 ---
 
 ## V1 — Core request flow
 
-**Done when:** a request sent from one phone is answered and confirmed using a second phone. → 🟡 Buyer half works end-to-end; supplier half has no app UI.
+**Done when:** a request sent from one phone is answered and confirmed using a second phone. → ✅ Works end-to-end from the app on both phones.
 
 ### Accounts and setup
 
@@ -36,24 +36,24 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 14 Dec 2
 - [x] ✅ Urgency: Line down / Urgent / Planned, with different alert radius and expiry
 - [x] ✅ Part number, brand, "equivalent part OK" toggle
 - [x] ✅ Instant nearby in-stock matches returned when the request is posted — `POST /v1/requests` → `inStockNearby`
-- [ ] 🟡 Photo on a request — backend supports `request_image` media + `mediaIds`; the request form has no attach button
-- [ ] ⬜ Voice note on a request — recorder screen exists, but no request-audio upload purpose or attachment field
+- [x] ✅ Photo on a request — request form uploads `request_image` media and request detail shows a gallery
+- [x] ✅ Voice note on a request — request form records and uploads one `request_audio` note; detail plays it inline
 
 ### Alerts
 
 - [x] ✅ Supplier routing: stock matches first, then category/brand dealers by distance — `backend/src/modules/requests.ts`
 - [x] ✅ In-app notification row + Expo push + line-down email fan-out — `backend/src/lib/notify.ts`
-- [ ] ⬜ Push token registration from the app — `getExpoPushToken()` exists but is never sent to `POST /v1/me/push-tokens`
-- [ ] ⬜ Notification list / bell screen — backend `GET /v1/me/notifications` exists; Account only shows counters
+- [x] ✅ Push token registration from the app — `usePushRegistration` registers the Expo token after sign-in and removes it on sign-out
+- [x] ✅ Notification list / bell screen — Home bell with unread badge → `app/src/app/notifications.tsx`, backed by `/v1/me/notifications` and mark-read
 
 ### Supplier reply
 
 - [x] ✅ Quote API: price, condition, ETA, warranty, payment terms, delivery fee — `backend/src/modules/quotes.ts`
 - [x] ✅ "Have alternative" flag (`isEquivalent`) with buyer opt-in
 - [x] ✅ "Don't have it" decline with reason — `POST /v1/requests/:id/decline`
-- [ ] ⬜ Supplier incoming-requests inbox screen — `GET /v1/requests/incoming` exists, no app screen
-- [ ] 🟡 Supplier request detail screen — backend supplier view exists (hides budget and exact location); no app screen
-- [ ] ⬜ Supplier reply form screen
+- [x] ✅ Supplier incoming-requests inbox screen — `app/src/app/incoming.tsx` lists routed requests with unread/new counts
+- [x] ✅ Supplier request detail screen — `requests/[id].tsx` renders the supplier view (hides budget and exact location) with quote actions
+- [x] ✅ Supplier reply form screen — `app/src/app/quote/[id].tsx` submits quotes and request detail supports withdraw/decline
 
 ### Buyer compare and confirm
 
@@ -64,8 +64,8 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 14 Dec 2
 
 ### Device permissions and access
 
-- [ ] 🟡 Camera screen + permission — `app/src/app/camera.tsx` built, but currently no entry point in the UI
-- [ ] 🟡 Voice recorder screen + permission — `app/src/app/audio.tsx` built, but currently no entry point in the UI
+- [x] ✅ Camera screen + permission — opened from the request form and stock item form via the capture store
+- [x] ✅ Voice recorder screen + permission — opened from the request form; recording returns and attaches as a voice note
 - [x] ✅ Push notification permission prompt — `app/src/lib/notifications/use-notifications.ts`
 - [x] ✅ Buyer sees only their own requests/replies; supplier view is redacted — `supplierCanSee()`
 - [x] ✅ Per-member role permissions (owner, admin, procurement, maintenance, store keeper, sales, viewer)
@@ -73,9 +73,9 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 14 Dec 2
 ### Backend data
 
 - [x] ✅ Tables for users, requests, responses (quotes), orders — plus catalog, inventory, media, notifications, messaging, disputes, reviews
-- [ ] 🟡 Storage for photos and audio — ImageKit photos are done; audio is only allowed for chat attachments, not requests
+- [x] ✅ Storage for photos and audio — ImageKit photos plus private `request_audio` uploads (≤10 MB, one per request) with signed URLs
 - [x] ✅ Actions: create request, list requests, reply, confirm, update status
-- [x] ✅ Push alert on new request and new reply — backend sends; on-device delivery blocked by missing token registration
+- [x] ✅ Push alert on new request and new reply — backend sends and the app registers its Expo push token after sign-in
 - [x] ✅ Access rules so a buyer sees only their own requests and replies
 
 ---
@@ -100,20 +100,20 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 14 Dec 2
 
 ## V3 — Supplier inventory and Smart Match
 
-**Done when:** a scanned register page adds items, and a matching request reaches that supplier first. → ⬜ Not met.
+**Done when:** a scanned register page adds items, and a matching request reaches that supplier first. → 🟡 The app intake flow works (scan/OCR → editable review → save); five-best-first alerting is still pending on the backend.
 
-- [ ] 🟡 Add stock by photographing a part, box, bill or register — barcode scanner and on-device OCR screens exist; no inventory-intake pipeline
-- [ ] ⬜ Supplier confirms details and quantity before saving
-- [ ] 🟡 Mark items as sold and show last updated date — backend status + `lastConfirmedAt`; no UI
+- [x] ✅ Add stock by photographing a part, box, bill or register — `/scan?for=inventory` collects label codes and `/ocr?for=inventory` reads register lines into editable stock drafts
+- [x] ✅ Supplier confirms details and quantity before saving — `/inventory/review` edits draft rows before saving; `/inventory/new` and `[id]` validate details and photos
+- [x] ✅ Mark items as sold and show last updated date — `/inventory/[id]` has sold-out/relist actions, "Still in stock" confirm, and last-confirmed freshness
 - [ ] 🟡 Alert the five best suppliers first, then widen if nobody replies — recipients are ranked, but broadcast goes to all matches (up to 60) at once; widen is manual
-- [ ] 🟡 Inventory list with search — backend `GET /v1/inventory` and `/v1/inventory/search`; no app screen
-- [ ] 🟡 Scan screen + editable review list for multiple items — scan/OCR screens only; no review list
-- [ ] ⬜ Sold and edit buttons
+- [x] ✅ Inventory list with search — `app/src/app/inventory/index.tsx` lists stock with search, status/needs-check filters, pagination and confirm-all
+- [x] ✅ Scan screen + editable review list for multiple items — scan accumulates multiple codes and OCR parses lines into the review list
+- [x] ✅ Sold and edit buttons — stock detail actions plus the shared add/edit form
 - [x] ✅ Inventory table: supplier, part type, brand, part number, size, quantity, condition, updated date — `backend/src/db/schema/domain.ts`
-- [ ] ⬜ AI extraction function for scans (parse OCR lines into stock fields)
+- [ ] 🟡 AI extraction function for scans (parse OCR lines into stock fields) — heuristic line parser (`src/lib/inventory-parse.ts`) extracts name, part number, quantity and price; no AI model yet
 - [ ] 🟡 Match score from stock match, distance and past reply speed — score uses stock, distance, freshness, trust; reply speed is computed but not scored
-- [ ] 🟡 Timer or manual "widen search" — manual endpoint exists; no timer/auto-widen
-- [ ] ⬜ Done-when test: scanned register adds items; matching request reaches that supplier first
+- [ ] 🟡 Timer or manual "widen search" — manual endpoint exists (and buyer can widen from the request screen); no timer/auto-widen
+- [ ] 🟡 Done-when test: scanned register adds items; matching request reaches that supplier first — app flow is ready; five-best-first ordering still needed for the "first" part
 
 ---
 
@@ -157,20 +157,20 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 - ✅ Notifications backend: in-app rows, Expo push, email, unread count, push-token pruning
 - ✅ Admin API: verifications, disputes, reports, categories, part/brand verification, metrics, audit log
 - ✅ Media via ImageKit: signed uploads, public/private purposes, access checks
-- ✅ On-device barcode/QR scan → prefilled search — `app/src/app/scan.tsx`
-- ✅ On-device OCR with PP-OCRv6 — `app/src/app/ocr.tsx`
+- ✅ On-device barcode/QR scan → prefilled search or multi-label stock intake — `app/src/app/scan.tsx`
+- ✅ On-device OCR with PP-OCRv6 → text search/copy or stock register review — `app/src/app/ocr.tsx`
+- ✅ Inventory management in the app: list/search/filters, add/edit with photos, sold/relist, freshness confirm, delete/archive — `app/src/app/inventory/`
+- ✅ Notifications screen with unread badge, mark-read, and push-token registration — `app/src/app/notifications.tsx`, `app/src/lib/notifications/`
 - ✅ Design system, light/dark theme, MMKV storage, React Query, seed demo accounts/data, backend tests
 
-> Note: several of these are API-only (admin, messaging, inventory, notifications). They work but have no screen yet.
+> Note: some areas are still API-only (admin, messaging, CSV import, KYB document upload, disputes). They work but have no screen yet.
 
 ---
 
 ## What to build next (demo blockers, in order)
 
-1. **Supplier inbox + request detail + reply form** — without this, the V1 two-phone demo cannot be done from the app.
-2. **Register the Expo push token after sign-in + notification list** — alerts are sent but never reach the phone.
-3. **Attach photo and voice note to a request** — media upload and recorder already exist; wire them into the request form.
-4. **V2 Snap and Speak** — server AI function, "Analysing" state, editable summary card, follow-up prompt, manual fallback.
-5. **V3 inventory screens** — list/search, add/edit, Sold button, scan → review list → save.
-6. **Five-best-first alerting + timed widen** — finish the Smart Match behaviour described in the plan.
-7. **V4 bearing table + substitute comparison + technician approval** — the last demo feature.
+1. **V2 Snap and Speak** — server AI function, "Analysing" state, editable summary card, follow-up prompt, manual fallback.
+2. **Five-best-first alerting + timed widen** — finish the Smart Match behaviour described in the plan.
+3. **V4 bearing table + substitute comparison + technician approval** — the last demo feature.
+4. **Explicit buyer/supplier role at sign-up** — optional UX clarity over the inferred business-type role.
+5. **AI extraction for scans** — replace the heuristic OCR line parser with model-backed field extraction.

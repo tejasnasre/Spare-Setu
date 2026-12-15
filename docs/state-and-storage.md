@@ -7,6 +7,13 @@
 
 ## Stores
 - `useSettingsStore` (`settings` key): `colorScheme` (`system` | `light` | `dark`, used by `AppThemeProvider`), `hasOnboarded`. Select narrowly: `useSettingsStore((s) => s.colorScheme)`. Bump `version` and add `migrate` when the persisted shape changes.
+- `useCartStore`, `useBrowseStore`: guest cart, recent searches, recently viewed and last location; persisted to MMKV so the cart survives sign-in and is re-priced at checkout.
+- `useCaptureStore` (in-memory): carries camera/audio results back to the form that launched `/camera` or `/audio` via a `target` key.
+- `useInventoryDraftStore` (in-memory): editable rows collected from `/scan?for=inventory` or `/ocr?for=inventory` until `/inventory/review` saves them.
+- Push token registration stores the current token under MMKV key `push-token` (cleared on sign-out).
+
+## Queries and mutations
+- Hooks in `app/src/lib/queries.ts` cover browse, requests, quotes, orders, inventory (`useInventory`, `useInventoryItem`, `useCreateInventory`, `useUpdateInventory`, `useDeleteInventory`, `useConfirmInventory`) and notifications/me (`useMe`, `useUnreadNotifications`, `useNotificationsList`, `useMarkNotificationsRead`). Mutations invalidate the affected query keys (e.g. `["inventory"]`, `keys.dashboard`, `keys.me`).
 
 ## Native modules and dev builds
 

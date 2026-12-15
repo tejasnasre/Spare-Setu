@@ -8,7 +8,8 @@ Installed: `react-native-vision-camera-barcode-scanner` 5.2.5 on top of the Visi
 
 - `src/app/scan.tsx` (`/scan`) is a real in-app scanner, not a Google-hosted activity: our camera, our header, torch toggle, corner reticle, and copy. Close returns to where you came from.
 - `useBarcodeScannerOutput({ barcodeFormats, onBarcodeScanned, onError })` runs as a `CameraOutput` attached to `<Camera />`, so it streams from the same session as future frame processors. `barcodeFormats: ["all-formats"]` because factory cartons mix QR, DataMatrix, Code 128/39 and ITF-14.
-- First hit locks the screen (a frame callback can fire many times), fires a success haptic, and `router.replace("/search", { q })` — the scan screen leaves the stack, Back returns Home.
+- Search mode: first hit locks the screen (a frame callback can fire many times), fires a success haptic, and `router.replace("/search", { q })` — the scan screen leaves the stack, Back returns Home.
+- Inventory mode (`/scan?for=inventory`, opened from "My stock"): each new code is added to a scanned list with a success haptic and re-arms after a short pause so multiple labels can be captured; "Review N items" puts the codes into the inventory draft store (`src/stores/inventory-draft.ts`) and opens `/inventory/review`. "Add manually instead" goes to `/inventory/new`; the OCR fallback keeps `for=inventory`.
 - `partCodeFromScan()` in `src/lib/barcode.ts` cleans raw payloads: drops the GS1 symbology prefix (`]C1`), keeps only the first `0x1D`-separated field (part number, not batch/date), strips control characters.
 - Both Home's search row and the `/search` screen have a QR button; e-DUKAAN puts the scanner on the search surface too, and `q` arrives prefilled.
 - No code on the label? The scan screen offers "Read the label from a photo" → `/ocr`, so a failed scan still gets the part in.
@@ -20,6 +21,7 @@ Why VisionCamera over [react-native-data-scanner](https://github.com/mrousavy/re
 Installed: `react-native-executorch` 1.0.0 + peers, `expo-image-manipulator`. Model: `models.ocr.PADDLE.PPOCRV6_SMALL.DEFAULT` (≈25 MB, XNNPACK / Core ML / Vulkan).
 
 - `src/app/ocr.tsx` (`/ocr`, opened from Home's camera icon): take/choose a photo → auto-run inference → list of lines with confidence. Tap a line to copy, tap the magnifier to search that line, "Copy all text" to move a page into a spreadsheet.
+- Inventory mode (`/ocr?for=inventory`, "Read register" from "My stock"): `src/lib/inventory-parse.ts` does a best-effort parse of OCR lines into draft rows (part name, part number token, labelled or unit-suffixed quantity, `₹`/`Rs`/`@` price) and skips table headers. "Use for inventory (N items)" sends the rows to `/inventory/review`, where the supplier edits names, part numbers and quantities before saving via `POST /v1/inventory`. The parser is heuristic, not AI — the review step is mandatory.
 - `src/lib/ocr.ts` decodes the pick: re-encode through `expo-image-manipulator` (EXIF rotation baked in, longest edge 1600 px, JPEG 0.9), read pixels with Skia, hand `recognizeCharacters` an `ImageBuffer` (`rgba`, `hwc`). Downscaling first keeps a 12 MP photo from becoming a ~50 MB buffer on a cheap phone.
 - Model downloads once on first open (progress shown) and is cached; inference and the charset live on the device.
 
@@ -34,6 +36,6 @@ Spare-Setu mirrors 1 + 2 and adds the ingestion angle 4 misses: OCR a paper regi
 
 ## Not built yet
 
-- Parsing OCR lines into stock rows (part number, qty, rate) and posting to `/v1/inventory` — the seller "photo your register" intake.
-- Scanning during listing creation so a seller never types a part number.
+- Model-backed extraction of stock fields from scans (current `/ocr?for=inventory` parsing is heuristic; no AI provider).
 - Live camera scanning (VisionCamera frame processors + `recognizeCharactersWorklet`) — only if one-shot proves too slow.
+- Scanning a photo from the gallery during `/inventory/new` (stock intake currently scans live labels or reads a register photo into `/inventory/review`).
