@@ -22,6 +22,12 @@ const constitutions = [
   ["private_limited", "Pvt Ltd"],
 ] as const;
 
+const intents = [
+  ["buy", "Buy parts"],
+  ["sell", "Sell parts"],
+  ["both", "Buy and sell"],
+] as const;
+
 /**
  * Minimum KYB to start: who you are, where you are, how to reach you.
  * GSTIN is optional here (checked server-side); documents come later from Account.
@@ -43,6 +49,7 @@ export default function Onboarding() {
     contactPhone: "",
     contactEmail: session?.user.email ?? "",
   });
+  const [intent, setIntent] = useState<"buy" | "sell" | "both">("both");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (v: string) => setF((p) => ({ ...p, [k]: v }));
@@ -63,6 +70,7 @@ export default function Onboarding() {
           stateCode: gstin ? undefined : "27", // Maharashtra; derived from GSTIN when present
           lat: coords.latitude,
           lng: coords.longitude,
+          acceptsRequests: intent !== "buy",
           acceptTerms: true,
         },
       });
@@ -79,6 +87,19 @@ export default function Onboarding() {
   return (
     <Screen scroll header={<ScreenHeader title="Your business" showBack={false} />} style={{ gap: t.spacing.lg }}>
       <Text color="muted">One step before you can buy or sell. Takes about a minute.</Text>
+      <View style={{ gap: t.spacing.sm }}>
+        <Text variant="label">I want to</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
+          {intents.map(([v, l]) => (
+            <Chip key={v} label={l} selected={intent === v} onPress={() => setIntent(v)} />
+          ))}
+        </View>
+        <Text variant="caption" color="muted">
+          {intent === "buy"
+            ? "You can still list stock later — switch on quote requests in Account."
+            : "Nearby buyers' part requests will be routed to you. You can change this anytime in Account."}
+        </Text>
+      </View>
       <View style={{ gap: t.spacing.sm }}>
         <Text variant="label">You are a</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>

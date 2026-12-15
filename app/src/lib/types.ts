@@ -1,7 +1,7 @@
 /** Response shapes from docs/api.md (only the fields the app reads). */
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
-export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean };
+export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean; acceptsRequests?: boolean | null };
 
 export type Category = { id: string; name: string; slug: string; parentId: string | null; children: Category[] };
 

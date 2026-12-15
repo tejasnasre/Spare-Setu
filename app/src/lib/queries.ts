@@ -21,6 +21,17 @@ export const keys = {
 
 export const useMyBusinesses = (enabled: boolean) => useQuery({ queryKey: keys.businesses, queryFn: () => api<MyBusiness[]>("/v1/businesses/mine"), enabled });
 
+export function useUpdateBusinessProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { acceptsRequests?: boolean }) => api<{ acceptsRequests?: boolean }>("/v1/businesses/me", { method: "PATCH", body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.businesses });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
 // ---------------------------------------------------------------- notifications
 
 export const useMe = (enabled = true) => useQuery({ queryKey: keys.me, queryFn: () => api<Me>("/v1/me"), enabled });

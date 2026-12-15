@@ -2,23 +2,28 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router } from "expo-router";
 import { signOut, useSession } from "@/lib/auth-client";
-import { useDashboard, useMyBusinesses, useUnreadNotifications } from "@/lib/queries";
+import { useDashboard, useMyBusinesses, useUnreadNotifications, useUpdateBusinessProfile } from "@/lib/queries";
 import { api } from "@/lib/api";
+import { useViewer } from "@/lib/session";
 import { clearStoredPushToken, getStoredPushToken } from "@/lib/notifications/use-push-registration";
 import { useSettingsStore, type ColorSchemePreference } from "@/stores";
 import { useAppTheme } from "@/theme";
-import { Avatar, Badge, Button, ConfirmDialog, Icon, List, Screen, ScreenHeader, Text, type IconName } from "@/components/ui";
+import { Avatar, Badge, Button, Card, ConfirmDialog, Icon, List, Notice, Screen, ScreenHeader, Switch, Text, type IconName } from "@/components/ui";
 import { initials, label } from "@/lib/format";
 
 export default function Account() {
   const t = useAppTheme();
   const { data: session } = useSession();
+  const viewer = useViewer();
   const biz = useMyBusinesses(!!session);
   const dash = useDashboard(!!session && !!biz.data?.length);
+  const updateProfile = useUpdateBusinessProfile();
   const colorScheme = useSettingsStore((s) => s.colorScheme);
   const setColorScheme = useSettingsStore((s) => s.setColorScheme);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const me = biz.data?.[0];
+  const activeBusiness = viewer.business ?? me;
+  const receivesRequests = activeBusiness?.acceptsRequests !== false;
   const status = dash.data?.verificationStatus ?? me?.verificationStatus ?? "pending";
   const unread = useUnreadNotifications(!!session);
 
@@ -134,6 +139,29 @@ export default function Account() {
           <List.Section.Content>{rows(selling)}</List.Section.Content>
         </List.Section>
       </List>
+
+      <Card style={{ gap: t.spacing.sm }}>
+        <Switch
+          checked={receivesRequests}
+          disabled={!activeBusiness || updateProfile.isPending}
+          onCheckedChange={(checked) => updateProfile.mutate({ acceptsRequests: checked })}
+        >
+          <Switch.Content>
+            <Switch.Label>Receive quote requests</Switch.Label>
+            <Switch.Description>
+              Get matched when nearby buyers post requests. Turn off if your business only buys.
+            </Switch.Description>
+          </Switch.Content>
+          <Switch.Track>
+            <Switch.Thumb />
+          </Switch.Track>
+        </Switch>
+        {updateProfile.error && (
+          <Notice tone="destructive" title="Couldn't update preference">
+            {updateProfile.error.message}
+          </Notice>
+        )}
+      </Card>
 
       {appearance}
 
