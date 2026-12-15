@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
-import { router, Stack, useIsFocused } from "expo-router";
+import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Camera, useCameraDevice, useCameraPermission, type CameraRef } from "react-native-vision-camera";
 import { useBarcodeScannerOutput, type Barcode } from "react-native-vision-camera-barcode-scanner";
 import { Button, Icon, Text } from "@/components/ui";
 import { PART_LABEL_FORMATS, partCodeFromScan } from "@/lib/barcode";
 import { useAppActive } from "@/lib/use-app-active";
+import { useInventoryDraftStore } from "@/stores/inventory-draft";
 import { useAppTheme } from "@/theme";
 
 const RETICLE_MIN = 220;
@@ -27,9 +28,12 @@ export default function ScanScreen() {
   const appActive = useAppActive();
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   const device = useCameraDevice("back");
+  const { for: forParam } = useLocalSearchParams<{ for?: string }>();
+  const inventoryMode = forParam === "inventory";
 
   const [torch, setTorch] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [codes, setCodes] = useState<string[]>([]);
   const handled = useRef(false);
   const cameraRef = useRef<CameraRef>(null);
 
@@ -50,8 +54,16 @@ export default function ScanScreen() {
     if (!code) return;
     handled.current = true;
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (inventoryMode) {
+      setCodes((prev) => (prev.includes(code) ? prev : [...prev, code]));
+      // Re-arm after a short pause so the same label isn't added repeatedly while aiming at it.
+      setTimeout(() => {
+        handled.current = false;
+      }, 1000);
+      return;
+    }
     router.replace({ pathname: "/search", params: { q: code } });
-  }, []);
+  }, [inventoryMode]);
 
   const scannerOutput = useBarcodeScannerOutput({
     barcodeFormats: PART_LABEL_FORMATS,
@@ -115,7 +127,7 @@ export default function ScanScreen() {
             <Icon name="close" size={22} tint="#fff" />
           </Pressable>
           <Text variant="heading" style={{ color: "#fff" }}>
-            Scan code
+            {inventoryMode ? "Scan stock" : "Scan code"}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -139,7 +151,7 @@ export default function ScanScreen() {
           </View>
           <View style={[styles.hint, { marginTop: t.spacing.xl }]}>
             <Text variant="label" style={{ color: "#fff", textAlign: "center" }}>
-              Point at the barcode or QR on the part label
+              {inventoryMode ? "Scan each part label — add as many as you need" : "Point at the barcode or QR on the part label"}
             </Text>
           </View>
           {error ? (
@@ -152,8 +164,50 @@ export default function ScanScreen() {
         </View>
 
         <View style={[styles.bottom, { paddingBottom: insets.bottom + t.spacing.xl }]}>
-          <Button title="Type the code instead" variant="secondary" onPress={() => router.replace("/search")} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Read the label from a photo instead" onPress={() => router.replace("/ocr")} hitSlop={8}>
+          {inventoryMode && codes.length > 0 && (
+            <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.6)" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text variant="label" style={{ color: "#fff" }}>
+                  {codes.length} code{codes.length === 1 ? "" : "s"} scanned
+                </Text>
+                <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setCodes([])}>
+                  <Text variant="caption" style={{ color: "#fff" }}>
+                    Clear
+                  </Text>
+                </Pressable>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {codes.map((c) => (
+                  <View key={c} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.18)" }}>
+                    <Text variant="caption" style={{ color: "#fff" }}>
+                      {c}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+              <Button
+                title={`Review ${codes.length} item${codes.length === 1 ? "" : "s"}`}
+                onPress={() => {
+                  useInventoryDraftStore.getState().setDrafts(
+                    codes.map((code) => ({ title: code, rawPartNumber: code, quantity: 1 })),
+                    "photo",
+                  );
+                  router.replace("/inventory/review");
+                }}
+              />
+            </View>
+          )}
+          <Button
+            title={inventoryMode ? "Add manually instead" : "Type the code instead"}
+            variant="secondary"
+            onPress={() => router.replace(inventoryMode ? "/inventory/new" : "/search")}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Read the label from a photo instead"
+            onPress={() => router.replace(inventoryMode ? { pathname: "/ocr", params: { for: "inventory" } } : "/ocr")}
+            hitSlop={8}
+          >
             <Text variant="label" style={{ color: "#fff", textAlign: "center" }}>
               No code? Read the label from a photo
             </Text>

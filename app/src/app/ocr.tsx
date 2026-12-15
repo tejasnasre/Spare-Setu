@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { models, useOpticalCharacterRecognizer, type OcrDetection } from "react-native-executorch";
 import { Button, Card, Icon, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { pickOcrImage, type OcrImage } from "@/lib/ocr";
+import { linesToDrafts } from "@/lib/inventory-parse";
+import { useInventoryDraftStore } from "@/stores/inventory-draft";
 import { useAppTheme } from "@/theme";
 
 const MODEL = models.ocr.PADDLE.PPOCRV6_SMALL.DEFAULT;
@@ -18,6 +20,8 @@ const COPY_FEEDBACK_MS = 1800;
  */
 export default function OcrScreen() {
   const t = useAppTheme();
+  const { for: forParam } = useLocalSearchParams<{ for?: string }>();
+  const inventoryMode = forParam === "inventory";
   const ocr = useOpticalCharacterRecognizer(MODEL);
 
   const [image, setImage] = useState<OcrImage | null>(null);
@@ -91,9 +95,10 @@ export default function OcrScreen() {
 
   const downloadProgress = Math.round(downloadPercent);
   const modelError = modelFailure?.message;
+  const parsedDrafts = inventoryMode && lines ? linesToDrafts(lines) : [];
 
   return (
-    <Screen scroll header={<ScreenHeader title="Scan text" />} style={{ gap: t.spacing.lg }}>
+    <Screen scroll header={<ScreenHeader title={inventoryMode ? "Read register" : "Scan text"} />} style={{ gap: t.spacing.lg }}>
       {modelError ? (
         <Notice tone="destructive" title="Couldn't load the OCR model">
           {modelError}
@@ -143,9 +148,11 @@ export default function OcrScreen() {
       ) : (
         <Card style={{ alignItems: "center", gap: t.spacing.sm, paddingVertical: t.spacing["2xl"] }}>
           <Icon name="scan" size={36} color="muted" />
-          <Text variant="heading">Point at a label</Text>
+          <Text variant="heading">{inventoryMode ? "Photograph your stock register" : "Point at a label"}</Text>
           <Text color="muted" style={{ textAlign: "center" }}>
-            Photograph a part number, nameplate or invoice and read the text right here on the phone.
+            {inventoryMode
+              ? "Read item names, part numbers and quantities from a printed or handwritten list, then review before saving to stock."
+              : "Photograph a part number, nameplate or invoice and read the text right here on the phone."}
           </Text>
         </Card>
       )}
@@ -226,6 +233,21 @@ export default function OcrScreen() {
               variant="secondary"
               onPress={() => void copy("all", lines.map((l) => l.text).join("\n"))}
             />
+            {inventoryMode && (
+              <View style={{ gap: t.spacing.xs }}>
+                <Button
+                  title={parsedDrafts.length ? `Use for inventory (${parsedDrafts.length} item${parsedDrafts.length === 1 ? "" : "s"})` : "No rows detected"}
+                  disabled={!parsedDrafts.length}
+                  onPress={() => {
+                    useInventoryDraftStore.getState().setDrafts(parsedDrafts, "photo");
+                    router.replace("/inventory/review");
+                  }}
+                />
+                <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
+                  You&apos;ll be able to edit names, part numbers and quantities before saving.
+                </Text>
+              </View>
+            )}
           </Card>
         ) : (
           <Notice tone="warning" title="No readable text">
