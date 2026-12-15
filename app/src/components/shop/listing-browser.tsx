@@ -5,7 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
 import { Button, Icon, Text } from "@/components/ui";
 import { useBrowseBrands, useListings, type ListingFilters } from "@/lib/queries";
-import { conditionLabels } from "@/lib/format";
+import { conditionKeys, conditionLabel, num, rupees } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { useBrowseStore } from "@/stores";
 import type { Condition, SellerType, Sort } from "@/lib/types";
 import { ProductCard } from "./catalog";
@@ -13,14 +14,14 @@ import { EmptyState, ErrorBox, Loading } from "./index";
 
 type Refine = Pick<ListingFilters, "sort" | "condition" | "sellerType" | "brandId" | "verifiedOnly" | "priceMaxPaise">;
 
-const sortLabels: Record<Sort, string> = {
-  relevance: "Best match",
-  nearest: "Nearest first",
-  price_asc: "Price: low to high",
-  price_desc: "Price: high to low",
-  newest: "Newest first",
+const sortKeys: Record<Sort, TranslationKey> = {
+  relevance: "listingBrowser.sortRelevance",
+  nearest: "listingBrowser.sortNearest",
+  price_asc: "listingBrowser.sortPriceAsc",
+  price_desc: "listingBrowser.sortPriceDesc",
+  newest: "listingBrowser.sortNewest",
 };
-const sellerTypeLabels: Record<SellerType, string> = { dealer: "Dealer", distributor: "Distributor", manufacturer: "Factory surplus", repair_shop: "Repair shop" };
+const sellerTypeKeys: Record<SellerType, TranslationKey> = { dealer: "listingBrowser.sellerDealer", distributor: "listingBrowser.sellerDistributor", manufacturer: "listingBrowser.sellerManufacturer", repair_shop: "listingBrowser.sellerRepairShop" };
 const priceCaps = [50_000, 200_000, 1_000_000, 5_000_000];
 
 const activeCount = (r: Refine) => [r.condition, r.sellerType, r.brandId, r.verifiedOnly, r.priceMaxPaise].filter(Boolean).length;
@@ -31,6 +32,7 @@ const activeCount = (r: Refine) => [r.condition, r.sellerType, r.brandId, r.veri
  */
 export function ListingBrowser({ base, header, empty }: { base: ListingFilters; header?: ReactElement; empty?: ReactElement }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const place = useBrowseStore((s) => s.place);
   const [refine, setRefine] = useState<Refine>({});
   const [panel, setPanel] = useState<null | "sort" | "filter">(null);
@@ -68,7 +70,8 @@ export function ListingBrowser({ base, header, empty }: { base: ListingFilters; 
             {header}
             {total !== undefined && (
               <Text variant="caption" color="muted">
-                {total} {total === 1 ? "item" : "items"} found{currentSort ? ` · ${sortLabels[currentSort]}` : ""}
+                {tr(total === 1 ? "listingBrowser.resultsLine_one" : "listingBrowser.resultsLine_other", { count: num(total) })}
+                {currentSort ? tr("listingBrowser.resultsSortSuffix", { sort: tr(sortKeys[currentSort]) }) : ""}
               </Text>
             )}
           </View>
@@ -80,9 +83,9 @@ export function ListingBrowser({ base, header, empty }: { base: ListingFilters; 
           ) : q.error ? (
             <ErrorBox error={q.error} onRetry={() => q.refetch()} />
           ) : nFilters ? (
-            <EmptyState icon="filter" title="Nothing matches these filters" action="Clear filters" onAction={() => setRefine({ sort: refine.sort })} />
+            <EmptyState icon="filter" title={tr("listingBrowser.noFilterMatchTitle")} action={tr("listingBrowser.clearFilters")} onAction={() => setRefine({ sort: refine.sort })} />
           ) : (
-            (empty ?? <EmptyState icon="box" title="Nothing listed here yet" />)
+            (empty ?? <EmptyState icon="box" title={tr("category.nothingListedTitle")} />)
           )
         }
       />
@@ -90,9 +93,9 @@ export function ListingBrowser({ base, header, empty }: { base: ListingFilters; 
       {/* Sort | Filter bar, pinned to the bottom like a store app */}
       <SafeAreaView edges={["bottom"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>
         <View style={{ flexDirection: "row", height: 52 }}>
-          <BarButton icon="sort" label="Sort" onPress={() => setPanel("sort")} />
+          <BarButton icon="sort" label={tr("listingBrowser.sort")} onPress={() => setPanel("sort")} />
           <View style={{ width: 1, marginVertical: t.spacing.md, backgroundColor: t.colors.border }} />
-          <BarButton icon="filter" label={nFilters ? `Filter (${nFilters})` : "Filter"} active={nFilters > 0} onPress={() => setPanel("filter")} />
+          <BarButton icon="filter" label={nFilters ? tr("listingBrowser.filterCount", { count: num(nFilters) }) : tr("listingBrowser.filter")} active={nFilters > 0} onPress={() => setPanel("filter")} />
         </View>
       </SafeAreaView>
 
@@ -131,39 +134,40 @@ type Facet = "sort" | "condition" | "sellerType" | "brand" | "price" | "trust";
 /** Full-screen two-pane filter: facet list on the left, options on the right. */
 function FilterPanel({ initial, start, sorts, onApply, onClose }: { initial: Refine; start: Facet; sorts: Sort[]; onApply: (r: Refine) => void; onClose: () => void }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const [draft, setDraft] = useState<Refine>(initial);
   const [facet, setFacet] = useState<Facet>(start);
   const brands = useBrowseBrands();
 
   const facets: { key: Facet; label: string; set: boolean }[] = [
-    { key: "sort", label: "Sort by", set: !!draft.sort },
-    { key: "condition", label: "Condition", set: !!draft.condition },
-    { key: "sellerType", label: "Seller type", set: !!draft.sellerType },
-    { key: "brand", label: "Brand", set: !!draft.brandId },
-    { key: "price", label: "Price", set: !!draft.priceMaxPaise },
-    { key: "trust", label: "Verified", set: !!draft.verifiedOnly },
+    { key: "sort", label: tr("listingBrowser.facetSort"), set: !!draft.sort },
+    { key: "condition", label: tr("listingBrowser.facetCondition"), set: !!draft.condition },
+    { key: "sellerType", label: tr("listingBrowser.facetSellerType"), set: !!draft.sellerType },
+    { key: "brand", label: tr("listingBrowser.facetBrand"), set: !!draft.brandId },
+    { key: "price", label: tr("listingBrowser.facetPrice"), set: !!draft.priceMaxPaise },
+    { key: "trust", label: tr("listingBrowser.facetTrust"), set: !!draft.verifiedOnly },
   ];
 
   const options: { label: string; selected: boolean; onPress: () => void }[] =
     facet === "sort"
-      ? sorts.map((s) => ({ label: sortLabels[s], selected: draft.sort === s, onPress: () => setDraft({ ...draft, sort: s }) }))
+      ? sorts.map((s) => ({ label: tr(sortKeys[s]), selected: draft.sort === s, onPress: () => setDraft({ ...draft, sort: s }) }))
       : facet === "condition"
-        ? (Object.keys(conditionLabels) as Condition[])
+        ? (conditionKeys as unknown as Condition[])
             .filter((c) => c !== "for_repair")
-            .map((c) => ({ label: conditionLabels[c]!, selected: draft.condition === c, onPress: () => setDraft({ ...draft, condition: draft.condition === c ? undefined : c }) }))
+            .map((c) => ({ label: conditionLabel(c), selected: draft.condition === c, onPress: () => setDraft({ ...draft, condition: draft.condition === c ? undefined : c }) }))
         : facet === "sellerType"
-          ? (Object.keys(sellerTypeLabels) as SellerType[]).map((s) => ({ label: sellerTypeLabels[s], selected: draft.sellerType === s, onPress: () => setDraft({ ...draft, sellerType: draft.sellerType === s ? undefined : s }) }))
+          ? (Object.keys(sellerTypeKeys) as SellerType[]).map((s) => ({ label: tr(sellerTypeKeys[s]), selected: draft.sellerType === s, onPress: () => setDraft({ ...draft, sellerType: draft.sellerType === s ? undefined : s }) }))
           : facet === "brand"
             ? (brands.data ?? []).map((b) => ({ label: b.name, selected: draft.brandId === b.id, onPress: () => setDraft({ ...draft, brandId: draft.brandId === b.id ? undefined : b.id }) }))
             : facet === "price"
-              ? priceCaps.map((p) => ({ label: `Under ₹${(p / 100).toLocaleString("en-IN")}`, selected: draft.priceMaxPaise === p, onPress: () => setDraft({ ...draft, priceMaxPaise: draft.priceMaxPaise === p ? undefined : p }) }))
-              : [{ label: "Verified sellers only", selected: !!draft.verifiedOnly, onPress: () => setDraft({ ...draft, verifiedOnly: !draft.verifiedOnly || undefined }) }];
+              ? priceCaps.map((p) => ({ label: tr("listingBrowser.underPrice", { price: rupees(p) }), selected: draft.priceMaxPaise === p, onPress: () => setDraft({ ...draft, priceMaxPaise: draft.priceMaxPaise === p ? undefined : p }) }))
+              : [{ label: tr("listingBrowser.verifiedOnly"), selected: !!draft.verifiedOnly, onPress: () => setDraft({ ...draft, verifiedOnly: !draft.verifiedOnly || undefined }) }];
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.background }} edges={["bottom"]}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: t.spacing.lg, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-        <Text variant="heading">Sort & filter</Text>
-        <Pressable accessibilityLabel="Close" hitSlop={12} onPress={onClose}>
+        <Text variant="heading">{tr("listingBrowser.sortAndFilter")}</Text>
+        <Pressable accessibilityLabel={tr("listingBrowser.closeA11y")} hitSlop={12} onPress={onClose}>
           <Icon name="close" />
         </Pressable>
       </View>
@@ -205,8 +209,8 @@ function FilterPanel({ initial, start, sorts, onApply, onClose }: { initial: Ref
         </ScrollView>
       </View>
       <View style={{ flexDirection: "row", gap: t.spacing.md, padding: t.spacing.lg, borderTopWidth: 1, borderTopColor: t.colors.border }}>
-        <Button title="Clear all" variant="secondary" style={{ flex: 1 }} onPress={() => setDraft({})} />
-        <Button title="Apply" style={{ flex: 1 }} onPress={() => onApply(draft)} />
+        <Button title={tr("listingBrowser.clearAll")} variant="secondary" style={{ flex: 1 }} onPress={() => setDraft({})} />
+        <Button title={tr("listingBrowser.apply")} style={{ flex: 1 }} onPress={() => onApply(draft)} />
       </View>
     </SafeAreaView>
   );

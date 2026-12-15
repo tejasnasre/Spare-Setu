@@ -6,13 +6,15 @@ import { useDashboard, useMyBusinesses, useUnreadNotifications, useUpdateBusines
 import { api } from "@/lib/api";
 import { useViewer } from "@/lib/session";
 import { clearStoredPushToken, getStoredPushToken } from "@/lib/notifications/use-push-registration";
-import { useSettingsStore, type ColorSchemePreference } from "@/stores";
+import { useSettingsStore, type ColorSchemePreference, type LocalePreference } from "@/stores";
+import { localeLabels, supportedLocales, useTranslation } from "@/lib/i18n";
 import { useAppTheme } from "@/theme";
 import { Avatar, Badge, Button, Card, ConfirmDialog, Icon, List, Notice, Screen, ScreenHeader, Switch, Text, type IconName } from "@/components/ui";
-import { initials, label } from "@/lib/format";
+import { initials, num, roleLabel, verificationStatusLabel } from "@/lib/format";
 
 export default function Account() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const { data: session } = useSession();
   const viewer = useViewer();
   const biz = useMyBusinesses(!!session);
@@ -20,6 +22,8 @@ export default function Account() {
   const updateProfile = useUpdateBusinessProfile();
   const colorScheme = useSettingsStore((s) => s.colorScheme);
   const setColorScheme = useSettingsStore((s) => s.setColorScheme);
+  const localePref = useSettingsStore((s) => s.locale);
+  const setLocale = useSettingsStore((s) => s.setLocale);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const me = biz.data?.[0];
   const activeBusiness = viewer.business ?? me;
@@ -29,14 +33,14 @@ export default function Account() {
 
   type RowItem = { icon: IconName; title: string; value?: number; to: string };
   const buying: RowItem[] = [
-    { icon: "box", title: "Open requests", value: dash.data?.buyer.openRequests, to: "/orders?tab=requests" },
-    { icon: "bell", title: "Offers waiting", value: dash.data?.buyer.awaitingDecision, to: "/orders?tab=requests" },
-    { icon: "orders", title: "Active orders", value: dash.data?.buyer.activeOrders, to: "/orders?tab=buying" },
+    { icon: "box", title: tr("account.openRequests"), value: dash.data?.buyer.openRequests, to: "/orders?tab=requests" },
+    { icon: "bell", title: tr("account.offersWaiting"), value: dash.data?.buyer.awaitingDecision, to: "/orders?tab=requests" },
+    { icon: "orders", title: tr("account.activeOrders"), value: dash.data?.buyer.activeOrders, to: "/orders?tab=buying" },
   ];
   const selling: RowItem[] = [
-    { icon: "bell", title: "New requests for you", value: dash.data?.seller.newRequests, to: "/inbox" },
-    { icon: "orders", title: "Orders to confirm", value: dash.data?.seller.ordersToConfirm, to: "/orders?tab=selling" },
-    { icon: "box", title: "Active listings", value: dash.data?.seller.activeListings, to: "/stock" },
+    { icon: "bell", title: tr("account.newRequestsForYou"), value: dash.data?.seller.newRequests, to: "/inbox" },
+    { icon: "orders", title: tr("account.ordersToConfirm"), value: dash.data?.seller.ordersToConfirm, to: "/orders?tab=selling" },
+    { icon: "box", title: tr("account.activeListings"), value: dash.data?.seller.activeListings, to: "/stock" },
   ];
 
   const rows = (items: RowItem[]) =>
@@ -48,20 +52,20 @@ export default function Account() {
         <List.Item.Content>
           <List.Item.Title>{r.title}</List.Item.Title>
         </List.Item.Content>
-        <List.Item.Value>{r.value ?? "–"}</List.Item.Value>
+        <List.Item.Value>{r.value != null ? num(r.value) : "–"}</List.Item.Value>
         <List.Item.Chevron />
       </List.Item>
     ));
 
   const appearanceModes: { value: ColorSchemePreference; icon: IconName; title: string; subtitle: string }[] = [
-    { value: "system", icon: "contrast", title: "Match device", subtitle: "Follow your phone's light or dark setting" },
-    { value: "light", icon: "sun", title: "Light", subtitle: "Always light" },
-    { value: "dark", icon: "moon", title: "Dark", subtitle: "Always dark" },
+    { value: "system", icon: "contrast", title: tr("account.matchDevice"), subtitle: tr("account.matchDeviceSubtitle") },
+    { value: "light", icon: "sun", title: tr("account.light"), subtitle: tr("account.alwaysLight") },
+    { value: "dark", icon: "moon", title: tr("account.dark"), subtitle: tr("account.alwaysDark") },
   ];
   const appearance = (
     <List>
       <List.Section>
-        <List.Section.Title>Appearance</List.Section.Title>
+        <List.Section.Title>{tr("account.appearance")}</List.Section.Title>
         <List.Section.Content>
           {appearanceModes.map((m) => {
             const selected = colorScheme === m.value;
@@ -83,20 +87,52 @@ export default function Account() {
     </List>
   );
 
+  const languageModes: { value: LocalePreference; icon: IconName; title: string; subtitle?: string }[] = [
+    { value: "system", icon: "contrast", title: tr("language.matchDevice"), subtitle: tr("language.matchDeviceSubtitle") },
+    ...supportedLocales.map((l) => ({ value: l as LocalePreference, icon: "check" as IconName, title: localeLabels[l] })),
+  ];
+  const language = (
+    <List>
+      <List.Section>
+        <List.Section.Title>{tr("language.title")}</List.Section.Title>
+        <List.Section.Content>
+          <List.Item>
+            <List.Item.Content>
+              <List.Item.Subtitle>{tr("language.subtitle")}</List.Item.Subtitle>
+            </List.Item.Content>
+          </List.Item>
+          {languageModes.map((m) => {
+            const selected = localePref === m.value;
+            return (
+              <List.Item key={m.value} onPress={() => setLocale(m.value)}>
+                <List.Item.Content>
+                  <List.Item.Title>{m.title}</List.Item.Title>
+                  {m.subtitle ? <List.Item.Subtitle>{m.subtitle}</List.Item.Subtitle> : null}
+                </List.Item.Content>
+                {selected ? <Icon name="check" size={22} color="accent" /> : null}
+              </List.Item>
+            );
+          })}
+        </List.Section.Content>
+      </List.Section>
+    </List>
+  );
+
   if (!session)
     return (
-      <Screen scroll header={<ScreenHeader title="Account" />} style={{ gap: t.spacing.xl }}>
+      <Screen scroll header={<ScreenHeader title={tr("account.title")} />} style={{ gap: t.spacing.xl }}>
         <View style={{ gap: t.spacing.sm }}>
-          <Text variant="title">Welcome</Text>
-          <Text color="muted">Browse freely. Sign in to order, post requests, and sell your spare stock.</Text>
+          <Text variant="title">{tr("account.welcome")}</Text>
+          <Text color="muted">{tr("account.welcomeBody")}</Text>
         </View>
-        <Button title="Sign in or create account" size="lg" onPress={() => router.push("/sign-in")} />
+        <Button title={tr("account.signInOrCreate")} size="lg" onPress={() => router.push("/sign-in")} />
         {appearance}
+        {language}
       </Screen>
     );
 
   return (
-    <Screen scroll header={<ScreenHeader title="Account" />} style={{ gap: t.spacing.xl }}>
+    <Screen scroll header={<ScreenHeader title={tr("account.title")} />} style={{ gap: t.spacing.xl }}>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <Avatar size={56}>
@@ -109,10 +145,10 @@ export default function Account() {
             {me?.name}
           </Text>
           <Text variant="caption" color="muted" numberOfLines={1}>
-            {session?.user.name} · {me ? label(me.role) : ""} · {session?.user.email}
+            {session?.user.name} · {me ? roleLabel(me.role) : ""} · {session?.user.email}
           </Text>
         </View>
-        <Badge label={label(status)} tone={status === "verified" ? "success" : status === "rejected" ? "danger" : "warning"} />
+        <Badge label={verificationStatusLabel(status)} tone={status === "verified" ? "success" : status === "rejected" ? "danger" : "warning"} />
       </View>
 
       <List>
@@ -123,19 +159,19 @@ export default function Account() {
                 <Icon name="bell" size={20} color="muted" />
               </List.Item.Icon>
               <List.Item.Content>
-                <List.Item.Title>Notifications</List.Item.Title>
+                <List.Item.Title>{tr("account.notifications")}</List.Item.Title>
               </List.Item.Content>
-              <List.Item.Value>{unread > 0 ? unread : "–"}</List.Item.Value>
+              <List.Item.Value>{unread > 0 ? num(unread) : "–"}</List.Item.Value>
               <List.Item.Chevron />
             </List.Item>
           </List.Section.Content>
         </List.Section>
         <List.Section>
-          <List.Section.Title>Buying</List.Section.Title>
+          <List.Section.Title>{tr("account.buying")}</List.Section.Title>
           <List.Section.Content>{rows(buying)}</List.Section.Content>
         </List.Section>
         <List.Section>
-          <List.Section.Title>Selling</List.Section.Title>
+          <List.Section.Title>{tr("account.selling")}</List.Section.Title>
           <List.Section.Content>{rows(selling)}</List.Section.Content>
         </List.Section>
       </List>
@@ -147,23 +183,22 @@ export default function Account() {
           onCheckedChange={(checked) => updateProfile.mutate({ acceptsRequests: checked })}
         >
           <Switch.Content>
-            <Switch.Label>Receive quote requests</Switch.Label>
-            <Switch.Description>
-              Get matched when nearby buyers post requests. Turn off if your business only buys.
-            </Switch.Description>
+            <Switch.Label>{tr("account.receiveQuoteRequests")}</Switch.Label>
+            <Switch.Description>{tr("account.receiveQuoteRequestsDescription")}</Switch.Description>
           </Switch.Content>
           <Switch.Track>
             <Switch.Thumb />
           </Switch.Track>
         </Switch>
         {updateProfile.error && (
-          <Notice tone="destructive" title="Couldn't update preference">
+          <Notice tone="destructive" title={tr("account.couldntUpdatePreference")}>
             {updateProfile.error.message}
           </Notice>
         )}
       </Card>
 
       {appearance}
+      {language}
 
       <List>
         <List.Section>
@@ -173,7 +208,7 @@ export default function Account() {
                 <Icon name="logout" size={20} color="danger" />
               </List.Item.Icon>
               <List.Item.Content>
-                <List.Item.Title>Sign out</List.Item.Title>
+                <List.Item.Title>{tr("account.signOut")}</List.Item.Title>
               </List.Item.Content>
             </List.Item>
           </List.Section.Content>
@@ -183,9 +218,9 @@ export default function Account() {
       <ConfirmDialog
         open={confirmSignOut}
         onOpenChange={setConfirmSignOut}
-        title="Sign out?"
-        description="You'll need your email and password to sign back in."
-        confirmLabel="Sign out"
+        title={tr("account.signOutConfirmTitle")}
+        description={tr("account.signOutConfirmDescription")}
+        confirmLabel={tr("account.signOut")}
         tone="danger"
         onConfirm={() => {
           setConfirmSignOut(false);

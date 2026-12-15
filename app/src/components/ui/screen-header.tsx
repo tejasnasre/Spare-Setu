@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Icon } from "./icon";
 import { Text } from "./text";
+import { useTranslation } from "@/lib/i18n";
 
 /**
  * In-app header row: back button, centered title, optional right action.
@@ -11,11 +12,12 @@ import { Text } from "./text";
  */
 export function ScreenHeader({ title, showBack = true, right }: { title?: string; showBack?: boolean; right?: ReactNode }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm, minHeight: 44 }}>
       {showBack ? (
         <Pressable
-          accessibilityLabel="Back"
+          accessibilityLabel={tr("common.back")}
           hitSlop={12}
           onPress={() => router.back()}
           style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}

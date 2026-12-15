@@ -5,14 +5,16 @@ import { useAppTheme } from "@/theme";
 import { Button, Chip, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading } from "@/components/shop";
 import { useRequest, useUpdateRequest } from "@/lib/queries";
-import { conditionLabels } from "@/lib/format";
+import { conditionKeys, conditionLabel, num } from "@/lib/format";
+import { useTranslation } from "@/lib/i18n";
 import type { Condition } from "@/lib/types";
 
-const conditions = Object.keys(conditionLabels) as Condition[];
+const conditions = conditionKeys as unknown as Condition[];
 
 /** Buyer edits an open request: title, details, quantity, budget and accepted conditions. */
 export default function EditRequestScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useRequest(id);
   const update = useUpdateRequest(id);
@@ -35,15 +37,15 @@ export default function EditRequestScreen() {
   }
   if (q.error) {
     return (
-      <Screen header={<ScreenHeader title="Edit request" />}>
+      <Screen header={<ScreenHeader title={tr("editRequest.title")} />}>
         <ErrorBox error={q.error} onRetry={() => q.refetch()} />
       </Screen>
     );
   }
   if (q.data.view !== "buyer") {
     return (
-      <Screen header={<ScreenHeader title="Edit request" />}>
-        <ErrorBox error={new Error("Only the buyer can edit this request.")} />
+      <Screen header={<ScreenHeader title={tr("editRequest.title")} />}>
+        <ErrorBox error={new Error(tr("editRequest.onlyBuyerError"))} />
       </Screen>
     );
   }
@@ -89,49 +91,49 @@ export default function EditRequestScreen() {
 
   if (!open) {
     return (
-      <Screen header={<ScreenHeader title="Edit request" />} style={{ gap: t.spacing.lg }}>
-        <Notice tone="warning" title="This request is closed">
-          Only open requests can be edited. You can post a new request instead.
+      <Screen header={<ScreenHeader title={tr("editRequest.title")} />} style={{ gap: t.spacing.lg }}>
+        <Notice tone="warning" title={tr("editRequest.closedTitle")}>
+          {tr("editRequest.closedBody")}
         </Notice>
-        <Button title="Back" variant="secondary" onPress={() => router.back()} />
+        <Button title={tr("common.back")} variant="secondary" onPress={() => router.back()} />
       </Screen>
     );
   }
 
   return (
-    <Screen scroll header={<ScreenHeader title="Edit request" />} style={{ gap: t.spacing.lg }}>
-      <Input label="Part name" value={title} onChangeText={setTitle} placeholder="e.g. Conveyor bearing, 25 mm bore" />
+    <Screen scroll header={<ScreenHeader title={tr("editRequest.title")} />} style={{ gap: t.spacing.lg }}>
+      <Input label={tr("editRequest.partName")} value={title} onChangeText={setTitle} placeholder={tr("editRequest.partNamePlaceholder")} />
       <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <Input label="Part number" value={partNumber} onChangeText={setPartNumber} placeholder="Optional" autoCapitalize="characters" />
+          <Input label={tr("editRequest.partNumber")} value={partNumber} onChangeText={setPartNumber} placeholder={tr("common.optional")} autoCapitalize="characters" />
         </View>
         <View style={{ flex: 1 }}>
-          <Input label="Brand" value={brand} onChangeText={setBrand} placeholder="Optional" />
+          <Input label={tr("editRequest.brand")} value={brand} onChangeText={setBrand} placeholder={tr("common.optional")} />
         </View>
       </View>
-      <Input label="Machine / where it's used" value={machineInfo} onChangeText={setMachineInfo} placeholder="Optional" />
+      <Input label={tr("editRequest.machineLabel")} value={machineInfo} onChangeText={setMachineInfo} placeholder={tr("common.optional")} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <Text variant="label" style={{ flex: 1 }}>
-          Quantity
+          {tr("editRequest.quantity")}
         </Text>
         <Button title="−" variant="secondary" size="sm" disabled={qty <= 1} onPress={() => setQty(qty - 1)} />
         <Text variant="heading" style={{ minWidth: 32, textAlign: "center" }}>
-          {qty}
+          {num(qty)}
         </Text>
         <Button title="+" variant="secondary" size="sm" onPress={() => setQty(qty + 1)} />
       </View>
-      <Input label="Max budget per unit (₹, optional)" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" placeholder="Leave blank for no limit" />
+      <Input label={tr("editRequest.maxBudget")} value={budget} onChangeText={setBudget} keyboardType="decimal-pad" placeholder={tr("editRequest.budgetPlaceholder")} />
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">Conditions accepted</Text>
+        <Text variant="label">{tr("editRequest.conditionsAccepted")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {conditions.map((c) => (
-            <Chip key={c} label={conditionLabels[c] ?? c} selected={accepted.includes(c)} onPress={() => toggleCondition(c)} />
+            <Chip key={c} label={conditionLabel(c)} selected={accepted.includes(c)} onPress={() => toggleCondition(c)} />
           ))}
         </View>
       </View>
-      <Input label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Machine, size, equivalent OK…" multiline style={{ minHeight: 90, textAlignVertical: "top" }} />
-      {update.error ? <Notice tone="destructive" title="Couldn't save request">{update.error.message}</Notice> : null}
-      <Button title="Save changes" size="lg" loading={update.isPending} disabled={title.trim().length < 2 || accepted.length === 0} onPress={() => void save()} />
+      <Input label={tr("editRequest.notesOptional")} value={notes} onChangeText={setNotes} placeholder={tr("editRequest.notesPlaceholder")} multiline style={{ minHeight: 90, textAlignVertical: "top" }} />
+      {update.error ? <Notice tone="destructive" title={tr("editRequest.couldntSave")}>{update.error.message}</Notice> : null}
+      <Button title={tr("editRequest.saveChanges")} size="lg" loading={update.isPending} disabled={title.trim().length < 2 || accepted.length === 0} onPress={() => void save()} />
     </Screen>
   );
 }

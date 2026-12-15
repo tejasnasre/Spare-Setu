@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Dialog } from "@/shared/components/dialog";
 import { useAppTheme } from "@/theme";
 import { Button } from "./button";
+import { useTranslation } from "@/lib/i18n";
 
 type Props = {
   open: boolean;
@@ -21,6 +22,7 @@ type Props = {
 /** Themed Reacticx Dialog with our Buttons. One decision per dialog, two buttons max. */
 export function ConfirmDialog({ open, onOpenChange, title, description, children, confirmLabel, cancelLabel, onConfirm, loading, tone = "primary" }: Props) {
   const t = useAppTheme();
+  const tr = useTranslation();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -33,7 +35,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, children
           {children}
           <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
             <Button
-              title={cancelLabel ?? (confirmLabel ? "Cancel" : "OK")}
+              title={cancelLabel ?? (confirmLabel ? tr("common.cancel") : tr("common.ok"))}
               variant={confirmLabel ? "secondary" : "primary"}
               disabled={loading}
               onPress={() => onOpenChange(false)}

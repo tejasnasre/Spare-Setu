@@ -15,7 +15,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { switchPalette, useScheme } from "@/theme/reacticx";
-import { fontFamilies } from "@/theme/fonts";
+import { fontFamilies, fontFamilyForWeight } from "@/theme/fonts";
+import { isDevanagariLocale, useEffectiveLocale } from "@/lib/i18n";
 import { createCompoundComponent } from "@/shared/utils/create-compound-component";
 import { SwitchContext, useSwitch } from "./context";
 import {
@@ -226,8 +227,9 @@ const SwitchLabel: React.FC<ISwitchLabel> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useSwitch("Switch.Label");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   return (
-    <Text style={[styles.label, { color: palette.label }, style]}>
+    <Text style={[styles.label, { color: palette.label }, { fontFamily: fontFamilyForWeight("600", devanagari) }, style]}>
       {children}
     </Text>
   );
@@ -238,8 +240,9 @@ const SwitchDescription: React.FC<ISwitchDescription> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useSwitch("Switch.Description");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   return (
-    <Text style={[styles.description, { color: palette.description }, style]}>
+    <Text style={[styles.description, { color: palette.description }, { fontFamily: fontFamilyForWeight("400", devanagari) }, style]}>
       {children}
     </Text>
   );

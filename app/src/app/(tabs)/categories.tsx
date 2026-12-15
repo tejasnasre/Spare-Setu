@@ -6,16 +6,18 @@ import { Text } from "@/components/ui";
 import { ErrorBox, Loading } from "@/components/shop";
 import { CategoryTile } from "@/components/shop/catalog";
 import { useBrowseCategories } from "@/lib/queries";
+import { useTranslation } from "@/lib/i18n";
 
 /** All top-level categories as a 4-column icon grid; stocked ones first. */
 export default function Categories() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const cats = useBrowseCategories();
   const list = [...(cats.data ?? [])].sort((a, b) => Number(b.itemCount > 0) - Number(a.itemCount > 0));
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <ScrollView contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.lg }}>
-        <Text variant="title">Categories</Text>
+        <Text variant="title">{tr("tabs.categories")}</Text>
         {cats.isPending ? (
           <Loading />
         ) : cats.error ? (

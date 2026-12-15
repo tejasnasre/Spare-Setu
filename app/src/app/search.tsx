@@ -9,6 +9,8 @@ import { ProductCard, RailScroll } from "@/components/shop/catalog";
 import { ListingBrowser } from "@/components/shop/listing-browser";
 import { useSuggest, useTrending, type ListingFilters } from "@/lib/queries";
 import { useBrowseStore } from "@/stores";
+import { isDevanagariLocale, useEffectiveLocale, useTranslation } from "@/lib/i18n";
+import { fontFamilyForWeight } from "@/theme/fonts";
 
 /**
  * Search is its own full screen (opened from Home): recent + trending before typing,
@@ -17,6 +19,8 @@ import { useBrowseStore } from "@/stores";
  */
 export default function Search() {
   const t = useAppTheme();
+  const tr = useTranslation();
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   const p = useLocalSearchParams<{ q?: string; brandId?: string; sellerId?: string; title?: string; browse?: "newest" }>();
   const scoped = !!(p.brandId || p.sellerId || p.browse);
   const [text, setText] = useState(p.q ?? "");
@@ -42,21 +46,21 @@ export default function Search() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.sm }}>
-        <Pressable accessibilityLabel="Back" hitSlop={12} onPress={() => router.back()}>
+        <Pressable accessibilityLabel={tr("common.back")} hitSlop={12} onPress={() => router.back()}>
           <Icon name="back" />
         </Pressable>
         {scoped && !submitted?.q ? (
           <Pressable onPress={() => setSubmitted(null)} style={{ flex: 1, height: 44, justifyContent: "center" }}>
             <Text variant="heading" numberOfLines={1}>
-              {p.title ?? "New in stock"}
+              {p.title ?? tr("home.newInStock")}
             </Text>
           </Pressable>
         ) : (
           <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: 44, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground, borderWidth: 1.5, borderColor: submitted ? "transparent" : t.colors.accent }}>
             <Icon name="search" color="muted" size={18} />
             <TextInput
-              style={[t.typography.body, { flex: 1, color: t.colors.fieldForeground }]}
-              placeholder="e.g. 6205-2RS, SKF bearing, contactor"
+              style={[t.typography.body, { flex: 1, color: t.colors.fieldForeground, fontFamily: fontFamilyForWeight("400", devanagari) }]}
+              placeholder={tr("search.placeholder")}
               placeholderTextColor={t.colors.fieldPlaceholder}
               selectionColor={t.colors.accent}
               value={text}
@@ -69,7 +73,7 @@ export default function Search() {
               autoFocus={!p.q && !scoped}
             />
             {!!text && (
-              <Pressable hitSlop={10} accessibilityLabel="Clear" onPress={() => (setText(""), setSubmitted(null))}>
+              <Pressable hitSlop={10} accessibilityLabel={tr("common.clear")} onPress={() => (setText(""), setSubmitted(null))}>
                 <Icon name="close" color="muted" size={16} />
               </Pressable>
             )}
@@ -78,7 +82,7 @@ export default function Search() {
         {!scoped && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Scan a barcode or QR code"
+            accessibilityLabel={tr("home.scanBarcodeA11y")}
             hitSlop={6}
             onPress={() => router.push("/scan")}
             style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
@@ -95,9 +99,9 @@ export default function Search() {
           empty={
             <EmptyState
               icon="box"
-              title="Not listed nearby"
-              body="Post a request. Sellers who deal in this part get alerted even if they haven't listed it."
-              action="Post a request"
+              title={tr("search.notListedTitle")}
+              body={tr("search.notListedBody")}
+              action={tr("home.postRequest")}
               onAction={() => router.push({ pathname: "/request", params: { title: submitted.q ?? "" } })}
             />
           }
@@ -113,12 +117,13 @@ export default function Search() {
 
 function Suggestions({ q, onPick }: { q: string; onPick: (q: string) => void }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const s = useSuggest(q);
   const rows = s.data ?? [];
   return (
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
       <Text variant="caption" color="muted" style={{ paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.sm, backgroundColor: t.colors.default }}>
-        Suggestions
+        {tr("search.suggestions")}
       </Text>
       {rows.map((r) => (
         <Pressable
@@ -131,7 +136,7 @@ function Suggestions({ q, onPick }: { q: string; onPick: (q: string) => void }) 
             <Text numberOfLines={1}>{r.label}</Text>
             {r.type !== "query" && (
               <Text variant="caption" color="muted">
-                {r.type === "category" ? "Category" : "Brand"}
+                {r.type === "category" ? tr("search.category") : tr("search.brand")}
               </Text>
             )}
           </View>
@@ -140,7 +145,7 @@ function Suggestions({ q, onPick }: { q: string; onPick: (q: string) => void }) 
       ))}
       {!s.isFetching && rows.length === 0 && (
         <Pressable onPress={() => onPick(q)} style={{ padding: t.spacing.lg }}>
-          <Text color="link">Search for “{q}”</Text>
+          <Text color="link">{tr("search.searchFor", { q })}</Text>
         </Pressable>
       )}
     </ScrollView>
@@ -149,6 +154,7 @@ function Suggestions({ q, onPick }: { q: string; onPick: (q: string) => void }) 
 
 function Discover({ onPick }: { onPick: (q: string) => void }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const trending = useTrending();
   const recent = useBrowseStore((s) => s.recentSearches);
   const clear = useBrowseStore((s) => s.clearSearches);
@@ -169,19 +175,19 @@ function Discover({ onPick }: { onPick: (q: string) => void }) {
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ padding: t.spacing.lg, gap: t.spacing.xl }}>
       {recent.length > 0 && (
         <View style={{ gap: t.spacing.md }}>
-          <SectionHeader title="Recent searches" action="Clear" onAction={clear} />
+          <SectionHeader title={tr("search.recentSearches")} action={tr("common.clear")} onAction={clear} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>{recent.map((r) => pill(r, "clock"))}</View>
         </View>
       )}
       {!!trending.data?.length && (
         <View style={{ gap: t.spacing.md }}>
-          <SectionHeader title="Trending in your area" />
+          <SectionHeader title={tr("search.trendingInArea")} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>{trending.data.map((r) => pill(r, "trending"))}</View>
         </View>
       )}
       {viewed.length > 0 && (
         <View style={{ gap: t.spacing.md }}>
-          <SectionHeader title="Recently viewed" />
+          <SectionHeader title={tr("home.recentlyViewed")} />
           <View style={{ marginHorizontal: -t.spacing.lg }}>
             <RailScroll>
               {viewed.slice(0, 8).map((l) => (
@@ -194,7 +200,7 @@ function Discover({ onPick }: { onPick: (q: string) => void }) {
       <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "flex-start" }}>
         <Icon name="info" size={16} color="muted" />
         <Text variant="caption" color="muted" style={{ flex: 1 }}>
-          Tip: search by part number. We match common variants too, e.g. 6205-2RS, 6205 2RS and 6205DDU.
+          {tr("search.tip")}
         </Text>
       </View>
     </ScrollView>

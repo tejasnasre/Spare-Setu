@@ -1,0 +1,10 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Spare Setu",
+    "NSCameraUsageDescription": "$(PRODUCT_NAME) ला फोटो आणि व्हिडिओ काढण्यासाठी कॅमेरा वापरण्याची परवानगी हवी आहे.",
+    "NSMicrophoneUsageDescription": "$(PRODUCT_NAME) ला व्हिडिओ रेकॉर्डिंग आणि व्हॉइस नोट्ससाठी मायक्रोफोन वापरण्याची परवानगी हवी आहे."
+  },
+  "android": {
+    "app_name": "Spare Setu"
+  }
+}

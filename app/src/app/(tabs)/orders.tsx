@@ -9,12 +9,14 @@ import { useAppTheme } from "@/theme";
 import { Tabs, Text } from "@/components/ui";
 import { EmptyState, ErrorBox, Loading, OrderRow, RequestRow } from "@/components/shop";
 import { useMyRequests, useOrders } from "@/lib/queries";
+import { useTranslation } from "@/lib/i18n";
 
 type Tab = "requests" | "buying" | "selling";
 
 /** Requests (waiting for offers) and orders (in progress) in one place. */
 function OrdersScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const params = useLocalSearchParams<{ tab?: string }>();
   const initialTab: Tab = params.tab === "buying" || params.tab === "selling" ? params.tab : "requests";
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -31,12 +33,12 @@ function OrdersScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <View style={{ padding: t.spacing.lg, paddingBottom: t.spacing.sm, gap: t.spacing.md }}>
-        <Text variant="title">My Orders</Text>
+        <Text variant="title">{tr("ordersTab.title")}</Text>
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
           <Tabs.List>
-            <Tabs.Tab value="requests">Requests</Tabs.Tab>
-            <Tabs.Tab value="buying">Buying</Tabs.Tab>
-            <Tabs.Tab value="selling">Selling</Tabs.Tab>
+            <Tabs.Tab value="requests">{tr("ordersTab.requestsTab")}</Tabs.Tab>
+            <Tabs.Tab value="buying">{tr("ordersTab.buyingTab")}</Tabs.Tab>
+            <Tabs.Tab value="selling">{tr("ordersTab.sellingTab")}</Tabs.Tab>
           </Tabs.List>
         </Tabs>
       </View>
@@ -64,16 +66,16 @@ function OrdersScreen() {
           ) : tab === "requests" ? (
             <EmptyState
               icon="box"
-              title="No requests"
-              body="Requests you post show here with the offers you get."
-              action="Post a request"
+              title={tr("ordersTab.noRequestsTitle")}
+              body={tr("ordersTab.noRequestsBody")}
+              action={tr("home.postRequest")}
               onAction={() => router.push("/request")}
             />
           ) : (
             <EmptyState
               icon="orders"
-              title={tab === "buying" ? "No purchases yet" : "No sales yet"}
-              body={tab === "buying" ? "Accept an offer or order from Search." : "Orders from buyers show here."}
+              title={tab === "buying" ? tr("ordersTab.noPurchasesTitle") : tr("ordersTab.noSalesTitle")}
+              body={tab === "buying" ? tr("ordersTab.purchasesBody") : tr("ordersTab.salesBody")}
             />
           )
         }
@@ -85,10 +87,11 @@ function OrdersScreen() {
 export default function Orders() {
   const viewer = useViewer();
   const t = useAppTheme();
+  const tr = useTranslation();
   if (viewer.ready) return <OrdersScreen />;
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <SignInPrompt icon="orders" title="Track your orders here" body="Sign in to see orders, requests and the offers sellers send you." />
+      <SignInPrompt icon="orders" title={tr("ordersTab.signInTitle")} body={tr("ordersTab.signInBody")} />
     </SafeAreaView>
   );
 }

@@ -6,20 +6,21 @@ import { Badge, Button, Card, Chip, Input, Notice, Screen, ScreenHeader, Switch,
 import { ErrorBox, Loading } from "@/components/shop";
 import { useRequest, useSubmitQuote, type QuoteBody } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { conditionLabels, rupees, urgencyLabels } from "@/lib/format";
+import { conditionKeys, conditionLabel, num, requestStatusLabel, rupees, unitLabel, urgencyLabel } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { Condition, PartRequest } from "@/lib/types";
 
-const conditions = Object.keys(conditionLabels) as Condition[];
+const conditions = conditionKeys as unknown as Condition[];
 
 const gstRates = [0, 5, 12, 18, 28] as const;
 
 const paymentTerms = [
-  ["advance", "Advance"],
-  ["cash_on_delivery", "Cash on delivery"],
-  ["upi_on_delivery", "UPI on delivery"],
-  ["credit_7", "Credit 7 days"],
-  ["credit_15", "Credit 15 days"],
-  ["credit_30", "Credit 30 days"],
+  ["advance", "quote.termsAdvance"],
+  ["cash_on_delivery", "quote.termsCashOnDelivery"],
+  ["upi_on_delivery", "quote.termsUpiOnDelivery"],
+  ["credit_7", "quote.termsCredit7"],
+  ["credit_15", "quote.termsCredit15"],
+  ["credit_30", "quote.termsCredit30"],
 ] as const;
 
 type PaymentTerms = (typeof paymentTerms)[number][0];
@@ -31,6 +32,7 @@ const validityPresets = [12, 24, 48, 72, 168] as const;
 /** Supplier's offer form for an incoming request. */
 export default function QuoteScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useRequest(id);
   const viewer = useViewer();
@@ -45,16 +47,16 @@ export default function QuoteScreen() {
   }
   if (q.error) {
     return (
-      <Screen header={<ScreenHeader title="Send a quote" />}>
+      <Screen header={<ScreenHeader title={tr("quote.title")} />}>
         <ErrorBox error={q.error} onRetry={() => void q.refetch()} />
       </Screen>
     );
   }
   if (q.data.view !== "supplier") {
     return (
-      <Screen header={<ScreenHeader title="Send a quote" />}>
-        <Notice tone="warning" title="You can't quote your own request">
-          Only suppliers who received this request can send an offer. Post your own request instead.
+      <Screen header={<ScreenHeader title={tr("quote.title")} />}>
+        <Notice tone="warning" title={tr("quote.cantQuoteOwn")}>
+          {tr("quote.cantQuoteOwnBody")}
         </Notice>
       </Screen>
     );
@@ -87,6 +89,7 @@ function QuoteForm({
   submit: ReturnType<typeof useSubmitQuote>;
   t: ReturnType<typeof useAppTheme>;
 }) {
+  const tr = useTranslation();
   const acceptable = (r.acceptableConditions?.length ? r.acceptableConditions : conditions) as Condition[];
   const defaultCondition = acceptable[0] ?? "new";
   const pref = r.deliveryPreference ?? "either";
@@ -130,33 +133,33 @@ function QuoteForm({
     setFormError(null);
     const priceNumber = Number(price.replace(/[^0-9.]/g, ""));
     if (!price.trim() || !Number.isFinite(priceNumber) || priceNumber <= 0) {
-      setFormError("Enter a price per unit in ₹.");
+      setFormError(tr("quote.errPrice"));
       return;
     }
     if (!Number.isFinite(etaMinutes) || etaMinutes < 0) {
-      setFormError("Enter how soon you can have it ready (in minutes).");
+      setFormError(tr("quote.errEta"));
       return;
     }
     if (hsn.trim() && !/^[0-9]{4,8}$/.test(hsn.trim())) {
-      setFormError("HSN code must be 4 to 8 digits.");
+      setFormError(tr("quote.errHsn"));
       return;
     }
     const deliveryNumber = deliveryFee.trim() ? Number(deliveryFee.replace(/[^0-9.]/g, "")) : 0;
     if (!Number.isFinite(deliveryNumber) || deliveryNumber < 0) {
-      setFormError("Enter a valid delivery fee.");
+      setFormError(tr("quote.errDeliveryFee"));
       return;
     }
     const warrantyNumber = warranty.trim() ? Number(warranty.replace(/[^0-9]/g, "")) : undefined;
     if (warrantyNumber !== undefined && (!Number.isFinite(warrantyNumber) || warrantyNumber < 0 || warrantyNumber > 3650)) {
-      setFormError("Warranty must be between 0 and 3650 days.");
+      setFormError(tr("quote.errWarranty"));
       return;
     }
     if (partDescription.trim().length < 2) {
-      setFormError("Describe the part you're offering.");
+      setFormError(tr("quote.errPartDescription"));
       return;
     }
     if (qty < 1 || qty > r.quantity) {
-      setFormError(`You can offer between 1 and ${r.quantity} ${r.unit}${r.quantity === 1 ? "" : "s"}.`);
+      setFormError(tr(r.quantity === 1 ? "quote.errQuantity_one" : "quote.errQuantity_other", { max: num(r.quantity), unit: r.unit }));
       return;
     }
 
@@ -182,56 +185,56 @@ function QuoteForm({
       await submit.mutateAsync(body);
       router.back();
     } catch (e) {
-      setFormError(e instanceof Error ? e.message : "Couldn't send your quote. Try again.");
+      setFormError(e instanceof Error ? e.message : tr("quote.errSendFailed"));
     }
   }
 
   return (
-    <Screen scroll header={<ScreenHeader title="Send a quote" />} style={{ gap: t.spacing.lg }}>
+    <Screen scroll header={<ScreenHeader title={tr("quote.title")} />} style={{ gap: t.spacing.lg }}>
       <Card style={{ gap: t.spacing.xs }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.xs, alignItems: "center" }}>
-          <Badge label={urgencyLabels[r.urgency]} tone={r.urgency === "line_down" ? "danger" : r.urgency === "urgent" ? "warning" : "default"} />
-          <Badge label={r.status} tone={open ? "accent" : "default"} />
+          <Badge label={urgencyLabel(r.urgency)} tone={r.urgency === "line_down" ? "danger" : r.urgency === "urgent" ? "warning" : "default"} />
+          <Badge label={requestStatusLabel(r.status)} tone={open ? "accent" : "default"} />
         </View>
         <Text variant="heading">{r.title}</Text>
         <Text color="muted">
-          {[`Buyer needs ${r.quantity} ${r.unit}`, r.rawPartNumber, r.brandText].filter(Boolean).join(" · ")}
+          {[tr("quote.buyerNeeds", { quantity: num(r.quantity), unit: unitLabel(r.unit) }), r.rawPartNumber, r.brandText].filter(Boolean).join(" · ")}
         </Text>
         <Text variant="caption" color="muted">
-          {r.acceptEquivalents === false ? "Exact part only" : "Equivalent part OK"}
-          {r.maxBudgetPaise != null ? " · Budget stated" : ""}
+          {r.acceptEquivalents === false ? tr("requestDetail.exactPartOnly") : tr("requestDetail.equivalentPartOk")}
+          {r.maxBudgetPaise != null ? tr("quote.budgetStated") : ""}
         </Text>
       </Card>
 
       {!verified && (
-        <Notice tone="warning" title="Verification needed to quote">
-          Your business must be KYB-verified before you can send offers. Finish verification from Account → Business profile.
+        <Notice tone="warning" title={tr("quote.verificationNeededTitle")}>
+          {tr("quote.verificationNeededBody")}
         </Notice>
       )}
 
       {blocked && (
-        <Notice tone="warning" title={quoted ? "You already have a live offer" : "This request is closed"}>
-          {quoted ? "Withdraw your existing offer first if you want to send a new one." : "It is no longer accepting quotes."}
+        <Notice tone="warning" title={quoted ? tr("quote.alreadyLiveOffer") : tr("quote.requestClosed")}>
+          {quoted ? tr("quote.alreadyLiveBody") : tr("quote.closedBody")}
         </Notice>
       )}
 
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">Condition offered</Text>
+        <Text variant="label">{tr("quote.conditionOffered")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {acceptable.map((c) => (
-            <Chip key={c} label={conditionLabels[c] ?? c} selected={condition === c} onPress={() => setCondition(c)} />
+            <Chip key={c} label={conditionLabel(c)} selected={condition === c} onPress={() => setCondition(c)} />
           ))}
         </View>
         <Text variant="caption" color="muted">
-          The buyer only accepts these conditions.
+          {tr("quote.conditionsHint")}
         </Text>
       </View>
 
       {r.acceptEquivalents !== false && (
         <Switch checked={isEquivalent} onCheckedChange={setIsEquivalent}>
           <Switch.Content>
-            <Switch.Label>Equivalent part</Switch.Label>
-            <Switch.Description>Another brand with the same spec. Mention your brand below.</Switch.Description>
+            <Switch.Label>{tr("quote.equivalentPart")}</Switch.Label>
+            <Switch.Description>{tr("quote.equivalentPartDesc")}</Switch.Description>
           </Switch.Content>
           <Switch.Track>
             <Switch.Thumb />
@@ -239,76 +242,76 @@ function QuoteForm({
         </Switch>
       )}
 
-      <Input label="What you're offering" value={partDescription} onChangeText={setPartDescription} placeholder="e.g. SKF 6205 bearing" />
+      <Input label={tr("quote.whatOffering")} value={partDescription} onChangeText={setPartDescription} placeholder={tr("quote.whatOfferingPlaceholder")} />
       <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <Input label="Part number" value={partNumber} onChangeText={setPartNumber} placeholder="Optional" autoCapitalize="characters" />
+          <Input label={tr("quote.partNumber")} value={partNumber} onChangeText={setPartNumber} placeholder={tr("common.optional")} autoCapitalize="characters" />
         </View>
         <View style={{ flex: 1 }}>
-          <Input label="Brand" value={brandText} onChangeText={setBrandText} placeholder="Optional" />
+          <Input label={tr("quote.brand")} value={brandText} onChangeText={setBrandText} placeholder={tr("common.optional")} />
         </View>
       </View>
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
         <Text variant="label" style={{ flex: 1 }}>
-          Quantity (max {r.quantity})
+          {tr("quote.quantityMax", { max: num(r.quantity) })}
         </Text>
         <Button title="−" variant="secondary" size="sm" disabled={qty <= 1 || blocked} onPress={() => setQty(Math.max(1, qty - 1))} />
         <Text variant="heading" style={{ minWidth: 32, textAlign: "center" }}>
-          {qty}
+          {num(qty)}
         </Text>
         <Button title="+" variant="secondary" size="sm" disabled={qty >= r.quantity || blocked} onPress={() => setQty(Math.min(r.quantity, qty + 1))} />
       </View>
 
       <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <Input label="Price per unit (₹)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="e.g. 1250" />
+          <Input label={tr("quote.pricePerUnit")} value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder={tr("quote.priceExample")} />
         </View>
         <View style={{ flex: 1 }}>
-          <Input label="Delivery fee (₹)" value={deliveryFee} onChangeText={setDeliveryFee} keyboardType="decimal-pad" placeholder="0 if pickup" />
+          <Input label={tr("quote.deliveryFee")} value={deliveryFee} onChangeText={setDeliveryFee} keyboardType="decimal-pad" placeholder={tr("quote.deliveryFeePlaceholder")} />
         </View>
       </View>
       {price.trim() !== "" && Number.isFinite(Number(price.replace(/[^0-9.]/g, ""))) && (
         <Text variant="caption" color="muted">
-          {rupees(Math.round(Number(price.replace(/[^0-9.]/g, "")) * 100))} per {r.unit} + {gst}% GST
+          {tr("quote.priceSummary", { price: rupees(Math.round(Number(price.replace(/[^0-9.]/g, "")) * 100)), unit: unitLabel(r.unit), rate: num(gst) })}
         </Text>
       )}
 
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">GST rate</Text>
+        <Text variant="label">{tr("quote.gstRate")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {gstRates.map((rate) => (
-            <Chip key={rate} label={`${rate}%`} selected={gst === rate} onPress={() => setGst(rate)} />
+            <Chip key={rate} label={`${num(rate)}%`} selected={gst === rate} onPress={() => setGst(rate)} />
           ))}
         </View>
       </View>
 
-      <Input label="HSN code (optional)" value={hsn} onChangeText={setHsn} keyboardType="number-pad" placeholder="4–8 digits" />
+      <Input label={tr("quote.hsnOptional")} value={hsn} onChangeText={setHsn} keyboardType="number-pad" placeholder={tr("quote.hsnPlaceholder")} />
 
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">How will the buyer get it?</Text>
+        <Text variant="label">{tr("quote.howGetIt")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {modes.map((m) => (
             <Chip
               key={m}
-              label={m === "pickup" ? "Pickup" : m === "seller_delivery" ? "You deliver" : "Courier"}
+              label={m === "pickup" ? tr("quote.modePickup") : m === "seller_delivery" ? tr("quote.modeYouDeliver") : tr("quote.modeCourier")}
               selected={mode === m}
               onPress={() => setMode(m)}
             />
           ))}
         </View>
         <Text variant="caption" color="muted">
-          {pref === "pickup" ? "Buyer will pick it up." : pref === "delivery" ? "Buyer needs delivery." : "Buyer accepts pickup or delivery."}
+          {pref === "pickup" ? tr("quote.buyerWillPickup") : pref === "delivery" ? tr("quote.buyerNeedsDelivery") : tr("quote.buyerAcceptsEither")}
         </Text>
       </View>
 
       <View style={{ gap: t.spacing.sm }}>
-        <Input label="Ready in (minutes)" value={etaText} onChangeText={setEtaFromText} keyboardType="number-pad" placeholder="e.g. 60" />
+        <Input label={tr("quote.readyInMinutes")} value={etaText} onChangeText={setEtaFromText} keyboardType="number-pad" placeholder={tr("quote.etaExample")} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {etaPresets.map((m) => (
             <Chip
               key={m}
-              label={m < 60 ? `${m} min` : m < 1440 ? `${m / 60} h` : "1 day"}
+              label={m < 60 ? tr("quote.etaMinutesLabel", { count: num(m) }) : m < 1440 ? tr("quote.etaHoursLabel", { count: num(m / 60) }) : tr("quote.etaOneDay")}
               selected={etaMinutes === m}
               onPress={() => {
                 setEtaMinutes(m);
@@ -319,27 +322,27 @@ function QuoteForm({
         </View>
       </View>
 
-      <Input label="Warranty (days, optional)" value={warranty} onChangeText={setWarranty} keyboardType="number-pad" placeholder="e.g. 30" />
+      <Input label={tr("quote.warrantyDaysOptional")} value={warranty} onChangeText={setWarranty} keyboardType="number-pad" placeholder={tr("quote.warrantyExample")} />
 
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">Payment terms (optional)</Text>
+        <Text variant="label">{tr("quote.paymentTermsOptional")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {paymentTerms.map(([value, text]) => (
-            <Chip key={value} label={text} selected={terms === value} onPress={() => setTerms(terms === value ? undefined : value)} />
+            <Chip key={value} label={tr(text as TranslationKey)} selected={terms === value} onPress={() => setTerms(terms === value ? undefined : value)} />
           ))}
         </View>
         <Text variant="caption" color="muted">
-          {terms ? "Tap again to use your business default." : "Using your business default."}
+          {terms ? tr("quote.termsTapAgain") : tr("quote.termsUsingDefault")}
         </Text>
       </View>
 
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">Offer valid for</Text>
+        <Text variant="label">{tr("quote.offerValidFor")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {validityPresets.map((h) => (
             <Chip
               key={h}
-              label={h < 24 ? `${h} h` : h === 168 ? "7 days" : `${h / 24} day${h === 24 ? "" : "s"}`}
+              label={h < 24 ? tr("quote.validityHours", { count: num(h) }) : h === 168 ? tr("quote.validitySevenDays") : tr(h === 24 ? "quote.validityDays_one" : "quote.validityDays_other", { count: num(h / 24) })}
               selected={validForHours === h}
               onPress={() => setValidForHours(h)}
             />
@@ -347,12 +350,12 @@ function QuoteForm({
         </View>
       </View>
 
-      <Input label="Notes for the buyer (optional)" value={notes} onChangeText={setNotes} placeholder="Brand, warranty details, pickup location…" multiline style={{ minHeight: 80, textAlignVertical: "top" }} />
+      <Input label={tr("quote.notesOptional")} value={notes} onChangeText={setNotes} placeholder={tr("quote.notesPlaceholder")} multiline style={{ minHeight: 80, textAlignVertical: "top" }} />
 
-      {formError ? <Notice tone="destructive" title="Couldn't send quote">{formError}</Notice> : null}
-      {submit.error && !formError ? <Notice tone="destructive" title="Couldn't send quote">{submit.error.message}</Notice> : null}
+      {formError ? <Notice tone="destructive" title={tr("quote.couldntSendQuote")}>{formError}</Notice> : null}
+      {submit.error && !formError ? <Notice tone="destructive" title={tr("quote.couldntSendQuote")}>{submit.error.message}</Notice> : null}
 
-      <Button title="Send quote" size="lg" loading={submit.isPending} disabled={blocked || !verified || partDescription.trim().length < 2} onPress={() => void send()} />
+      <Button title={tr("quote.sendQuote")} size="lg" loading={submit.isPending} disabled={blocked || !verified || partDescription.trim().length < 2} onPress={() => void send()} />
     </Screen>
   );
 }

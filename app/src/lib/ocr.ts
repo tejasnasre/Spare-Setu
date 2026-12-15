@@ -3,6 +3,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import RNBlobUtil from "react-native-blob-util";
 import type { ImageBuffer } from "react-native-executorch/cv";
+import { translate } from "./i18n";
 
 /**
  * Largest edge fed to the OCR pipeline. A 12–48 MP phone photo turns into a
@@ -34,9 +35,7 @@ export async function pickOcrImage(source: "camera" | "library"): Promise<OcrIma
       : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     throw new Error(
-      source === "camera"
-        ? "Camera access is off. Allow it in Settings to photograph a label."
-        : "Photo access is off. Allow it in Settings to pick a photo.",
+      source === "camera" ? translate("errors.cameraAccessOffSettings") : translate("errors.photoAccessOffSettings"),
     );
   }
 
@@ -63,11 +62,11 @@ async function decodeImage(uri: string): Promise<OcrImage> {
   const data = Skia.Data.fromBase64(base64);
   const image = Skia.Image.MakeImageFromEncoded(data);
   data.dispose();
-  if (!image) throw new Error("Could not decode that photo. Try another one.");
+  if (!image) throw new Error(translate("errors.decodePhotoFailed"));
 
   try {
     const pixels = image.readPixels();
-    if (!(pixels instanceof Uint8Array)) throw new Error("Could not read that photo's pixels.");
+    if (!(pixels instanceof Uint8Array)) throw new Error(translate("errors.readPixelsFailed"));
     const width = image.width();
     const height = image.height();
     return {

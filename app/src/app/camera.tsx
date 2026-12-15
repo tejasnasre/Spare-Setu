@@ -7,9 +7,11 @@ import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from "re
 import { Button, Icon, Screen, ScreenHeader, Text } from "@/components/ui";
 import { useCaptureStore } from "@/stores/capture";
 import { useAppTheme } from "@/theme";
+import { useTranslation } from "@/lib/i18n";
 
 export default function CameraScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const insets = useSafeAreaInsets();
   const { target } = useLocalSearchParams<{ target?: string }>();
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
@@ -50,13 +52,13 @@ export default function CameraScreen() {
 
   if (!hasPermission) {
     return (
-      <Screen header={<ScreenHeader title="Camera" />} style={styles.center}>
-        <Text variant="heading">Camera access needed</Text>
+      <Screen header={<ScreenHeader title={tr("camera.title")} />} style={styles.center}>
+        <Text variant="heading">{tr("scan.cameraAccessNeeded")}</Text>
         <Text color="muted" style={{ textAlign: "center" }}>
-          Allow camera access to take photos of spare parts, labels and registers.
+          {tr("camera.accessBody")}
         </Text>
         <Button
-          title={canRequestPermission ? "Allow camera" : "Open settings"}
+          title={canRequestPermission ? tr("scan.allowCamera") : tr("scan.openSettings")}
           onPress={() => (canRequestPermission ? requestPermission() : Linking.openSettings())}
         />
       </Screen>
@@ -65,19 +67,19 @@ export default function CameraScreen() {
 
   if (!device) {
     return (
-      <Screen header={<ScreenHeader title="Camera" />} style={styles.center}>
-        <Text color="muted">No camera available on this device.</Text>
+      <Screen header={<ScreenHeader title={tr("camera.title")} />} style={styles.center}>
+        <Text color="muted">{tr("scan.noCamera")}</Text>
       </Screen>
     );
   }
 
   if (photoPath) {
     return (
-      <Screen header={<ScreenHeader title="Photo" />} style={{ gap: t.spacing.lg }}>
+      <Screen header={<ScreenHeader title={tr("camera.photoTitle")} />} style={{ gap: t.spacing.lg }}>
         <Image source={{ uri: photoPath.startsWith("file://") ? photoPath : `file://${photoPath}` }} style={{ flex: 1, borderRadius: t.radius.lg }} contentFit="cover" />
         <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
-          <Button title="Retake" variant="secondary" onPress={() => setPhotoPath(null)} style={{ flex: 1 }} />
-          <Button title="Use photo" onPress={usePhoto} style={{ flex: 1 }} />
+          <Button title={tr("camera.retake")} variant="secondary" onPress={() => setPhotoPath(null)} style={{ flex: 1 }} />
+          <Button title={tr("camera.usePhoto")} onPress={usePhoto} style={{ flex: 1 }} />
         </View>
       </Screen>
     );
@@ -94,7 +96,7 @@ export default function CameraScreen() {
         enableNativeTapToFocusGesture
       />
       <Pressable
-        accessibilityLabel="Close camera"
+        accessibilityLabel={tr("camera.closeCameraA11y")}
         hitSlop={10}
         onPress={() => router.back()}
         style={[styles.close, { top: insets.top + t.spacing.sm }]}
@@ -102,7 +104,7 @@ export default function CameraScreen() {
         <Icon name="close" size={22} tint="#fff" />
       </Pressable>
       <View style={[styles.controls, { paddingBottom: t.spacing["3xl"] }]}>
-        <Button title="Take photo" size="lg" loading={capturing} onPress={takePhoto} style={{ minWidth: 180 }} />
+        <Button title={tr("camera.takePhoto")} size="lg" loading={capturing} onPress={takePhoto} style={{ minWidth: 180 }} />
       </View>
     </View>
   );

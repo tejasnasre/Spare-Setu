@@ -39,3 +39,38 @@ export function fontForWeight(weight: Weight | undefined = "400"): string {
   const key = (aliases[String(weight)] ?? String(weight)) as keyof typeof fontFamilies;
   return fontFamilies[key] ?? fontFamilies["400"];
 }
+
+/**
+ * Geist has no Devanagari glyphs, so Marathi/Hindi text uses Noto Sans
+ * Devanagari (OFL, bundled in assets/font/NotoSansDevanagari). Weights map
+ * onto the closest bundled weight; web/Android fall back per-glyph elsewhere.
+ */
+export const devanagariFontFamilies = {
+  "100": "NotoSansDevanagari-Regular",
+  "200": "NotoSansDevanagari-Regular",
+  "300": "NotoSansDevanagari-Regular",
+  "400": "NotoSansDevanagari-Regular",
+  "500": "NotoSansDevanagari-Medium",
+  "600": "NotoSansDevanagari-SemiBold",
+  "700": "NotoSansDevanagari-Bold",
+  "800": "NotoSansDevanagari-ExtraBold",
+  "900": "NotoSansDevanagari-ExtraBold",
+} as const;
+
+/** App font family for a weight, honouring the Devanagari script when needed. */
+export function fontFamilyForWeight(weight: Weight | undefined, devanagari: boolean): string {
+  if (!devanagari) return fontForWeight(weight);
+  const key = (aliases[String(weight)] ?? String(weight)) as keyof typeof devanagariFontFamilies;
+  return devanagariFontFamilies[key] ?? devanagariFontFamilies["400"];
+}
+
+/** Default weight per typography variant (mirrors tokens.ts), used when the
+ *  caller doesn't pass an explicit fontWeight but the script needs swapping. */
+export const variantWeights = {
+  display: "700",
+  title: "700",
+  heading: "600",
+  body: "400",
+  label: "500",
+  caption: "400",
+} as const;

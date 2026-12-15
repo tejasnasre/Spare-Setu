@@ -9,16 +9,17 @@ import { EmptyState } from "@/components/shop";
 import { PartImage, QtyStepper, openListing } from "@/components/shop/catalog";
 import { useCartPrice, useCheckout } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { rupees } from "@/lib/format";
+import { num, rupees, unitLabel } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { useCartStore, type CartLine } from "@/stores";
 import type { CartIssue, CartPrice, CheckoutResult } from "@/lib/types";
 
-const issueText: Record<CartIssue, string> = {
-  unavailable: "No longer listed",
-  out_of_stock: "Out of stock",
-  insufficient_stock: "Not enough stock",
-  below_min_order: "Below minimum order",
-  price_on_request: "Price on request",
+const issueKeys: Record<CartIssue, TranslationKey> = {
+  unavailable: "cart.issueUnavailable",
+  out_of_stock: "cart.issueOutOfStock",
+  insufficient_stock: "cart.issueInsufficientStock",
+  below_min_order: "cart.issueBelowMinOrder",
+  price_on_request: "cart.issuePriceOnRequest",
 };
 
 /**
@@ -27,6 +28,7 @@ const issueText: Record<CartIssue, string> = {
  */
 export default function Cart() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const viewer = useViewer();
   const lines = useCartStore((s) => s.lines);
   const setQuantity = useCartStore((s) => s.setQuantity);
@@ -48,16 +50,16 @@ export default function Cart() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <View style={{ paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.sm }}>
-        <Text variant="title">Cart</Text>
+        <Text variant="title">{tr("cart.title")}</Text>
         {lines.length > 0 && (
           <Text variant="caption" color="muted">
-            {lines.length} item{lines.length === 1 ? "" : "s"} from {groups.length} seller{groups.length === 1 ? "" : "s"} · each seller fulfils separately
+            {tr(lines.length === 1 ? "cart.summary_one" : "cart.summary_other", { items: num(lines.length), sellers: num(groups.length) })}
           </Text>
         )}
       </View>
 
       {lines.length === 0 ? (
-        <EmptyState icon="cart" title="Your cart is empty" body="Add parts from search or categories. You can browse and fill your cart without signing in." action="Explore parts" onAction={() => router.navigate("/")} />
+        <EmptyState icon="cart" title={tr("cart.emptyTitle")} body={tr("cart.emptyBody")} action={tr("cart.exploreParts")} onAction={() => router.navigate("/")} />
       ) : (
         <>
           <ScrollView contentContainerStyle={{ padding: t.spacing.lg, paddingTop: t.spacing.sm, gap: t.spacing.lg, paddingBottom: 140 }}>
@@ -94,20 +96,20 @@ export default function Cart() {
                                 {l.listing.title}
                               </Text>
                             </View>
-                            <Pressable accessibilityLabel="Remove" hitSlop={10} onPress={() => remove(l.inventoryItemId)}>
+                            <Pressable accessibilityLabel={tr("common.remove")} hitSlop={10} onPress={() => remove(l.inventoryItemId)}>
                               <Icon name="close" size={16} color="muted" />
                             </Pressable>
                           </View>
                           <Text variant="label" style={{ fontWeight: "600" }}>
                             {rupees(unit)}
                             <Text variant="caption" color="muted">
-                              {"  "}per {l.listing.unit}
+                              {"  "}{tr("cart.perUnit", { unit: unitLabel(l.listing.unit) })}
                             </Text>
                           </Text>
                           {info?.issue && (
                             <Text variant="caption" color="danger" style={{ fontWeight: "600" }}>
-                              {issueText[info.issue]}
-                              {info.issue === "insufficient_stock" && info.listing ? ` · only ${info.listing.available} left` : ""}
+                              {tr(issueKeys[info.issue])}
+                              {info.issue === "insufficient_stock" && info.listing ? ` · ${tr("cart.onlyLeft", { count: num(info.listing.available) })}` : ""}
                             </Text>
                           )}
                           <QtyStepper compact value={l.quantity} max={info?.listing?.available ?? l.listing.available} onChange={(n) => setQuantity(l.inventoryItemId, n)} />
@@ -118,7 +120,7 @@ export default function Cart() {
                   {sp && sp.totalPaise > 0 && (
                     <View style={{ flexDirection: "row", justifyContent: "space-between", padding: t.spacing.md, borderTopWidth: 1, borderTopColor: t.colors.divider }}>
                       <Text variant="caption" color="muted">
-                        Seller total incl. GST
+                        {tr("cart.sellerTotalInclGst")}
                       </Text>
                       <Text variant="label" style={{ fontWeight: "600" }}>
                         {rupees(sp.totalPaise)}
@@ -131,8 +133,8 @@ export default function Cart() {
 
             {p && <PriceDetails p={p} />}
             {p?.hasIssues && (
-              <Notice tone="warning" title="Some items can't be ordered">
-                Fix or remove the items marked in red. The rest can still be ordered.
+              <Notice tone="warning" title={tr("cart.someItemsCantBeOrdered")}>
+                {tr("cart.someItemsCantBeOrderedBody")}
               </Notice>
             )}
           </ScrollView>
@@ -141,11 +143,11 @@ export default function Cart() {
             <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md }}>
               <View style={{ flex: 1 }}>
                 <Text variant="caption" color="muted">
-                  Grand total
+                  {tr("cart.grandTotal")}
                 </Text>
                 <Text variant="title">{p ? rupees(p.totalPaise) : "…"}</Text>
               </View>
-              <Button title={viewer.signedIn ? "Proceed" : "Sign in to order"} size="lg" disabled={!okLines.length || priced.isFetching} onPress={proceed} style={{ minWidth: 160 }} />
+              <Button title={viewer.signedIn ? tr("cart.proceed") : tr("cart.signInToOrder")} size="lg" disabled={!okLines.length || priced.isFetching} onPress={proceed} style={{ minWidth: 160 }} />
             </View>
           </SafeAreaView>
         </>
@@ -168,10 +170,10 @@ export default function Cart() {
       <ConfirmDialog
         open={!!result}
         onOpenChange={(o) => !o && setResult(null)}
-        title={result?.placed.length ? `${result.placed.length} order${result.placed.length === 1 ? "" : "s"} placed` : "Couldn't place orders"}
-        description={result?.placed.length ? "Show each code to the seller when you receive the part. Codes are shown only once — note them down." : undefined}
-        cancelLabel="Close"
-        confirmLabel={result?.placed.length ? "View orders" : undefined}
+        title={result?.placed.length ? tr(result.placed.length === 1 ? "cart.ordersPlaced_one" : "cart.ordersPlaced_other", { count: num(result.placed.length) }) : tr("cart.couldntPlaceOrders")}
+        description={result?.placed.length ? tr("cart.placedDescription") : undefined}
+        cancelLabel={tr("common.close")}
+        confirmLabel={result?.placed.length ? tr("cart.viewOrders") : undefined}
         onConfirm={() => {
           setResult(null);
           router.navigate("/orders");
@@ -190,7 +192,7 @@ export default function Cart() {
           ))}
           {result?.failed.map((f) => (
             <Text key={f.inventoryItemId} variant="caption" color="danger">
-              {lines.find((l) => l.inventoryItemId === f.inventoryItemId)?.listing.title ?? "Item"}: {f.error}
+              {lines.find((l) => l.inventoryItemId === f.inventoryItemId)?.listing.title ?? tr("cart.itemFallback")}: {f.error}
             </Text>
           ))}
         </View>
@@ -211,6 +213,7 @@ function groupBySeller(lines: CartLine[]) {
 
 function PriceDetails({ p }: { p: CartPrice }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const row = (k: string, v: string, strong?: boolean) => (
     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
       <Text variant={strong ? "label" : "body"} color={strong ? "foreground" : "muted"} style={strong ? { fontWeight: "600" } : undefined}>
@@ -221,14 +224,14 @@ function PriceDetails({ p }: { p: CartPrice }) {
   );
   return (
     <View style={{ gap: t.spacing.sm, padding: t.spacing.lg, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}>
-      <Text variant="heading">Price details</Text>
-      {row("Items", rupees(p.subtotalPaise))}
-      {row("GST (estimated)", rupees(p.gstPaise))}
-      {row("Delivery", "Agreed with seller")}
+      <Text variant="heading">{tr("cart.priceDetails")}</Text>
+      {row(tr("cart.items"), rupees(p.subtotalPaise))}
+      {row(tr("cart.gstEstimated"), rupees(p.gstPaise))}
+      {row(tr("cart.delivery"), tr("cart.agreedWithSeller"))}
       <View style={{ height: 1, backgroundColor: t.colors.border }} />
-      {row("Grand total", rupees(p.totalPaise), true)}
+      {row(tr("cart.grandTotal"), rupees(p.totalPaise), true)}
       <Text variant="caption" color="muted">
-        CGST + SGST or IGST is worked out at checkout from both GSTINs.
+        {tr("cart.gstNote")}
       </Text>
     </View>
   );
@@ -236,6 +239,7 @@ function PriceDetails({ p }: { p: CartPrice }) {
 
 function CheckoutSheet({ lines, totalPaise, ready, onDone }: { lines: CartLine[]; totalPaise: number; ready: boolean; onDone: (r: CheckoutResult) => void }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const [mode, setMode] = useState<"pickup" | "seller_delivery">("pickup");
   const [address, setAddress] = useState("");
   const checkout = useCheckout();
@@ -244,9 +248,9 @@ function CheckoutSheet({ lines, totalPaise, ready, onDone }: { lines: CartLine[]
   if (!ready)
     return (
       <>
-        <Text variant="heading">Add your business first</Text>
-        <Text color="muted">Orders carry your GSTIN and address on the invoice. It takes a minute.</Text>
-        <Button title="Set up business" size="lg" onPress={() => router.push("/onboarding")} />
+        <Text variant="heading">{tr("cart.addBusinessFirst")}</Text>
+        <Text color="muted">{tr("cart.addBusinessBody")}</Text>
+        <Button title={tr("cart.setUpBusiness")} size="lg" onPress={() => router.push("/onboarding")} />
       </>
     );
 
@@ -266,25 +270,25 @@ function CheckoutSheet({ lines, totalPaise, ready, onDone }: { lines: CartLine[]
 
   return (
     <>
-      <Text variant="heading">How do you want the parts?</Text>
+      <Text variant="heading">{tr("cart.howDoYouWantParts")}</Text>
       <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
-        <Chip label="I'll pick up" selected={mode === "pickup"} onPress={() => setMode("pickup")} />
-        <Chip label="Deliver to me" selected={mode === "seller_delivery"} onPress={() => setMode("seller_delivery")} />
+        <Chip label={tr("cart.illPickUp")} selected={mode === "pickup"} onPress={() => setMode("pickup")} />
+        <Chip label={tr("cart.deliverToMe")} selected={mode === "seller_delivery"} onPress={() => setMode("seller_delivery")} />
       </View>
       {mode === "seller_delivery" && (
         <>
-          <Input label="Delivery address (optional)" placeholder="Defaults to your registered address" value={address} onChangeText={setAddress} multiline />
+          <Input label={tr("cart.deliveryAddressOptional")} placeholder={tr("cart.deliveryAddressPlaceholder")} value={address} onChangeText={setAddress} multiline />
           <Text variant="caption" color="muted">
-            Sellers that don&apos;t deliver will show as failed; you can order those for pickup.
+            {tr("cart.nonDeliverySellersNote")}
           </Text>
         </>
       )}
       {checkout.error && (
-        <Notice tone="destructive" title="Couldn't place orders">
+        <Notice tone="destructive" title={tr("cart.couldntPlaceOrders")}>
           {checkout.error.message}
         </Notice>
       )}
-      <Button title={`Place ${lines.length} order${lines.length === 1 ? "" : "s"} · ${rupees(totalPaise)}`} size="lg" loading={checkout.isPending} onPress={place} />
+      <Button title={tr(lines.length === 1 ? "cart.placeOrders_one" : "cart.placeOrders_other", { count: num(lines.length), total: rupees(totalPaise) })} size="lg" loading={checkout.isPending} onPress={place} />
     </>
   );
 }

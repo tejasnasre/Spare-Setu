@@ -9,6 +9,8 @@ import { pickOcrImage, type OcrImage } from "@/lib/ocr";
 import { linesToDrafts } from "@/lib/inventory-parse";
 import { useInventoryDraftStore } from "@/stores/inventory-draft";
 import { useAppTheme } from "@/theme";
+import { num } from "@/lib/format";
+import { useTranslation } from "@/lib/i18n";
 
 const MODEL = models.ocr.PADDLE.PPOCRV6_SMALL.DEFAULT;
 const COPY_FEEDBACK_MS = 1800;
@@ -20,6 +22,7 @@ const COPY_FEEDBACK_MS = 1800;
  */
 export default function OcrScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const { for: forParam } = useLocalSearchParams<{ for?: string }>();
   const inventoryMode = forParam === "inventory";
   const ocr = useOpticalCharacterRecognizer(MODEL);
@@ -98,9 +101,9 @@ export default function OcrScreen() {
   const parsedDrafts = inventoryMode && lines ? linesToDrafts(lines) : [];
 
   return (
-    <Screen scroll header={<ScreenHeader title={inventoryMode ? "Read register" : "Scan text"} />} style={{ gap: t.spacing.lg }}>
+    <Screen scroll header={<ScreenHeader title={inventoryMode ? tr("ocr.titleInventory") : tr("ocr.titleScan")} />} style={{ gap: t.spacing.lg }}>
       {modelError ? (
-        <Notice tone="destructive" title="Couldn't load the OCR model">
+        <Notice tone="destructive" title={tr("ocr.modelFailed")}>
           {modelError}
         </Notice>
       ) : !modelReady ? (
@@ -108,7 +111,7 @@ export default function OcrScreen() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
             <ActivityIndicator color={t.colors.accent} />
             <Text variant="label" style={{ flex: 1 }}>
-              Downloading the OCR model once
+              {tr("ocr.downloadingModel")}
             </Text>
             <Text variant="label" color="muted">
               {downloadProgress}%
@@ -125,13 +128,13 @@ export default function OcrScreen() {
             />
           </View>
           <Text variant="caption" color="muted">
-            Cached on this phone. Every scan after this runs offline.
+            {tr("ocr.downloadHint")}
           </Text>
         </Card>
       ) : null}
 
       {error ? (
-        <Notice tone="destructive" title="Something went wrong">
+        <Notice tone="destructive" title={tr("ocr.somethingWentWrong")}>
           {error}
         </Notice>
       ) : null}
@@ -142,31 +145,29 @@ export default function OcrScreen() {
             source={{ uri: image.uri }}
             style={{ width: "100%", aspectRatio: image.width / image.height }}
             contentFit="contain"
-            accessibilityLabel="Photo being scanned"
+            accessibilityLabel={tr("ocr.photoBeingScannedA11y")}
           />
         </View>
       ) : (
         <Card style={{ alignItems: "center", gap: t.spacing.sm, paddingVertical: t.spacing["2xl"] }}>
           <Icon name="scan" size={36} color="muted" />
-          <Text variant="heading">{inventoryMode ? "Photograph your stock register" : "Point at a label"}</Text>
+          <Text variant="heading">{inventoryMode ? tr("ocr.headingInventory") : tr("ocr.headingScan")}</Text>
           <Text color="muted" style={{ textAlign: "center" }}>
-            {inventoryMode
-              ? "Read item names, part numbers and quantities from a printed or handwritten list, then review before saving to stock."
-              : "Photograph a part number, nameplate or invoice and read the text right here on the phone."}
+            {inventoryMode ? tr("ocr.bodyInventory") : tr("ocr.bodyScan")}
           </Text>
         </Card>
       )}
 
       <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
         <Button
-          title="Take photo"
+          title={tr("ocr.takePhoto")}
           onPress={() => void pick("camera")}
           loading={picking === "camera"}
           disabled={!modelReady || !!picking || busy}
           style={{ flex: 1 }}
         />
         <Button
-          title="Choose photo"
+          title={tr("ocr.choosePhoto")}
           variant="secondary"
           onPress={() => void pick("library")}
           loading={picking === "library"}
@@ -178,16 +179,16 @@ export default function OcrScreen() {
       {busy ? (
         <Card style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <ActivityIndicator color={t.colors.accent} />
-          <Text color="muted">Reading text…</Text>
+          <Text color="muted">{tr("ocr.readingText")}</Text>
         </Card>
       ) : lines ? (
         lines.length > 0 ? (
           <Card style={{ gap: t.spacing.md }}>
             <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: t.spacing.sm }}>
-              <Text variant="heading">Text found</Text>
+              <Text variant="heading">{tr("ocr.textFound")}</Text>
               <Text variant="caption" color="muted">
-                {lines.length} line{lines.length === 1 ? "" : "s"}
-                {latency != null ? ` · ${latency} ms` : ""}
+                {tr(lines.length === 1 ? "ocr.linesCount_one" : "ocr.linesCount_other", { count: num(lines.length) })}
+                {latency != null ? tr("ocr.latencySuffix", { ms: num(latency) }) : ""}
               </Text>
             </View>
 
@@ -196,7 +197,7 @@ export default function OcrScreen() {
                 <Pressable
                   key={`${index}-${line.text}`}
                   accessibilityRole="button"
-                  accessibilityLabel={`Copy “${line.text}”, ${Math.round(line.confidence * 100)} percent confidence`}
+                  accessibilityLabel={tr("ocr.copyLineA11y", { text: line.text, confidence: num(Math.round(line.confidence * 100)) })}
                   onPress={() => void copy(index, line.text)}
                   style={({ pressed }) => ({
                     flexDirection: "row",
@@ -211,13 +212,13 @@ export default function OcrScreen() {
                   <View style={{ flex: 1, gap: t.spacing.xxs }}>
                     <Text selectable>{line.text}</Text>
                     <Text variant="caption" color="muted">
-                      {Math.round(line.confidence * 100)}% confidence
+                      {tr("ocr.confidence", { confidence: num(Math.round(line.confidence * 100)) })}
                     </Text>
                   </View>
-                  {copied === index ? <Icon name="check" size={18} color="success" /> : <Text variant="caption" color="muted">Copy</Text>}
+                  {copied === index ? <Icon name="check" size={18} color="success" /> : <Text variant="caption" color="muted">{tr("ocr.copy")}</Text>}
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Search for ${line.text}`}
+                    accessibilityLabel={tr("ocr.searchForA11y", { text: line.text })}
                     hitSlop={8}
                     onPress={() => router.push({ pathname: "/search", params: { q: line.text } })}
                     style={{ width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: t.radius.full, backgroundColor: t.colors.fieldBackground }}
@@ -229,14 +230,14 @@ export default function OcrScreen() {
             </View>
 
             <Button
-              title={copied === "all" ? "Copied" : "Copy all text"}
+              title={copied === "all" ? tr("ocr.copied") : tr("ocr.copyAllText")}
               variant="secondary"
               onPress={() => void copy("all", lines.map((l) => l.text).join("\n"))}
             />
             {inventoryMode && (
               <View style={{ gap: t.spacing.xs }}>
                 <Button
-                  title={parsedDrafts.length ? `Use for inventory (${parsedDrafts.length} item${parsedDrafts.length === 1 ? "" : "s"})` : "No rows detected"}
+                  title={parsedDrafts.length ? tr(parsedDrafts.length === 1 ? "ocr.useForInventory_one" : "ocr.useForInventory_other", { count: num(parsedDrafts.length) }) : tr("ocr.noRowsDetected")}
                   disabled={!parsedDrafts.length}
                   onPress={() => {
                     useInventoryDraftStore.getState().setDrafts(parsedDrafts, "photo");
@@ -244,14 +245,14 @@ export default function OcrScreen() {
                   }}
                 />
                 <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
-                  You&apos;ll be able to edit names, part numbers and quantities before saving.
+                  {tr("ocr.editHint")}
                 </Text>
               </View>
             )}
           </Card>
         ) : (
-          <Notice tone="warning" title="No readable text">
-            Fill more of the frame with the label, steady the phone, and avoid glare on metal or plastic.
+          <Notice tone="warning" title={tr("ocr.noReadableTextTitle")}>
+            {tr("ocr.noReadableTextBody")}
           </Notice>
         )
       ) : null}

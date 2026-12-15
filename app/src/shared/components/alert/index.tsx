@@ -6,7 +6,8 @@ import { createCompoundComponent } from "@/shared/utils/create-compound-componen
 import { AlertContext, useAlert } from "./context";
 import { ALERT_VARIANT_ICON } from "./const";
 import { alertPalette, useScheme } from "@/theme/reacticx";
-import { fontFamilies } from "@/theme/fonts";
+import { fontFamilies, fontFamilyForWeight } from "@/theme/fonts";
+import { isDevanagariLocale, useEffectiveLocale } from "@/lib/i18n";
 
 import type {
   IAlertContent,
@@ -71,8 +72,9 @@ const AlertTitle: React.FC<IAlertTitle> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useAlert("Alert.Title");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   return (
-    <Text style={[styles.title, { color: palette.title }, style]}>
+    <Text style={[styles.title, { color: palette.title }, { fontFamily: fontFamilyForWeight("600", devanagari) }, style]}>
       {children}
     </Text>
   );
@@ -83,8 +85,9 @@ const AlertDescription: React.FC<IAlertDescription> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useAlert("Alert.Description");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   return (
-    <Text style={[styles.description, { color: palette.description }, style]}>
+    <Text style={[styles.description, { color: palette.description }, { fontFamily: fontFamilyForWeight("400", devanagari) }, style]}>
       {children}
     </Text>
   );

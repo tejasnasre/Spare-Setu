@@ -10,6 +10,8 @@ import { PART_LABEL_FORMATS, partCodeFromScan } from "@/lib/barcode";
 import { useAppActive } from "@/lib/use-app-active";
 import { useInventoryDraftStore } from "@/stores/inventory-draft";
 import { useAppTheme } from "@/theme";
+import { useTranslation } from "@/lib/i18n";
+import { num } from "@/lib/format";
 
 const RETICLE_MIN = 220;
 const CORNER = 28;
@@ -22,6 +24,7 @@ const CORNER = 28;
  */
 export default function ScanScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isFocused = useIsFocused();
@@ -88,12 +91,12 @@ export default function ScanScreen() {
       <View style={[styles.center, { backgroundColor: t.colors.background, gap: t.spacing.md, padding: t.spacing.xl }]}>
         <Stack.Screen options={{ headerShown: false }} />
         <Icon name="qr" size={40} color="muted" />
-        <Text variant="heading">Camera access needed</Text>
+        <Text variant="heading">{tr("scan.cameraAccessNeeded")}</Text>
         <Text color="muted" style={{ textAlign: "center" }}>
-          Allow camera access to scan barcodes and QR codes on part labels.
+          {tr("scan.cameraAccessBody")}
         </Text>
         <Button
-          title={canRequestPermission ? "Allow camera" : "Open settings"}
+          title={canRequestPermission ? tr("scan.allowCamera") : tr("scan.openSettings")}
           onPress={() => (canRequestPermission ? requestPermission() : Linking.openSettings())}
         />
       </View>
@@ -104,7 +107,7 @@ export default function ScanScreen() {
     return (
       <View style={[styles.center, { backgroundColor: t.colors.background, gap: t.spacing.md, padding: t.spacing.xl }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        <Text color="muted">No camera available on this device.</Text>
+        <Text color="muted">{tr("scan.noCamera")}</Text>
       </View>
     );
   }
@@ -123,15 +126,15 @@ export default function ScanScreen() {
       />
       <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
         <View style={[styles.topBar, { paddingTop: insets.top + t.spacing.sm }]}>
-          <Pressable accessibilityLabel="Close scanner" hitSlop={10} onPress={() => router.back()} style={styles.circle}>
+          <Pressable accessibilityLabel={tr("scan.closeScannerA11y")} hitSlop={10} onPress={() => router.back()} style={styles.circle}>
             <Icon name="close" size={22} tint="#fff" />
           </Pressable>
           <Text variant="heading" style={{ color: "#fff" }}>
-            {inventoryMode ? "Scan stock" : "Scan code"}
+            {inventoryMode ? tr("scan.scanStock") : tr("scan.scanCode")}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={torch ? "Turn light off" : "Turn light on"}
+            accessibilityLabel={torch ? tr("scan.torchOffA11y") : tr("scan.torchOnA11y")}
             accessibilityState={{ selected: torch }}
             hitSlop={10}
             onPress={toggleTorch}
@@ -151,13 +154,13 @@ export default function ScanScreen() {
           </View>
           <View style={[styles.hint, { marginTop: t.spacing.xl }]}>
             <Text variant="label" style={{ color: "#fff", textAlign: "center" }}>
-              {inventoryMode ? "Scan each part label — add as many as you need" : "Point at the barcode or QR on the part label"}
+              {inventoryMode ? tr("scan.hintInventory") : tr("scan.hintSearch")}
             </Text>
           </View>
           {error ? (
             <View style={[styles.hint, { marginTop: t.spacing.sm }]}>
               <Text variant="caption" style={{ color: "#fff", textAlign: "center" }}>
-                Scanner error: {error}
+                {tr("scan.scannerError", { error })}
               </Text>
             </View>
           ) : null}
@@ -168,11 +171,11 @@ export default function ScanScreen() {
             <View style={{ gap: 10, padding: 12, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.6)" }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <Text variant="label" style={{ color: "#fff" }}>
-                  {codes.length} code{codes.length === 1 ? "" : "s"} scanned
+                  {tr(codes.length === 1 ? "scan.codesScanned_one" : "scan.codesScanned_other", { count: num(codes.length) })}
                 </Text>
                 <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setCodes([])}>
                   <Text variant="caption" style={{ color: "#fff" }}>
-                    Clear
+                    {tr("scan.clear")}
                   </Text>
                 </Pressable>
               </View>
@@ -186,7 +189,7 @@ export default function ScanScreen() {
                 ))}
               </ScrollView>
               <Button
-                title={`Review ${codes.length} item${codes.length === 1 ? "" : "s"}`}
+                title={tr(codes.length === 1 ? "scan.reviewItems_one" : "scan.reviewItems_other", { count: num(codes.length) })}
                 onPress={() => {
                   useInventoryDraftStore.getState().setDrafts(
                     codes.map((code) => ({ title: code, rawPartNumber: code, quantity: 1 })),
@@ -198,18 +201,18 @@ export default function ScanScreen() {
             </View>
           )}
           <Button
-            title={inventoryMode ? "Add manually instead" : "Type the code instead"}
+            title={inventoryMode ? tr("scan.addManuallyInstead") : tr("scan.typeCodeInstead")}
             variant="secondary"
             onPress={() => router.replace(inventoryMode ? "/inventory/new" : "/search")}
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Read the label from a photo instead"
+            accessibilityLabel={tr("scan.readFromPhotoA11y")}
             onPress={() => router.replace(inventoryMode ? { pathname: "/ocr", params: { for: "inventory" } } : "/ocr")}
             hitSlop={8}
           >
             <Text variant="label" style={{ color: "#fff", textAlign: "center" }}>
-              No code? Read the label from a photo
+              {tr("scan.readFromPhoto")}
             </Text>
           </Pressable>
         </View>

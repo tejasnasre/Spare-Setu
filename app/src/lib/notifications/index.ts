@@ -3,6 +3,7 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
+import { translate } from "../i18n";
 
 export const DEFAULT_CHANNEL_ID = "default";
 
@@ -22,7 +23,7 @@ export function configureNotificationHandler() {
 export async function ensureAndroidChannel() {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(DEFAULT_CHANNEL_ID, {
-    name: "Default",
+    name: translate("notifications.channelDefault"),
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: "#f59e0a",

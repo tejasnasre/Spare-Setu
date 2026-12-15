@@ -11,6 +11,7 @@ import {
 import { Button, Card, Screen, ScreenHeader, Text } from "@/components/ui";
 import { enablePlaybackMode, enableRecordingMode, requestMicrophonePermission } from "@/lib/audio";
 import { useCaptureStore } from "@/stores/capture";
+import { useTranslation } from "@/lib/i18n";
 
 const fmt = (ms: number) => {
   const s = Math.floor(ms / 1000);
@@ -19,6 +20,7 @@ const fmt = (ms: number) => {
 
 /** Voice note: record → stop → play back → hand back to the caller. */
 export default function AudioScreen() {
+  const tr = useTranslation();
   const { target } = useLocalSearchParams<{ target?: string }>();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
@@ -65,29 +67,29 @@ export default function AudioScreen() {
   };
 
   return (
-    <Screen header={<ScreenHeader title="Voice note" />} style={{ gap: 16 }}>
+    <Screen header={<ScreenHeader title={tr("audio.title")} />} style={{ gap: 16 }}>
       {denied && (
         <Card>
-          <Text color="danger">Microphone access is off.</Text>
-          <Button title="Open settings" size="sm" variant="secondary" onPress={() => Linking.openSettings()} />
+          <Text color="danger">{tr("audio.micOff")}</Text>
+          <Button title={tr("scan.openSettings")} size="sm" variant="secondary" onPress={() => Linking.openSettings()} />
         </Card>
       )}
       <Card style={{ alignItems: "center" }}>
         <Text variant="display">{fmt(recorderState.durationMillis)}</Text>
-        <Text color="muted">{recorderState.isRecording ? "Recording…" : uri ? "Recorded" : "Ready"}</Text>
+        <Text color="muted">{recorderState.isRecording ? tr("audio.recording") : uri ? tr("audio.recorded") : tr("audio.ready")}</Text>
       </Card>
       {recorderState.isRecording ? (
-        <Button title="Stop" variant="danger" onPress={stop} />
+        <Button title={tr("audio.stop")} variant="danger" onPress={stop} />
       ) : (
-        <Button title={uri ? "Record again" : "Record"} onPress={start} disabled={denied} />
+        <Button title={uri ? tr("audio.recordAgain") : tr("audio.record")} onPress={start} disabled={denied} />
       )}
       {uri && !recorderState.isRecording && (
         <View style={{ gap: 8 }}>
-          <Button title={playerStatus.playing ? "Pause" : "Play"} variant="secondary" onPress={togglePlay} />
+          <Button title={playerStatus.playing ? tr("audio.pause") : tr("audio.play")} variant="secondary" onPress={togglePlay} />
           <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
             {fmt(playerStatus.currentTime * 1000)} / {fmt(playerStatus.duration * 1000)}
           </Text>
-          <Button title="Use voice note" onPress={useVoiceNote} />
+          <Button title={tr("audio.useVoiceNote")} onPress={useVoiceNote} />
         </View>
       )}
     </Screen>

@@ -16,15 +16,16 @@ import {
   type DeclineReason,
   type RequestDetail as RequestDetailData,
 } from "@/lib/queries";
-import { ago, conditionLabels, km, label, rupees, urgencyLabels } from "@/lib/format";
+import { ago, conditionLabel, km, label, num, requestStatusLabel, rupees, sellerTypeLabel, shortDate, unitLabel, urgencyLabel } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { PartRequest, Quote, RequestRouting } from "@/lib/types";
 
 const cancelReasons = [
-  ["found_elsewhere", "Found elsewhere"],
-  ["repaired_in_house", "Repaired in-house"],
-  ["no_longer_needed", "No longer needed"],
-  ["wrong_details", "Wrong details"],
-  ["other", "Other"],
+  ["found_elsewhere", "requestDetail.reasonFoundElsewhere"],
+  ["repaired_in_house", "requestDetail.reasonRepairedInHouse"],
+  ["no_longer_needed", "requestDetail.reasonNoLongerNeeded"],
+  ["wrong_details", "requestDetail.reasonWrongDetails"],
+  ["other", "requestDetail.reasonOther"],
 ] as const;
 
 type CancelReason = (typeof cancelReasons)[number][0];
@@ -68,6 +69,7 @@ function BuyerRequestDetail({
   onRefresh: () => void;
 }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const accept = useAcceptQuote(id);
   const reject = useRejectQuote(id);
   const widen = useWidenRequest(id);
@@ -135,48 +137,48 @@ function BuyerRequestDetail({
   return (
     <Screen
       scroll
-      header={<ScreenHeader title="Request" />}
+      header={<ScreenHeader title={tr("requestDetail.title")} />}
       style={{ gap: t.spacing.lg }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.accent} />}
     >
       {code && (
         <Card>
-          <Notice tone="success" title="Order placed">
-            Show this code to the seller when you get the part. It is shown only once, so note it down.
+          <Notice tone="success" title={tr("requestDetail.orderPlaced")}>
+            {tr("requestDetail.orderPlacedBody")}
           </Notice>
           <Text variant="display" style={{ letterSpacing: 6, textAlign: "center" }} selectable>
             {code.code}
           </Text>
           <Text color="link" variant="label" onPress={() => router.push(`/orders/${code.orderId}`)}>
-            View order →
+            {tr("requestDetail.viewOrder")}
           </Text>
         </Card>
       )}
 
       <View style={{ gap: t.spacing.xs }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-          <Badge label={urgencyLabels[r.urgency]} tone={r.urgency === "line_down" ? "danger" : r.urgency === "urgent" ? "warning" : "default"} />
-          <Badge label={r.status} />
+          <Badge label={urgencyLabel(r.urgency)} tone={r.urgency === "line_down" ? "danger" : r.urgency === "urgent" ? "warning" : "default"} />
+          <Badge label={requestStatusLabel(r.status)} />
         </View>
         <Text variant="title">{r.title}</Text>
-        <Text color="muted">{[`${r.quantity} ${r.unit}`, r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
+        <Text color="muted">{[`${num(r.quantity)} ${unitLabel(r.unit)}`, r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
         <Text variant="caption" color="muted">
-          {r.code} · posted {ago(r.createdAt)} · searching {currentRadius} km
+          {tr("requestDetail.postedLine", { code: r.code, ago: ago(r.createdAt), radius: num(currentRadius) })}
         </Text>
         {r.neededBy ? (
           <Text variant="caption" color="muted">
-            Needed by {new Date(r.neededBy).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+            {tr("requestDetail.neededBy", { date: shortDate(r.neededBy) })}
           </Text>
         ) : null}
         {!!r.acceptableConditions?.length && (
           <Text variant="caption" color="muted">
-            Accepts: {r.acceptableConditions.map((c) => conditionLabels[c] ?? c).join(", ")}
+            {tr("requestDetail.acceptsLine", { conditions: r.acceptableConditions.map((c) => conditionLabel(c)).join(", ") })}
           </Text>
         )}
         {!!r.description && <Text>{r.description}</Text>}
         {r.status === "cancelled" && !!r.closedReason ? (
           <Text variant="caption" color="danger">
-            Cancelled · {cancelReasons.find(([k]) => k === r.closedReason)?.[1] ?? r.closedReason.replace(/_/g, " ")}
+            {tr("requestDetail.cancelledLine", { reason: cancelReasons.find(([k]) => k === r.closedReason) ? tr(cancelReasons.find(([k]) => k === r.closedReason)![1] as TranslationKey) : r.closedReason.replace(/_/g, " ") })}
           </Text>
         ) : null}
       </View>
@@ -185,10 +187,10 @@ function BuyerRequestDetail({
 
       {open && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-          <Button title="Edit request" variant="secondary" size="sm" onPress={() => router.push({ pathname: "/requests/edit", params: { id: r.id } })} />
+          <Button title={tr("requestDetail.editRequest")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/requests/edit", params: { id: r.id } })} />
           {widenOptions.length > 0 && (
             <Button
-              title="Widen search"
+              title={tr("requestDetail.widenSearch")}
               variant="secondary"
               size="sm"
               onPress={() => {
@@ -199,7 +201,7 @@ function BuyerRequestDetail({
             />
           )}
           <Button
-            title="Cancel request"
+            title={tr("requestDetail.cancelRequest")}
             variant="secondary"
             size="sm"
             onPress={() => {
@@ -211,9 +213,9 @@ function BuyerRequestDetail({
         </View>
       )}
 
-      <Text variant="heading">Offers ({quotes.length})</Text>
+      <Text variant="heading">{tr("requestDetail.offersCount", { count: num(quotes.length) })}</Text>
       {quotes.length === 0 ? (
-        <EmptyState icon="bell" title={open ? "Waiting for offers" : "No offers"} body={open ? "We've alerted sellers nearby. You'll get a notification when an offer comes in." : undefined} />
+        <EmptyState icon="bell" title={open ? tr("requestDetail.waitingForOffers") : tr("requestDetail.noOffers")} body={open ? tr("requestDetail.waitingBody") : undefined} />
       ) : (
         quotes.map((qt, i) => (
           <QuoteCard
@@ -241,27 +243,27 @@ function BuyerRequestDetail({
         onOpenChange={(o) => {
           if (!o) setPendingReject(null);
         }}
-        title="Decline this offer?"
-        description="The seller is told their offer wasn't accepted. You can still accept other offers."
-        confirmLabel="Decline offer"
+        title={tr("requestDetail.declineOfferTitle")}
+        description={tr("requestDetail.declineOfferDescription")}
+        confirmLabel={tr("requestDetail.declineOffer")}
         tone="danger"
         loading={reject.isPending}
         onConfirm={() => void confirmReject()}
       >
-        <Input label="Reason (optional)" value={rejectReason} onChangeText={setRejectReason} placeholder="e.g. Price too high, found locally" />
-        {reject.error ? <Notice tone="destructive" title="Couldn't decline offer">{reject.error.message}</Notice> : null}
+        <Input label={tr("requestDetail.reasonOptional")} value={rejectReason} onChangeText={setRejectReason} placeholder={tr("requestDetail.declineReasonPlaceholder")} />
+        {reject.error ? <Notice tone="destructive" title={tr("requestDetail.couldntDeclineOffer")}>{reject.error.message}</Notice> : null}
       </ConfirmDialog>
 
       <ConfirmDialog
         open={!!pending}
         onOpenChange={(o) => !o && setPending(null)}
-        title="Accept this offer?"
-        description={pendingQuote ? `${pendingQuote.quantity} from ${pendingQuote.seller?.name ?? "this seller"}. An order is placed right away and the seller is notified.` : undefined}
-        confirmLabel="Accept & order"
+        title={tr("requestDetail.acceptOfferTitle")}
+        description={pendingQuote ? tr("requestDetail.acceptOfferDescription", { quantity: num(pendingQuote.quantity), seller: pendingQuote.seller?.name ?? tr("requestDetail.thisSeller") }) : undefined}
+        confirmLabel={tr("requestDetail.acceptAndOrder")}
         loading={accept.isPending}
         onConfirm={confirmAccept}
       >
-        {accept.error ? <Notice tone="destructive" title="Couldn't accept">{accept.error.message}</Notice> : null}
+        {accept.error ? <Notice tone="destructive" title={tr("requestDetail.couldntAccept")}>{accept.error.message}</Notice> : null}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -269,18 +271,18 @@ function BuyerRequestDetail({
         onOpenChange={(o) => {
           if (!o) setWidenOpen(false);
         }}
-        title="Widen search area?"
-        description={`Currently ${currentRadius} km. We'll alert more sellers around you.`}
-        confirmLabel={chosenRadius ? `Search ${chosenRadius} km` : "Widen"}
+        title={tr("requestDetail.widenTitle")}
+        description={tr("requestDetail.widenDescription", { radius: num(currentRadius) })}
+        confirmLabel={chosenRadius ? tr("requestDetail.searchKm", { radius: num(chosenRadius) }) : tr("requestDetail.widen")}
         loading={widen.isPending}
         onConfirm={() => void confirmWiden()}
       >
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {widenOptions.map((kmValue) => (
-            <Chip key={kmValue} label={`${kmValue} km`} selected={chosenRadius === kmValue} onPress={() => setWidenRadius(kmValue)} />
+            <Chip key={kmValue} label={tr("format.kilometers", { count: num(kmValue) })} selected={chosenRadius === kmValue} onPress={() => setWidenRadius(kmValue)} />
           ))}
         </View>
-        {widen.error ? <Notice tone="destructive" title="Couldn't widen search">{widen.error.message}</Notice> : null}
+        {widen.error ? <Notice tone="destructive" title={tr("requestDetail.couldntWidenSearch")}>{widen.error.message}</Notice> : null}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -288,20 +290,20 @@ function BuyerRequestDetail({
         onOpenChange={(o) => {
           if (!o) setCancelOpen(false);
         }}
-        title="Cancel this request?"
-        description="It will be closed and open offers will no longer be valid."
-        confirmLabel="Cancel request"
-        cancelLabel="Keep it"
+        title={tr("requestDetail.cancelTitle")}
+        description={tr("requestDetail.cancelDescription")}
+        confirmLabel={tr("requestDetail.cancelRequestConfirm")}
+        cancelLabel={tr("requestDetail.keepIt")}
         tone="danger"
         loading={cancel.isPending}
         onConfirm={() => void confirmCancel()}
       >
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {cancelReasons.map(([value, text]) => (
-            <Chip key={value} label={text} selected={cancelReason === value} onPress={() => setCancelReason(value)} />
+            <Chip key={value} label={tr(text as TranslationKey)} selected={cancelReason === value} onPress={() => setCancelReason(value)} />
           ))}
         </View>
-        {cancel.error ? <Notice tone="destructive" title="Couldn't cancel">{cancel.error.message}</Notice> : null}
+        {cancel.error ? <Notice tone="destructive" title={tr("requestDetail.couldntCancel")}>{cancel.error.message}</Notice> : null}
       </ConfirmDialog>
     </Screen>
   );
@@ -320,6 +322,7 @@ function SupplierRequestDetail({
   onRefresh: () => void;
 }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const decline = useDeclineRequest(id);
   const withdraw = useWithdrawQuote();
   const [declineOpen, setDeclineOpen] = useState(false);
@@ -358,24 +361,24 @@ function SupplierRequestDetail({
   return (
     <Screen
       scroll
-      header={<ScreenHeader title="Request" />}
+      header={<ScreenHeader title={tr("requestDetail.title")} />}
       style={{ gap: t.spacing.lg }}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={t.colors.accent} />}
     >
       <View style={{ gap: t.spacing.xs }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.spacing.sm }}>
-          <Badge label={urgencyLabels[r.urgency]} tone={r.urgency === "line_down" ? "danger" : r.urgency === "urgent" ? "warning" : "default"} />
-          <Badge label={r.status} tone={open ? "accent" : "default"} />
+          <Badge label={urgencyLabel(r.urgency)} tone={r.urgency === "line_down" ? "danger" : r.urgency === "urgent" ? "warning" : "default"} />
+          <Badge label={requestStatusLabel(r.status)} tone={open ? "accent" : "default"} />
           {r.distanceKm != null && (
             <Text variant="caption" color="muted">
-              {km(r.distanceKm)} away
+              {tr("requestDetail.away", { distance: km(r.distanceKm) })}
             </Text>
           )}
         </View>
         <Text variant="title">{r.title}</Text>
-        <Text color="muted">{[`${r.quantity} ${r.unit}`, r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
+        <Text color="muted">{[`${num(r.quantity)} ${unitLabel(r.unit)}`, r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
         <Text variant="caption" color="muted">
-          {r.code} · posted {ago(r.createdAt)}
+          {tr("requestDetail.postedLineSupplier", { code: r.code, ago: ago(r.createdAt) })}
         </Text>
         {!!r.description && <Text>{r.description}</Text>}
       </View>
@@ -385,60 +388,61 @@ function SupplierRequestDetail({
       {buyer && (
         <Card>
           <Text variant="caption" color="muted">
-            Buyer
+            {tr("requestDetail.buyer")}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
             <Text variant="heading" style={{ flex: 1 }}>
               {buyer.name}
             </Text>
-            <Badge label={buyer.verificationStatus === "verified" ? "Verified" : "Unverified"} tone={buyer.verificationStatus === "verified" ? "success" : "warning"} />
+            <Badge label={buyer.verificationStatus === "verified" ? tr("requestDetail.verified") : tr("requestDetail.unverified")} tone={buyer.verificationStatus === "verified" ? "success" : "warning"} />
           </View>
           <Text color="muted" numberOfLines={2}>
-            {[buyer.businessType ? label(buyer.businessType) : null, buyer.city, buyer.state].filter(Boolean).join(" · ")}
+            {[buyer.businessType ? sellerTypeLabel(buyer.businessType) : null, buyer.city, buyer.state].filter(Boolean).join(" · ")}
           </Text>
           {buyer.rating && buyer.rating.count > 0 && (
             <Text variant="caption" color="muted">
-              ★ {buyer.rating.avg.toFixed(1)} from {buyer.rating.count} review{buyer.rating.count === 1 ? "" : "s"} · {buyer.ordersCompleted ?? 0} orders completed
+              {tr(buyer.rating.count === 1 ? "requestDetail.reviewsLine_one" : "requestDetail.reviewsLine_other", { rating: buyer.rating.avg.toFixed(1), count: num(buyer.rating.count), orders: num(buyer.ordersCompleted ?? 0) })}
             </Text>
           )}
           <Text variant="caption" color="muted">
-            Budget and exact location stay private.
+            {tr("requestDetail.budgetLocationPrivate")}
           </Text>
         </Card>
       )}
 
       <Card>
-        <Text variant="label">What the buyer accepts</Text>
+        <Text variant="label">{tr("requestDetail.whatBuyerAccepts")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {(r.acceptableConditions ?? []).map((c) => (
-            <Badge key={c} label={conditionLabels[c] ?? c} />
+            <Badge key={c} label={conditionLabel(c)} />
           ))}
         </View>
         <Text color="muted">
-          {r.acceptEquivalents === false ? "Exact part only" : "Equivalent part OK"} ·{" "}
-          {r.deliveryPreference === "pickup" ? "Pickup only" : r.deliveryPreference === "delivery" ? "Needs delivery" : "Pickup or delivery"}
+          {r.acceptEquivalents === false ? tr("requestDetail.exactPartOnly") : tr("requestDetail.equivalentPartOk")} ·{" "}
+          {r.deliveryPreference === "pickup" ? tr("requestDetail.pickupOnly") : r.deliveryPreference === "delivery" ? tr("requestDetail.needsDelivery") : tr("requestDetail.pickupOrDelivery")}
         </Text>
-        {r.machineInfo ? <Text color="muted">Machine: {r.machineInfo}</Text> : null}
+        {r.machineInfo ? <Text color="muted">{tr("requestDetail.machineLine", { info: r.machineInfo })}</Text> : null}
         {r.neededBy ? (
           <Text variant="caption" color="muted">
-            Needed by {new Date(r.neededBy).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+            {tr("requestDetail.neededBy", { date: shortDate(r.neededBy) })}
           </Text>
         ) : null}
         <Text variant="caption" color="muted">
-          {closed ? `Closed ${r.status}` : `Expires ${new Date(r.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`}
+          {closed ? tr("requestDetail.closedStatus", { status: requestStatusLabel(r.status) }) : tr("requestDetail.expires", { date: shortDate(r.expiresAt) })}
         </Text>
       </Card>
 
       {liveQuote && (
         <View style={{ gap: t.spacing.sm }}>
-          <Text variant="heading">Your offer</Text>
+          <Text variant="heading">{tr("requestDetail.yourOffer")}</Text>
           <QuoteCard q={liveQuote} />
           <Text variant="caption" color="muted">
-            {liveQuote.createdAt ? `Sent ${ago(liveQuote.createdAt)}. ` : ""}The buyer sees your name and rating.
+            {liveQuote.createdAt ? tr("requestDetail.offerSentLine", { ago: ago(liveQuote.createdAt) }) : ""}
+            {tr("requestDetail.offerSentNote")}
           </Text>
           {open && (
             <Button
-              title="Withdraw offer"
+              title={tr("requestDetail.withdrawOffer")}
               variant="secondary"
               onPress={() => {
                 withdraw.reset();
@@ -454,32 +458,32 @@ function SupplierRequestDetail({
           tone={myQuote.status === "accepted" ? "success" : myQuote.status === "rejected" ? "warning" : "default"}
           title={
             myQuote.status === "rejected"
-              ? "Buyer didn't accept your offer"
+              ? tr("requestDetail.buyerDidntAccept")
               : myQuote.status === "withdrawn"
-                ? "You withdrew your offer"
-                : `Offer ${label(myQuote.status)}`
+                ? tr("requestDetail.youWithdrewOffer")
+                : tr("requestDetail.offerStatusLine", { status: myQuote.status === "accepted" ? tr("shop.quoteStatusAccepted") : myQuote.status === "rejected" ? tr("shop.quoteStatusRejected") : myQuote.status === "withdrawn" ? tr("shop.quoteStatusWithdrawn") : myQuote.status === "expired" ? tr("shop.quoteStatusExpired") : label(myQuote.status) })
           }
         >
-          {myQuote.rejectionReason || (myQuote.status === "withdrawn" ? "Send a fresh offer if you still have the part." : "You can send another offer while the request stays open.")}
+          {myQuote.rejectionReason || (myQuote.status === "withdrawn" ? tr("requestDetail.sendFreshOffer") : tr("requestDetail.sendAnotherOffer"))}
         </Notice>
       )}
 
       {declined && (
-        <Notice tone="warning" title="You declined this request">
-          {label(routing?.declineReason ?? "other")}. It no longer shows in your waiting inbox.
+        <Notice tone="warning" title={tr("requestDetail.youDeclined")}>
+          {tr("requestDetail.youDeclinedBody", { reason: routing?.declineReason === "not_in_stock" ? tr("requestDetail.declineNotInStock") : routing?.declineReason === "dont_deal_in_this" ? tr("requestDetail.declineDontDeal") : routing?.declineReason === "too_far" ? tr("requestDetail.declineTooFar") : routing?.declineReason === "other" ? tr("requestDetail.declineOther") : label(routing?.declineReason ?? "other") })}
         </Notice>
       )}
 
       {!liveQuote && open && !declined && (
         <Card style={{ gap: t.spacing.md }}>
           <View style={{ gap: t.spacing.xxs }}>
-            <Text variant="heading">Have this part?</Text>
-            <Text color="muted">Send your price, condition and how fast it can be ready. One live offer per request.</Text>
+            <Text variant="heading">{tr("requestDetail.haveThisPart")}</Text>
+            <Text color="muted">{tr("requestDetail.haveThisPartBody")}</Text>
           </View>
-          <Button title="Send a quote" size="lg" onPress={() => router.push(`/quote/${id}`)} />
+          <Button title={tr("requestDetail.sendAQuote")} size="lg" onPress={() => router.push(`/quote/${id}`)} />
           {routing && (
             <Button
-              title="Don't have it"
+              title={tr("requestDetail.dontHaveIt")}
               variant="secondary"
               onPress={() => {
                 decline.reset();
@@ -492,8 +496,8 @@ function SupplierRequestDetail({
       )}
 
       {closed && !liveQuote && !declined && (
-        <Notice tone="warning" title="This request is closed">
-          It is no longer accepting offers.
+        <Notice tone="warning" title={tr("requestDetail.requestClosedTitle")}>
+          {tr("requestDetail.requestClosedBody")}
         </Notice>
       )}
 
@@ -502,14 +506,14 @@ function SupplierRequestDetail({
         onOpenChange={(o) => {
           if (!o) setWithdrawOpen(false);
         }}
-        title="Withdraw this offer?"
-        description={liveQuote ? `${rupees(liveQuote.unitPricePaise)} for ${liveQuote.partDescription}. The buyer will no longer see it.` : undefined}
-        confirmLabel="Withdraw"
+        title={tr("requestDetail.withdrawTitle")}
+        description={liveQuote ? tr("requestDetail.withdrawDescription", { price: rupees(liveQuote.unitPricePaise), part: liveQuote.partDescription }) : undefined}
+        confirmLabel={tr("requestDetail.withdraw")}
         tone="danger"
         loading={withdraw.isPending}
         onConfirm={() => void confirmWithdraw()}
       >
-        {withdraw.error ? <Notice tone="destructive" title="Couldn't withdraw">{withdraw.error.message}</Notice> : null}
+        {withdraw.error ? <Notice tone="destructive" title={tr("requestDetail.couldntWithdraw")}>{withdraw.error.message}</Notice> : null}
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -517,25 +521,25 @@ function SupplierRequestDetail({
         onOpenChange={(o) => {
           if (!o) setDeclineOpen(false);
         }}
-        title="Decline this request?"
-        description="It disappears from your inbox. Tell us why so we send you better matches."
-        confirmLabel="Decline"
+        title={tr("requestDetail.declineRequestTitle")}
+        description={tr("requestDetail.declineRequestDescription")}
+        confirmLabel={tr("requestDetail.decline")}
         loading={decline.isPending}
         onConfirm={() => void confirmDecline()}
       >
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {(
             [
-              ["not_in_stock", "Not in stock"],
-              ["dont_deal_in_this", "Don't deal in this"],
-              ["too_far", "Too far"],
-              ["other", "Other"],
+              ["not_in_stock", "requestDetail.declineNotInStock"],
+              ["dont_deal_in_this", "requestDetail.declineDontDeal"],
+              ["too_far", "requestDetail.declineTooFar"],
+              ["other", "requestDetail.declineOther"],
             ] as const
           ).map(([value, text]) => (
-            <Chip key={value} label={text} selected={declineReason === value} onPress={() => setDeclineReason(value)} />
+            <Chip key={value} label={tr(text as TranslationKey)} selected={declineReason === value} onPress={() => setDeclineReason(value)} />
           ))}
         </View>
-        {decline.error ? <Notice tone="destructive" title="Couldn't decline">{decline.error.message}</Notice> : null}
+        {decline.error ? <Notice tone="destructive" title={tr("requestDetail.couldntDecline")}>{decline.error.message}</Notice> : null}
       </ConfirmDialog>
     </Screen>
   );

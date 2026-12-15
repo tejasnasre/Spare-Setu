@@ -9,6 +9,8 @@ import { RailScroll } from "@/components/shop/catalog";
 import { ListingBrowser } from "@/components/shop/listing-browser";
 import { useBrowseCategories } from "@/lib/queries";
 import type { BrowseCategory } from "@/lib/types";
+import { useTranslation } from "@/lib/i18n";
+import { num } from "@/lib/format";
 
 function find(list: BrowseCategory[], id: string): BrowseCategory | undefined {
   for (const c of list) {
@@ -21,6 +23,7 @@ function find(list: BrowseCategory[], id: string): BrowseCategory | undefined {
 /** Category listing: subcategory chips on top, then the shared grid with sort/filter. */
 export default function CategoryScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const cats = useBrowseCategories();
   const cat = cats.data ? find(cats.data, id) : undefined;
@@ -39,9 +42,9 @@ export default function CategoryScreen() {
           children.length > 0 ? (
             <View style={{ marginHorizontal: -t.spacing.lg, paddingTop: t.spacing.sm }}>
               <RailScroll gap={t.spacing.sm}>
-                <Chip label="All" selected={!sub} onPress={() => setSub(null)} />
+                <Chip label={tr("incoming.all")} selected={!sub} onPress={() => setSub(null)} />
                 {children.map((c) => (
-                  <Chip key={c.id} label={`${c.name} · ${c.itemCount}`} selected={sub === c.id} onPress={() => setSub(c.id)} />
+                  <Chip key={c.id} label={`${c.name} · ${num(c.itemCount)}`} selected={sub === c.id} onPress={() => setSub(c.id)} />
                 ))}
               </RailScroll>
             </View>
@@ -50,9 +53,9 @@ export default function CategoryScreen() {
         empty={
           <EmptyState
             icon="box"
-            title="Nothing listed here yet"
-            body="Post a request and sellers who deal in this category get alerted."
-            action="Post a request"
+            title={tr("category.nothingListedTitle")}
+            body={tr("category.nothingListedBody")}
+            action={tr("home.postRequest")}
             onAction={() => router.push({ pathname: "/request", params: { title: cat?.name ?? "" } })}
           />
         }

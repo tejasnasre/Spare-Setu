@@ -5,7 +5,8 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { useAppTheme } from "@/theme";
 import { Button, Icon, Text, type IconName } from "@/components/ui";
-import { conditionLabels, km, rupees } from "@/lib/format";
+import { conditionLabel, km, num, rupees } from "@/lib/format";
+import { useTranslation } from "@/lib/i18n";
 import { useBrowseStore, useCartQuantity, useCartStore } from "@/stores";
 import type { Listing } from "@/lib/types";
 
@@ -32,6 +33,7 @@ export const categoryIcon = (slug: string): IconName => categoryGlyphs[slug] ?? 
 /** Square icon tile + label. `size` is the tile edge. */
 export function CategoryTile({ name, slug, count, size = 64, onPress }: { name: string; slug: string; count?: number; size?: number; onPress: () => void }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={name} style={({ pressed }) => ({ width: size + 12, alignItems: "center", gap: t.spacing.xs, opacity: pressed ? 0.7 : 1 })}>
       <View style={{ width: size, height: size, borderRadius: t.radius.lg, backgroundColor: t.colors.default, borderWidth: 1, borderColor: t.colors.border, alignItems: "center", justifyContent: "center" }}>
@@ -42,7 +44,7 @@ export function CategoryTile({ name, slug, count, size = 64, onPress }: { name: 
       </Text>
       {count !== undefined && (
         <Text variant="caption" color="muted" style={{ marginTop: -t.spacing.xs, fontSize: 11 }}>
-          {count} in stock
+          {tr("shop.inStockCount", { count: num(count) })}
         </Text>
       )}
     </Pressable>
@@ -61,6 +63,7 @@ export function PartImage({ uri, size, style }: { uri: string | null | undefined
 /** − n + . Hitting − at 1 removes the line. */
 export function QtyStepper({ value, onChange, max, compact }: { value: number; onChange: (n: number) => void; max?: number; compact?: boolean }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const h = compact ? 34 : 44;
   const btn = (icon: IconName, label: string, next: number, disabled?: boolean) => (
     <Pressable
@@ -79,24 +82,25 @@ export function QtyStepper({ value, onChange, max, compact }: { value: number; o
   );
   return (
     <View style={{ flexDirection: "row", alignItems: "center", borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, alignSelf: "flex-start" }}>
-      {btn(value <= 1 ? "trash" : "minus", value <= 1 ? "Remove" : "Decrease", value - 1)}
-      <Text variant="label" style={{ minWidth: compact ? 24 : 32, textAlign: "center", fontWeight: "600" }} accessibilityLabel={`Quantity ${value}`}>
-        {value}
+      {btn(value <= 1 ? "trash" : "minus", value <= 1 ? tr("shop.qtyRemove") : tr("shop.qtyDecrease"), value - 1)}
+      <Text variant="label" style={{ minWidth: compact ? 24 : 32, textAlign: "center", fontWeight: "600" }} accessibilityLabel={tr("shop.quantityA11y", { value: num(value) })}>
+        {num(value)}
       </Text>
-      {btn("plus", "Increase", value + 1, max !== undefined && value >= max)}
+      {btn("plus", tr("shop.qtyIncrease"), value + 1, max !== undefined && value >= max)}
     </View>
   );
 }
 
 /** "Add" until the item is in the cart, then an inline stepper — no trip to the cart needed. */
 export function AddToCart({ listing, compact }: { listing: Listing; compact?: boolean }) {
+  const tr = useTranslation();
   const qty = useCartQuantity(listing.id);
   const add = useCartStore((s) => s.add);
   const setQuantity = useCartStore((s) => s.setQuantity);
   if (listing.unitPricePaise == null)
     return (
       <Button
-        title="Ask price"
+        title={tr("shop.askPrice")}
         variant="secondary"
         size={compact ? "sm" : "md"}
         onPress={() => router.push({ pathname: "/request", params: { title: listing.title, partNumber: listing.rawPartNumber ?? "" } })}
@@ -105,7 +109,7 @@ export function AddToCart({ listing, compact }: { listing: Listing; compact?: bo
   if (qty > 0) return <QtyStepper value={qty} onChange={(n) => setQuantity(listing.id, n)} max={listing.available} compact={compact} />;
   return (
     <Button
-      title="Add to cart"
+      title={tr("shop.addToCart")}
       size={compact ? "sm" : "md"}
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -123,6 +127,7 @@ export function openListing(l: Listing) {
 /** Grid/rail product card: image, part number, title, price, seller, add-to-cart. */
 export function ProductCard({ listing, width }: { listing: Listing; width?: number }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   return (
     <View style={{ width, flex: width ? undefined : 1, gap: t.spacing.sm }}>
       <Pressable onPress={() => openListing(listing)} style={({ pressed }) => ({ gap: t.spacing.xs, opacity: pressed ? 0.8 : 1 })} accessibilityRole="button" accessibilityLabel={listing.title}>
@@ -131,7 +136,7 @@ export function ProductCard({ listing, width }: { listing: Listing; width?: numb
           {listing.condition !== "new" && (
             <View style={{ position: "absolute", top: t.spacing.xs, left: t.spacing.xs, backgroundColor: t.colors.warning, borderRadius: t.radius.sm, paddingHorizontal: t.spacing.xs, paddingVertical: 1 }}>
               <Text variant="caption" color="warningForeground" style={{ fontSize: 10, fontWeight: "600" }}>
-                {conditionLabels[listing.condition] ?? listing.condition}
+                {conditionLabel(listing.condition)}
               </Text>
             </View>
           )}
@@ -148,7 +153,7 @@ export function ProductCard({ listing, width }: { listing: Listing; width?: numb
           <Text variant="heading">{rupees(listing.unitPricePaise)}</Text>
           {listing.unitPricePaise != null && (
             <Text variant="caption" color="muted">
-              + GST
+              {tr("shop.plusGst")}
             </Text>
           )}
         </View>
@@ -188,6 +193,7 @@ export function RailScroll({ children, gap }: { children: ReactNode; gap?: numbe
 /** Shown in place of screens that need an account, so guests know why and can continue. */
 export function SignInPrompt({ icon = "account", title, body }: { icon?: IconName; title: string; body: string }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: t.spacing.md, padding: t.spacing.xl }}>
       <View style={{ width: 72, height: 72, borderRadius: t.radius.full, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center" }}>
@@ -199,8 +205,8 @@ export function SignInPrompt({ icon = "account", title, body }: { icon?: IconNam
       <Text color="muted" style={{ textAlign: "center" }}>
         {body}
       </Text>
-      <Button title="Sign in" size="lg" style={{ alignSelf: "stretch", marginTop: t.spacing.sm }} onPress={() => router.push("/sign-in")} />
-      <Button title="Keep browsing" variant="ghost" onPress={() => router.navigate("/")} />
+      <Button title={tr("shop.signIn")} size="lg" style={{ alignSelf: "stretch", marginTop: t.spacing.sm }} onPress={() => router.push("/sign-in")} />
+      <Button title={tr("shop.keepBrowsing")} variant="ghost" onPress={() => router.navigate("/")} />
     </View>
   );
 }

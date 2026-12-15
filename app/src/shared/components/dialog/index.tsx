@@ -49,7 +49,8 @@ import type {
 } from "./types";
 import { scheduleOnRN } from "react-native-worklets";
 import { dialogPalette, useScheme } from "@/theme/reacticx";
-import { fontFamilies } from "@/theme/fonts";
+import { fontFamilies, fontFamilyForWeight } from "@/theme/fonts";
+import { isDevanagariLocale, useEffectiveLocale } from "@/lib/i18n";
 
 
 const DialogRoot: React.FC<IDialogRoot> = ({
@@ -318,8 +319,9 @@ const DialogTitle: React.FC<IDialogTitle> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useDialog("Dialog.Title");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   return (
-    <Text style={[styles.title, { color: palette.title }, style]}>
+    <Text style={[styles.title, { color: palette.title }, { fontFamily: fontFamilyForWeight("600", devanagari) }, style]}>
       {children}
     </Text>
   );
@@ -330,8 +332,9 @@ const DialogDescription: React.FC<IDialogDescription> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useDialog("Dialog.Description");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   return (
-    <Text style={[styles.description, { color: palette.description }, style]}>
+    <Text style={[styles.description, { color: palette.description }, { fontFamily: fontFamilyForWeight("400", devanagari) }, style]}>
       {children}
     </Text>
   );

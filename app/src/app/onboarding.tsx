@@ -7,25 +7,26 @@ import { keys } from "@/lib/queries";
 import { useLocation } from "@/lib/location";
 import { useAppTheme } from "@/theme";
 import { Button, Card, Chip, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 
 const types = [
-  ["manufacturer", "Factory"],
-  ["dealer", "Dealer"],
-  ["distributor", "Distributor"],
-  ["repair_shop", "Repair shop"],
+  ["manufacturer", "onboarding.typeManufacturer"],
+  ["dealer", "onboarding.typeDealer"],
+  ["distributor", "onboarding.typeDistributor"],
+  ["repair_shop", "onboarding.typeRepairShop"],
 ] as const;
 
 const constitutions = [
-  ["proprietorship", "Proprietor"],
-  ["partnership", "Partnership"],
-  ["llp", "LLP"],
-  ["private_limited", "Pvt Ltd"],
+  ["proprietorship", "onboarding.constitutionProprietorship"],
+  ["partnership", "onboarding.constitutionPartnership"],
+  ["llp", "onboarding.constitutionLlp"],
+  ["private_limited", "onboarding.constitutionPrivateLimited"],
 ] as const;
 
 const intents = [
-  ["buy", "Buy parts"],
-  ["sell", "Sell parts"],
-  ["both", "Buy and sell"],
+  ["buy", "onboarding.intentBuy"],
+  ["sell", "onboarding.intentSell"],
+  ["both", "onboarding.intentBoth"],
 ] as const;
 
 /**
@@ -34,6 +35,7 @@ const intents = [
  */
 export default function Onboarding() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const loc = useLocation();
@@ -78,72 +80,70 @@ export default function Onboarding() {
       if (orgId) await authClient.organization.setActive({ organizationId: orgId });
       await qc.invalidateQueries({ queryKey: keys.businesses });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not register");
+      setError(e instanceof Error ? e.message : tr("onboarding.couldNotRegister"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Screen scroll header={<ScreenHeader title="Your business" showBack={false} />} style={{ gap: t.spacing.lg }}>
-      <Text color="muted">One step before you can buy or sell. Takes about a minute.</Text>
+    <Screen scroll header={<ScreenHeader title={tr("onboarding.title")} showBack={false} />} style={{ gap: t.spacing.lg }}>
+      <Text color="muted">{tr("onboarding.intro")}</Text>
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">I want to</Text>
+        <Text variant="label">{tr("onboarding.iWantTo")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {intents.map(([v, l]) => (
-            <Chip key={v} label={l} selected={intent === v} onPress={() => setIntent(v)} />
+            <Chip key={v} label={tr(l as TranslationKey)} selected={intent === v} onPress={() => setIntent(v)} />
           ))}
         </View>
         <Text variant="caption" color="muted">
-          {intent === "buy"
-            ? "You can still list stock later — switch on quote requests in Account."
-            : "Nearby buyers' part requests will be routed to you. You can change this anytime in Account."}
+          {intent === "buy" ? tr("onboarding.intentBuyHint") : tr("onboarding.intentSellHint")}
         </Text>
       </View>
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">You are a</Text>
+        <Text variant="label">{tr("onboarding.youAreA")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {types.map(([v, l]) => (
-            <Chip key={v} label={l} selected={f.businessType === v} onPress={() => set("businessType")(v)} />
+            <Chip key={v} label={tr(l as TranslationKey)} selected={f.businessType === v} onPress={() => set("businessType")(v)} />
           ))}
         </View>
       </View>
-      <Input label="Business legal name" value={f.legalName} onChangeText={set("legalName")} placeholder="As on GST certificate" />
+      <Input label={tr("onboarding.businessLegalName")} value={f.legalName} onChangeText={set("legalName")} placeholder={tr("onboarding.businessLegalNamePlaceholder")} />
       <View style={{ gap: t.spacing.sm }}>
-        <Text variant="label">Business type</Text>
+        <Text variant="label">{tr("onboarding.businessType")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
           {constitutions.map(([v, l]) => (
-            <Chip key={v} label={l} selected={f.constitution === v} onPress={() => set("constitution")(v)} />
+            <Chip key={v} label={tr(l as TranslationKey)} selected={f.constitution === v} onPress={() => set("constitution")(v)} />
           ))}
         </View>
       </View>
-      <Input label="GSTIN (optional)" value={f.gstin} onChangeText={set("gstin")} autoCapitalize="characters" maxLength={15} placeholder="27ABCDE1234F1Z5" />
-      <Input label="Address" value={f.addressLine1} onChangeText={set("addressLine1")} placeholder="Plot no., MIDC Hingna" />
+      <Input label={tr("onboarding.gstinOptional")} value={f.gstin} onChangeText={set("gstin")} autoCapitalize="characters" maxLength={15} placeholder="27ABCDE1234F1Z5" />
+      <Input label={tr("onboarding.address")} value={f.addressLine1} onChangeText={set("addressLine1")} placeholder={tr("onboarding.addressPlaceholder")} />
       <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
         <View style={{ flex: 1 }}>
-          <Input label="City" value={f.city} onChangeText={(v) => setF((p) => ({ ...p, city: v, district: v }))} />
+          <Input label={tr("onboarding.city")} value={f.city} onChangeText={(v) => setF((p) => ({ ...p, city: v, district: v }))} />
         </View>
         <View style={{ flex: 1 }}>
-          <Input label="Pincode" value={f.pincode} onChangeText={set("pincode")} keyboardType="number-pad" maxLength={6} />
+          <Input label={tr("onboarding.pincode")} value={f.pincode} onChangeText={set("pincode")} keyboardType="number-pad" maxLength={6} />
         </View>
       </View>
-      <Input label="Phone" value={f.contactPhone} onChangeText={set("contactPhone")} keyboardType="phone-pad" placeholder="98xxxxxxxx" />
-      <Input label="Business email" value={f.contactEmail} onChangeText={set("contactEmail")} keyboardType="email-address" autoCapitalize="none" />
+      <Input label={tr("onboarding.phone")} value={f.contactPhone} onChangeText={set("contactPhone")} keyboardType="phone-pad" placeholder="98xxxxxxxx" />
+      <Input label={tr("onboarding.businessEmail")} value={f.contactEmail} onChangeText={set("contactEmail")} keyboardType="email-address" autoCapitalize="none" />
       <Card>
         <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "center" }}>
           <Icon name="pin" color={coords ? "success" : "muted"} />
           <Text style={{ flex: 1 }} color={coords ? "foreground" : "muted"}>
-            {coords ? "Location set. Used to find sellers near you." : loc.status === "denied" ? "Location needed to match nearby sellers." : "Getting your location…"}
+            {coords ? tr("onboarding.locationSet") : loc.status === "denied" ? tr("onboarding.locationNeeded") : tr("onboarding.gettingLocation")}
           </Text>
         </View>
-        {(loc.status === "denied" || loc.status === "error") && <Button title="Allow location" size="sm" variant="secondary" onPress={loc.request} />}
+        {(loc.status === "denied" || loc.status === "error") && <Button title={tr("onboarding.allowLocation")} size="sm" variant="secondary" onPress={loc.request} />}
       </Card>
       <Text variant="caption" color="muted">
-        By continuing you accept the Terms of Service and Seller Agreement.
+        {tr("onboarding.termsCaption")}
       </Text>
-      {error && <Notice tone="destructive" title="Couldn't register">{error}</Notice>}
-      <Button title="Continue" size="lg" loading={busy} disabled={!canSubmit} onPress={submit} />
-      <Button title="Sign out" variant="ghost" onPress={() => signOut()} />
+      {error && <Notice tone="destructive" title={tr("onboarding.couldntRegister")}>{error}</Notice>}
+      <Button title={tr("onboarding.continue")} size="lg" loading={busy} disabled={!canSubmit} onPress={submit} />
+      <Button title={tr("account.signOut")} variant="ghost" onPress={() => signOut()} />
     </Screen>
   );
 }

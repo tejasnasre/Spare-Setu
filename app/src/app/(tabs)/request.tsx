@@ -8,14 +8,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Button, Card, Chip, Icon, Input, Notice, Screen, Switch, Text } from "@/components/ui";
 import { useCreateRequest } from "@/lib/queries";
-import { urgencyLabels, type Urgency } from "@/lib/format";
+import { num, urgencyLabel, urgencyLabels, type Urgency } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { pickImageFromLibrary, uploadMedia, type PickedFile } from "@/lib/media";
 import { startCapture, useCaptureResult } from "@/stores/capture";
 
-const urgencyHints: Record<Urgency, string> = {
-  line_down: "Alerts sellers within 30 km right away",
-  urgent: "Within 24 hours",
-  planned: "No rush, wider search",
+const urgencyHintKeys: Record<Urgency, TranslationKey> = {
+  line_down: "requestTab.urgencyHintLineDown",
+  urgent: "requestTab.urgencyHintUrgent",
+  planned: "requestTab.urgencyHintPlanned",
 };
 
 const MAX_PHOTOS = 4;
@@ -25,6 +26,7 @@ type LocalPhoto = PickedFile & { key: string };
 /** One screen, one required field. Everything else helps matching but is optional. */
 function NewRequestScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const p = useLocalSearchParams<{ title?: string; partNumber?: string; urgency?: Urgency }>();
   const [title, setTitle] = useState("");
   const [partNumber, setPartNumber] = useState("");
@@ -71,7 +73,7 @@ function NewRequestScreen() {
       const picked = await pickImageFromLibrary();
       if (picked) setPhotos((prev) => [...prev, { key: `${Date.now()}-${prev.length}`, ...picked }]);
     } catch (e) {
-      setAttachError(e instanceof Error ? e.message : "Couldn't open the gallery.");
+      setAttachError(e instanceof Error ? e.message : tr("requestTab.couldntOpenGallery"));
     }
   }
 
@@ -113,7 +115,7 @@ function NewRequestScreen() {
       setVoice(null);
       router.push(`/requests/${res.request.id}`);
     } catch (e) {
-      setAttachError(e instanceof Error ? e.message : "Couldn't send request. Try again.");
+      setAttachError(e instanceof Error ? e.message : tr("requestTab.couldntSendRequestTryAgain"));
     } finally {
       setUploading(false);
     }
@@ -126,50 +128,50 @@ function NewRequestScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Screen scroll style={{ gap: t.spacing.lg }}>
         <View style={{ gap: t.spacing.xs }}>
-          <Text variant="title">What part do you need?</Text>
-          <Text color="muted">Nearby sellers get alerted and send you offers.</Text>
+          <Text variant="title">{tr("requestTab.title")}</Text>
+          <Text color="muted">{tr("requestTab.subtitle")}</Text>
         </View>
 
         <View style={{ gap: t.spacing.sm }}>
-          <Text variant="label">How urgent?</Text>
+          <Text variant="label">{tr("requestTab.howUrgent")}</Text>
           <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
             {(Object.keys(urgencyLabels) as Urgency[]).map((u) => (
-              <Chip key={u} label={urgencyLabels[u]} selected={urgency === u} onPress={() => setUrgency(u)} />
+              <Chip key={u} label={urgencyLabel(u)} selected={urgency === u} onPress={() => setUrgency(u)} />
             ))}
           </View>
           <Text variant="caption" color="muted">
-            {urgencyHints[urgency]}
+            {tr(urgencyHintKeys[urgency])}
           </Text>
         </View>
 
-        <Input label="Part name" value={title} onChangeText={setTitle} placeholder="e.g. Conveyor bearing, 25 mm bore" />
+        <Input label={tr("requestTab.partName")} value={title} onChangeText={setTitle} placeholder={tr("requestTab.partNamePlaceholder")} />
         <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
           <View style={{ flex: 1 }}>
-            <Input label="Part number" value={partNumber} onChangeText={setPartNumber} placeholder="Optional" autoCapitalize="characters" />
+            <Input label={tr("requestTab.partNumber")} value={partNumber} onChangeText={setPartNumber} placeholder={tr("common.optional")} autoCapitalize="characters" />
           </View>
           <View style={{ flex: 1 }}>
-            <Input label="Brand" value={brand} onChangeText={setBrand} placeholder="Optional" />
+            <Input label={tr("requestTab.brand")} value={brand} onChangeText={setBrand} placeholder={tr("common.optional")} />
           </View>
         </View>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
           <Text variant="label" style={{ flex: 1 }}>
-            Quantity
+            {tr("requestTab.quantity")}
           </Text>
           <Button title="−" variant="secondary" size="sm" disabled={qty <= 1} onPress={() => setQty(qty - 1)} />
           <Text variant="heading" style={{ minWidth: 32, textAlign: "center" }}>
-            {qty}
+            {num(qty)}
           </Text>
           <Button title="+" variant="secondary" size="sm" onPress={() => setQty(qty + 1)} />
         </View>
 
-        <Input label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Machine, size, equivalent OK…" multiline style={{ minHeight: 80, textAlignVertical: "top" }} />
+        <Input label={tr("requestTab.notesOptional")} value={notes} onChangeText={setNotes} placeholder={tr("requestTab.notesPlaceholder")} multiline style={{ minHeight: 80, textAlignVertical: "top" }} />
 
         <View style={{ gap: t.spacing.sm }}>
           <View style={{ gap: t.spacing.xxs }}>
-            <Text variant="label">Photo or voice note (optional)</Text>
+            <Text variant="label">{tr("requestTab.photoVoiceOptional")}</Text>
             <Text variant="caption" color="muted">
-              Show the old part or label, or just say what you need.
+              {tr("requestTab.photoVoiceHint")}
             </Text>
           </View>
 
@@ -179,7 +181,7 @@ function NewRequestScreen() {
                 <View key={photo.key}>
                   <Image source={{ uri: photo.uri }} style={{ width: 108, height: 108, borderRadius: t.radius.lg, backgroundColor: t.colors.default }} contentFit="cover" />
                   <Pressable
-                    accessibilityLabel="Remove photo"
+                    accessibilityLabel={tr("requestTab.removePhotoA11y")}
                     hitSlop={8}
                     onPress={() => setPhotos((prev) => prev.filter((x) => x.key !== photo.key))}
                     style={{ position: "absolute", top: 6, right: 6, width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background }}
@@ -195,23 +197,23 @@ function NewRequestScreen() {
             <Card style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm, padding: t.spacing.md }}>
               <Icon name="mic" size={20} color="accent" />
               <Text variant="label" style={{ flex: 1 }}>
-                Voice note attached
+                {tr("requestTab.voiceNoteAttached")}
               </Text>
-              <Button title="Remove" size="sm" variant="secondary" onPress={() => setVoice(null)} />
+              <Button title={tr("common.remove")} size="sm" variant="secondary" onPress={() => setVoice(null)} />
             </Card>
           )}
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-            <Button title="Camera" variant="secondary" size="sm" disabled={photos.length >= MAX_PHOTOS || busy} onPress={openCamera} />
-            <Button title="Gallery" variant="secondary" size="sm" disabled={photos.length >= MAX_PHOTOS || busy} onPress={() => void addFromLibrary()} />
-            <Button title={voice ? "Re-record voice note" : "Voice note"} variant="secondary" size="sm" disabled={busy} onPress={openRecorder} />
+            <Button title={tr("requestTab.camera")} variant="secondary" size="sm" disabled={photos.length >= MAX_PHOTOS || busy} onPress={openCamera} />
+            <Button title={tr("requestTab.gallery")} variant="secondary" size="sm" disabled={photos.length >= MAX_PHOTOS || busy} onPress={() => void addFromLibrary()} />
+            <Button title={voice ? tr("requestTab.reRecordVoiceNote") : tr("requestTab.voiceNote")} variant="secondary" size="sm" disabled={busy} onPress={openRecorder} />
           </View>
         </View>
 
         <Switch checked={equivalents} onCheckedChange={setEquivalents}>
           <Switch.Content>
-            <Switch.Label>Equivalent part OK</Switch.Label>
-            <Switch.Description>Other brands with the same spec (e.g. FAG for SKF). More offers, faster.</Switch.Description>
+            <Switch.Label>{tr("requestTab.equivalentOk")}</Switch.Label>
+            <Switch.Description>{tr("requestTab.equivalentDesc")}</Switch.Description>
           </Switch.Content>
           <Switch.Track>
             <Switch.Thumb />
@@ -219,11 +221,11 @@ function NewRequestScreen() {
         </Switch>
 
         {error && (
-          <Notice tone="destructive" title="Couldn't send request">
+          <Notice tone="destructive" title={tr("requestTab.couldntSendRequest")}>
             {error}
           </Notice>
         )}
-        <Button title={urgency === "line_down" ? "Alert sellers now" : "Send request"} size="lg" loading={busy} disabled={title.trim().length < 2} onPress={submit} />
+        <Button title={urgency === "line_down" ? tr("requestTab.alertSellersNow") : tr("requestTab.sendRequest")} size="lg" loading={busy} disabled={title.trim().length < 2} onPress={submit} />
       </Screen>
     </KeyboardAvoidingView>
   );
@@ -232,10 +234,11 @@ function NewRequestScreen() {
 export default function NewRequest() {
   const viewer = useViewer();
   const t = useAppTheme();
+  const tr = useTranslation();
   if (viewer.ready) return <NewRequestScreen />;
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <SignInPrompt icon="add" title="Can't find a part?" body="Sign in and post a request. Every seller nearby who deals in it gets alerted and sends you an offer." />
+      <SignInPrompt icon="add" title={tr("requestTab.signInTitle")} body={tr("requestTab.signInBody")} />
     </SafeAreaView>
   );
 }

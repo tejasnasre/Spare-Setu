@@ -7,7 +7,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { listPalette, useScheme } from "@/theme/reacticx";
-import { fontFamilies } from "@/theme/fonts";
+import { fontFamilies, fontFamilyForWeight } from "@/theme/fonts";
+import { isDevanagariLocale, useEffectiveLocale } from "@/lib/i18n";
 
 import { createCompoundComponent } from "@/shared/utils/create-compound-component";
 import {
@@ -97,9 +98,10 @@ const ListSectionTitle: React.FC<IListSectionTitle> = ({
   style,
 }): React.JSX.Element & React.ReactNode => {
   const { palette } = useList("List.Section.Title");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
 
   return (
-    <Text style={[styles.sectionTitle, { color: palette.header }, style]}>
+    <Text style={[styles.sectionTitle, { color: palette.header }, { fontFamily: fontFamilyForWeight("600", devanagari) }, style]}>
       {children}
     </Text>
   );
@@ -110,9 +112,10 @@ const ListSectionFooter: React.FC<IListSectionFooter> = ({
   style,
 }): React.JSX.Element & React.ReactNode => {
   const { palette } = useList("List.Section.Footer");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
 
   return (
-    <Text style={[styles.sectionFooter, { color: palette.footer }, style]}>
+    <Text style={[styles.sectionFooter, { color: palette.footer }, { fontFamily: fontFamilyForWeight("400", devanagari) }, style]}>
       {children}
     </Text>
   );
@@ -192,6 +195,7 @@ const ListItemTitle: React.FC<IListItemTitle> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useList("List.Item.Title");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   const { destructive } = useListItem("List.Item.Title");
 
   const inContent = useIsInListItemContent();
@@ -203,6 +207,7 @@ const ListItemTitle: React.FC<IListItemTitle> = ({
         styles.title,
         inContent ? null : styles.titleFill,
         { color: destructive ? palette.destructive : palette.text },
+        { fontFamily: fontFamilyForWeight("400", devanagari) },
         style,
       ]}
     >
@@ -217,12 +222,13 @@ const ListItemSubtitle: React.FC<IListItemSubtitle> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useList("List.Item.Subtitle");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   useListItem("List.Item.Subtitle");
 
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[styles.subtitle, { color: palette.secondaryText }, style]}
+      style={[styles.subtitle, { color: palette.secondaryText }, { fontFamily: fontFamilyForWeight("400", devanagari) }, style]}
     >
       {children}
     </Text>
@@ -235,12 +241,13 @@ const ListItemValue: React.FC<IListItemValue> = ({
   style,
 }): React.JSX.Element => {
   const { palette } = useList("List.Item.Value");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   useListItem("List.Item.Value");
 
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[styles.value, { color: palette.secondaryText }, style]}
+      style={[styles.value, { color: palette.secondaryText }, { fontFamily: fontFamilyForWeight("400", devanagari) }, style]}
     >
       {children}
     </Text>

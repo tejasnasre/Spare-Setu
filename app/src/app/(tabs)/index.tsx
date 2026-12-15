@@ -9,7 +9,8 @@ import { CategoryTile, ProductCard, ProductRail, RailScroll } from "@/components
 import { useBrowseCategories, useDashboard, useFeatured, useUnreadNotifications } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
-import { initials } from "@/lib/format";
+import { initials, num } from "@/lib/format";
+import { translate, useTranslation } from "@/lib/i18n";
 import { useBrowseStore } from "@/stores";
 
 /**
@@ -18,6 +19,7 @@ import { useBrowseStore } from "@/stores";
  */
 export default function Home() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const viewer = useViewer();
   const featured = useFeatured();
   const cats = useBrowseCategories();
@@ -35,11 +37,11 @@ export default function Home() {
           <View style={{ flex: 1 }}>
             <Text variant="title">Spare Setu</Text>
             <Text variant="caption" color="muted" numberOfLines={1}>
-              {viewer.business ? `Buying as ${viewer.business.name}` : "Industrial spares from sellers near you"}
+              {viewer.business ? tr("home.buyingAs", { name: viewer.business.name }) : tr("home.tagline")}
             </Text>
           </View>
           {viewer.signedIn && (
-            <Pressable accessibilityLabel={`Notifications${unread > 0 ? `, ${unread} unread` : ""}`} hitSlop={10} onPress={() => router.push("/notifications")} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
+            <Pressable accessibilityLabel={unread > 0 ? tr("home.notificationsUnreadA11y", { count: num(unread) }) : tr("home.notificationsA11y")} hitSlop={10} onPress={() => router.push("/notifications")} style={{ width: 38, height: 38, alignItems: "center", justifyContent: "center" }}>
               <Icon name="bell" size={24} />
               {unread > 0 && (
                 <View style={{ position: "absolute", top: 2, right: 0, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.danger }}>
@@ -50,7 +52,7 @@ export default function Home() {
               )}
             </Pressable>
           )}
-          <Pressable accessibilityLabel="Account" hitSlop={10} onPress={() => router.push("/account")}>
+          <Pressable accessibilityLabel={tr("home.accountA11y")} hitSlop={10} onPress={() => router.push("/account")}>
             {viewer.signedIn ? (
               <Avatar size={36}>
                 <Avatar.Fallback>
@@ -72,12 +74,12 @@ export default function Home() {
           >
             <Icon name="search" color="muted" size={20} />
             <Text color="muted" style={{ flex: 1 }}>
-              Part number, name or brand
+              {tr("home.searchHint")}
             </Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Scan a part barcode or QR code"
+            accessibilityLabel={tr("home.scanBarcodeA11y")}
             onPress={() => router.push("/scan")}
             style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
           >
@@ -85,7 +87,7 @@ export default function Home() {
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Scan text from a photo"
+            accessibilityLabel={tr("home.scanTextA11y")}
             onPress={() => router.push("/ocr")}
             style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
           >
@@ -115,13 +117,13 @@ export default function Home() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
                 <Icon name="bolt" color="accentForeground" size={18} />
                 <Text variant="label" color="accentForeground">
-                  Machine down?
+                  {tr("home.machineDown")}
                 </Text>
               </View>
               <Text variant="title" color="accentForeground">
-                Get offers from nearby sellers in minutes
+                {tr("home.offersInMinutes")}
               </Text>
-              <Text color="accentForeground">Tell us the part. We alert every seller around you.</Text>
+              <Text color="accentForeground">{tr("home.tellUsPart")}</Text>
             </View>
           </Pressable>
 
@@ -136,9 +138,9 @@ export default function Home() {
               >
                 <Icon name="bell" size={20} color="accent" />
                 <View style={{ flex: 1 }}>
-                  <Text variant="label">{dash.data.seller.newRequests > 0 ? `${dash.data.seller.newRequests} new request${dash.data.seller.newRequests === 1 ? "" : "s"}` : "Requests for you"}</Text>
+                  <Text variant="label">{dash.data.seller.newRequests > 0 ? tr(dash.data.seller.newRequests === 1 ? "home.newRequests_one" : "home.newRequests_other", { count: num(dash.data.seller.newRequests) }) : tr("home.requestsForYou")}</Text>
                   <Text variant="caption" color="muted">
-                    Sell to nearby buyers
+                    {tr("home.sellToNearbyBuyers")}
                   </Text>
                 </View>
               </Pressable>
@@ -149,9 +151,9 @@ export default function Home() {
               >
                 <Icon name="box" size={20} color="accent" />
                 <View style={{ flex: 1 }}>
-                  <Text variant="label">My stock</Text>
+                  <Text variant="label">{tr("home.myStock")}</Text>
                   <Text variant="caption" color="muted">
-                    {dash.data.seller.activeListings} active · {dash.data.seller.staleListings} stale
+                    {tr("home.stockSummary", { active: num(dash.data.seller.activeListings), stale: num(dash.data.seller.staleListings) })}
                   </Text>
                 </View>
               </Pressable>
@@ -159,7 +161,7 @@ export default function Home() {
           )}
 
           {viewed.length > 0 && (
-            <Shelf title="Recently viewed">
+            <Shelf title={tr("home.recentlyViewed")}>
               <RailScroll>
                 {viewed.slice(0, 8).map((l) => (
                   <ProductCard key={l.id} listing={l} width={156} />
@@ -171,7 +173,7 @@ export default function Home() {
           {featured.isPending && <ActivityIndicator color={t.colors.accent} />}
 
           {!!featured.data?.newArrivals.length && (
-            <Shelf title="New in stock" action="View all" onAction={() => router.push({ pathname: "/search", params: { browse: "newest" } })}>
+            <Shelf title={tr("home.newInStock")} action={tr("home.viewAll")} onAction={() => router.push({ pathname: "/search", params: { browse: "newest" } })}>
               <ProductRail items={featured.data.newArrivals} />
             </Shelf>
           )}
@@ -179,14 +181,14 @@ export default function Home() {
           <Promises />
 
           {!!featured.data?.surplusDeals.length && (
-            <Shelf title="Surplus & refurbished" subtitle="Factory surplus and reconditioned parts at lower prices">
+            <Shelf title={tr("home.surplusRefurbished")} subtitle={tr("home.surplusSubtitle")}>
               <ProductRail items={featured.data.surplusDeals} />
             </Shelf>
           )}
 
           {!!featured.data?.popularBrands.length && (
             <View style={{ gap: t.spacing.md }}>
-              <SectionHeader title="Popular brands" />
+              <SectionHeader title={tr("home.popularBrands")} />
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
                 {featured.data.popularBrands.map((b) => (
                   <Pressable
@@ -198,7 +200,7 @@ export default function Home() {
                       {b.name}
                     </Text>
                     <Text variant="caption" color="muted">
-                      {b.listingCount} listed
+                      {tr("home.listedCount", { count: num(b.listingCount) })}
                     </Text>
                   </Pressable>
                 ))}
@@ -207,7 +209,7 @@ export default function Home() {
           )}
 
           {!!featured.data?.topSellers.length && (
-            <Shelf title="Trusted sellers nearby">
+            <Shelf title={tr("home.trustedSellersNearby")}>
               <RailScroll>
                 {featured.data.topSellers.map((s) => (
                   <Pressable
@@ -223,7 +225,7 @@ export default function Home() {
                       {s.name}
                     </Text>
                     <Text variant="caption" color="muted" numberOfLines={1}>
-                      {s.city} · ★ {Number(s.ratingAvg ?? 0).toFixed(1)} · {s.listingCount} parts
+                      {tr("home.sellerLine", { city: s.city ?? "", rating: Number(s.ratingAvg ?? 0).toFixed(1), count: num(s.listingCount) })}
                     </Text>
                   </Pressable>
                 ))}
@@ -235,10 +237,10 @@ export default function Home() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, padding: t.spacing.lg, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border }}>
             <Icon name="question" size={36} color="accent" />
             <View style={{ flex: 1, gap: t.spacing.sm }}>
-              <Text variant="label">Didn&apos;t find the part you need?</Text>
+              <Text variant="label">{tr("home.didntFind")}</Text>
               <Pressable onPress={() => router.push("/request")} style={({ pressed }) => ({ alignSelf: "flex-start", paddingVertical: t.spacing.sm, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, borderWidth: 1.5, borderColor: t.colors.accent, opacity: pressed ? 0.7 : 1 })}>
                 <Text variant="label" color="accent" style={{ fontWeight: "600" }}>
-                  Post a request
+                  {tr("home.postRequest")}
                 </Text>
               </Pressable>
             </View>
@@ -268,10 +270,11 @@ function Shelf({ title, subtitle, action, onAction, children }: { title: string;
 
 function Promises() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const items: { icon: IconName; label: string }[] = [
-    { icon: "shield", label: "KYB-verified sellers" },
-    { icon: "pin", label: "Pickup nearby" },
-    { icon: "receipt", label: "GST invoice" },
+    { icon: "shield", label: tr("home.kybVerified") },
+    { icon: "pin", label: tr("home.pickupNearby") },
+    { icon: "receipt", label: tr("home.gstInvoice") },
   ];
   return (
     <View style={{ flexDirection: "row", backgroundColor: t.colors.default, borderRadius: t.radius.lg, paddingVertical: t.spacing.md }}>
@@ -289,16 +292,17 @@ function Promises() {
 
 function BuyerStrip({ openRequests, offers, orders }: { openRequests: number; offers: number; orders: number }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const stats = [
-    { label: "Open requests", value: openRequests },
-    { label: "Offers waiting", value: offers },
-    { label: "Active orders", value: orders },
+    { label: tr("account.openRequests"), value: openRequests },
+    { label: tr("account.offersWaiting"), value: offers },
+    { label: tr("account.activeOrders"), value: orders },
   ];
   return (
     <Pressable onPress={() => router.push("/orders")} style={{ flexDirection: "row", gap: t.spacing.sm }}>
       {stats.map((s) => (
         <View key={s.label} style={{ flex: 1, padding: t.spacing.md, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, gap: t.spacing.xxs }}>
-          <Text variant="title">{s.value}</Text>
+          <Text variant="title">{num(s.value)}</Text>
           <Text variant="caption" color="muted">
             {s.label}
           </Text>
@@ -311,6 +315,7 @@ function BuyerStrip({ openRequests, offers, orders }: { openRequests: number; of
 /** "Near: current location" — sets lat/lng used for distance and nearest-first sorting. */
 function LocationRow() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const place = useBrowseStore((s) => s.place);
   const setPlace = useBrowseStore((s) => s.setPlace);
   const [busy, setBusy] = useState(false);
@@ -322,7 +327,7 @@ function LocationRow() {
       if (!(await requestLocationPermission())) return setDenied(true);
       const loc = await getCurrentLocation();
       setDenied(false);
-      setPlace({ lat: loc.coords.latitude, lng: loc.coords.longitude, label: "Current location" });
+      setPlace({ lat: loc.coords.latitude, lng: loc.coords.longitude, label: translate("common.currentLocation") });
     } catch {
       setDenied(true);
     } finally {
@@ -334,7 +339,7 @@ function LocationRow() {
     <Pressable accessibilityRole="button" onPress={locate} disabled={busy} style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
       <Icon name="pin" size={16} color="accent" />
       <Text variant="label" color={place ? "foreground" : "accent"} style={{ flex: 1 }} numberOfLines={1}>
-        {place ? `Showing distance from ${place.label.toLowerCase()}` : denied ? "Location off — tap to try again" : "Use my location to see what's nearest"}
+        {place ? tr("home.showingDistanceFrom", { place: place.label.toLowerCase() }) : denied ? tr("home.locationOffTapToRetry") : tr("home.useMyLocation")}
       </Text>
       {busy ? <ActivityIndicator size="small" color={t.colors.accent} /> : <Icon name="chevron" size={14} color="muted" />}
     </Pressable>

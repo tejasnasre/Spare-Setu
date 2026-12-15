@@ -8,7 +8,8 @@ import { Badge, Button, Icon, Screen, Text } from "@/components/ui";
 import { ErrorBox, Loading, SectionHeader } from "@/components/shop";
 import { AddToCart, PartImage, ProductRail, openListing } from "@/components/shop/catalog";
 import { useItem } from "@/lib/queries";
-import { ago, conditionLabels, km, label, rupees } from "@/lib/format";
+import { ago, conditionLabel, km, label, num, rupees, sellerTypeLabel, unitLabel } from "@/lib/format";
+import { useTranslation } from "@/lib/i18n";
 import { useBrowseStore, useCartQuantity } from "@/stores";
 import type { ItemDetail, Listing } from "@/lib/types";
 
@@ -40,6 +41,7 @@ function toListing(d: ItemDetail): Listing {
 
 export default function Product() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const place = useBrowseStore((s) => s.place);
@@ -90,13 +92,13 @@ export default function Product() {
           justifyContent: "space-between",
         }}
       >
-        <Pressable accessibilityLabel="Back" hitSlop={10} onPress={() => router.back()} style={circleButton}>
+        <Pressable accessibilityLabel={tr("product.backA11y")} hitSlop={10} onPress={() => router.back()} style={circleButton}>
           <Icon name="back" size={20} />
         </Pressable>
         <Pressable
-          accessibilityLabel="Share"
+          accessibilityLabel={tr("product.shareA11y")}
           hitSlop={10}
-          onPress={() => void Share.share({ message: `${item.title}${item.rawPartNumber ? ` (${item.rawPartNumber})` : ""} — ${rupees(item.unitPricePaise)} on Spare Setu\nsparesetu://product/${item.id}` })}
+          onPress={() => void Share.share({ message: `${tr("product.shareMessage", { title: item.title, partNumber: item.rawPartNumber ?? "", price: rupees(item.unitPricePaise) })}\nsparesetu://product/${item.id}` })}
           style={circleButton}
         >
           <Icon name="share" size={20} />
@@ -108,7 +110,7 @@ export default function Product() {
         <View style={{ padding: t.spacing.lg, gap: t.spacing.md }}>
           <View style={{ gap: t.spacing.xs }}>
             <View style={{ flexDirection: "row", gap: t.spacing.sm, flexWrap: "wrap" }}>
-              <Badge label={conditionLabels[item.condition] ?? item.condition} tone={item.condition === "new" ? "success" : "warning"} />
+              <Badge label={conditionLabel(item.condition)} tone={item.condition === "new" ? "success" : "warning"} />
               {item.brandName && <Badge label={item.brandName} />}
             </View>
             {item.rawPartNumber && (
@@ -123,24 +125,24 @@ export default function Product() {
             <Text variant="display">{rupees(item.unitPricePaise)}</Text>
             {item.unitPricePaise != null && (
               <Text variant="caption" color="muted">
-                per {item.unit} · + {gst}% GST ({rupees(Math.round((item.unitPricePaise * gst) / 100))})
+                {tr("product.perUnitGst", { unit: unitLabel(item.unit), rate: num(gst), gst: rupees(Math.round((item.unitPricePaise * gst) / 100)) })}
               </Text>
             )}
           </View>
 
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-            {item.hsnCode && <Fact k="HSN" v={item.hsnCode} />}
-            <Fact k="GST" v={`${gst}%`} />
-            <Fact k="In stock" v={`${item.available} ${item.unit}`} tone={item.available <= 2 ? "warning" : undefined} />
-            {item.minOrderQuantity > 1 && <Fact k="Min. order" v={String(item.minOrderQuantity)} />}
+            {item.hsnCode && <Fact k={tr("product.hsn")} v={item.hsnCode} />}
+            <Fact k={tr("product.gst")} v={`${num(gst)}%`} />
+            <Fact k={tr("product.inStock")} v={tr("product.inStockValue", { count: num(item.available), unit: unitLabel(item.unit) })} tone={item.available <= 2 ? "warning" : undefined} />
+            {item.minOrderQuantity > 1 && <Fact k={tr("product.minOrder")} v={num(item.minOrderQuantity)} />}
           </View>
           <Text variant="caption" color="muted">
-            Stock confirmed by seller {ago(item.lastConfirmedAt)}
+            {tr("product.stockConfirmed", { ago: ago(item.lastConfirmedAt) })}
           </Text>
         </View>
 
         {seller && (
-          <Section title="Sold by">
+          <Section title={tr("product.soldBy")}>
             <View style={{ padding: t.spacing.md, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, gap: t.spacing.sm }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
                 <View style={{ width: 40, height: 40, borderRadius: t.radius.md, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center" }}>
@@ -154,22 +156,22 @@ export default function Product() {
                     {seller.verificationStatus === "verified" && <Icon name="verified" size={14} color="accent" />}
                   </View>
                   <Text variant="caption" color="muted">
-                    {label(seller.businessType)} · {seller.city}
+                    {sellerTypeLabel(seller.businessType)} · {seller.city}
                   </Text>
                 </View>
               </View>
               <View style={{ flexDirection: "row", gap: t.spacing.lg }}>
-                <Stat v={seller.rating.count ? `★ ${seller.rating.avg.toFixed(1)}` : "New"} k={seller.rating.count ? `${seller.rating.count} ratings` : "No ratings yet"} />
-                <Stat v={String(seller.ordersCompleted)} k="Orders done" />
-                <Stat v={seller.offersDelivery ? `${seller.deliveryRadiusKm ?? "–"} km` : "Pickup"} k={seller.offersDelivery ? "Delivers within" : "Only"} />
+                <Stat v={seller.rating.count ? `★ ${seller.rating.avg.toFixed(1)}` : tr("product.newSeller")} k={seller.rating.count ? tr("product.ratingsCount", { count: num(seller.rating.count) }) : tr("product.noRatingsYet")} />
+                <Stat v={num(seller.ordersCompleted)} k={tr("product.ordersDone")} />
+                <Stat v={seller.offersDelivery ? tr("product.deliveryRadiusValue", { radius: seller.deliveryRadiusKm != null ? num(seller.deliveryRadiusKm) : "–" }) : tr("product.pickupOnly")} k={seller.offersDelivery ? tr("product.deliversWithin") : tr("product.only")} />
               </View>
-              <Button title="More from this seller" variant="secondary" size="sm" onPress={() => router.push({ pathname: "/search", params: { sellerId: seller.id, title: seller.name } })} />
+              <Button title={tr("product.moreFromSeller")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/search", params: { sellerId: seller.id, title: seller.name } })} />
             </View>
           </Section>
         )}
 
         {d.otherSellers.length > 0 && (
-          <Section title={`Same part from ${d.otherSellers.length} other seller${d.otherSellers.length === 1 ? "" : "s"}`}>
+          <Section title={tr(d.otherSellers.length === 1 ? "product.samePartFrom_one" : "product.samePartFrom_other", { count: num(d.otherSellers.length) })}>
             <View style={{ borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, overflow: "hidden" }}>
               {d.otherSellers.map((o, i) => (
                 <Pressable
@@ -183,7 +185,7 @@ export default function Product() {
                       {o.sellerName}
                     </Text>
                     <Text variant="caption" color="muted" numberOfLines={1}>
-                      {[o.rawPartNumber, o.brandName, conditionLabels[o.condition], o.distanceKm != null && km(o.distanceKm)].filter(Boolean).join(" · ")}
+                      {[o.rawPartNumber, o.brandName, conditionLabel(o.condition), o.distanceKm != null && km(o.distanceKm)].filter(Boolean).join(" · ")}
                     </Text>
                   </View>
                   <Text variant="label" style={{ fontWeight: "600" }}>
@@ -196,21 +198,21 @@ export default function Product() {
         )}
 
         {(catalogPart?.specs || item.description || catalogPart?.aliases.length) && (
-          <Section title="Specification">
+          <Section title={tr("product.specification")}>
             <View style={{ gap: t.spacing.sm }}>
               {item.description && <Text>{item.description}</Text>}
-              {catalogPart && <Row k="Catalog name" v={catalogPart.name} />}
+              {catalogPart && <Row k={tr("product.catalogName")} v={catalogPart.name} />}
               {Object.entries(catalogPart?.specs ?? {}).map(([k, v]) => (
                 <Row key={k} k={label(k.replace(/([A-Z])/g, " $1").toLowerCase())} v={String(v)} />
               ))}
-              {!!catalogPart?.aliases.length && <Row k="Also known as" v={catalogPart.aliases.map((a) => a.alias).join(", ")} />}
-              {item.category && <Row k="Category" v={item.category.name} />}
+              {!!catalogPart?.aliases.length && <Row k={tr("product.alsoKnownAs")} v={catalogPart.aliases.map((a) => a.alias).join(", ")} />}
+              {item.category && <Row k={tr("product.category")} v={item.category.name} />}
             </View>
           </Section>
         )}
 
         {d.similar.length > 0 && (
-          <Section title="Similar parts" flush>
+          <Section title={tr("product.similarParts")} flush>
             <ProductRail items={d.similar} />
           </Section>
         )}
@@ -222,7 +224,7 @@ export default function Product() {
           <View style={{ flex: 1 }}>
             <AddToCart listing={listing} />
           </View>
-          {inCart > 0 && <Button title="Go to cart" variant="secondary" onPress={() => router.navigate("/cart")} />}
+          {inCart > 0 && <Button title={tr("product.goToCart")} variant="secondary" onPress={() => router.navigate("/cart")} />}
         </View>
       </SafeAreaView>
     </View>
@@ -239,6 +241,7 @@ export default function Product() {
  */
 function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
@@ -272,7 +275,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
           <Pressable
             key={m.id}
             accessibilityRole="button"
-            accessibilityLabel={`View photo ${i + 1} of ${slides.length}`}
+            accessibilityLabel={tr("product.viewPhotoA11y", { current: num(i + 1), total: num(slides.length) })}
             style={{ width, height: stageHeight }}
             onPress={() => {
               setIndex(i);
@@ -281,7 +284,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
           >
             <Image
               source={{ uri: m.url }}
-              accessibilityLabel={`Photo ${i + 1} of ${slides.length}`}
+              accessibilityLabel={tr("product.photoA11y", { current: num(i + 1), total: num(slides.length) })}
               style={{ width: "100%", height: "100%" }}
               contentFit="contain"
               transition={200}
@@ -305,7 +308,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
             style={{ position: "absolute", bottom: t.spacing.sm, right: t.spacing.md, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: t.colors.default }}
           >
             <Text variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
-              {current + 1} / {slides.length}
+              {tr("product.photoCounter", { current: num(current + 1), total: num(slides.length) })}
             </Text>
           </View>
         </>
@@ -314,10 +317,10 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
         <View style={{ flex: 1, backgroundColor: t.colors.background }}>
           <View style={{ paddingTop: insets.top + t.spacing.sm, paddingHorizontal: t.spacing.lg, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text variant="label" color="muted" style={{ fontVariant: ["tabular-nums"] }}>
-              {slides.length > 1 ? `${current + 1} / ${slides.length}` : ""}
+              {slides.length > 1 ? tr("product.photoCounter", { current: num(current + 1), total: num(slides.length) }) : ""}
             </Text>
             <Pressable
-              accessibilityLabel="Close photo viewer"
+              accessibilityLabel={tr("product.closePhotoViewerA11y")}
               hitSlop={10}
               onPress={() => setViewerOpen(false)}
               style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background, borderWidth: 1, borderColor: t.colors.border }}
@@ -328,7 +331,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
           <View style={{ flex: 1 }}>
             <Image
               source={{ uri: slides[current].url }}
-              accessibilityLabel={`Photo ${current + 1} of ${slides.length}`}
+              accessibilityLabel={tr("product.photoA11y", { current: num(current + 1), total: num(slides.length) })}
               style={{ width: "100%", height: "100%" }}
               contentFit="contain"
               transition={150}
@@ -337,8 +340,8 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
           </View>
           {slides.length > 1 && (
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: t.spacing.lg, paddingBottom: insets.bottom + t.spacing.md, paddingTop: t.spacing.sm }}>
-              <Button title="Previous" variant="secondary" size="sm" disabled={current === 0} onPress={() => setIndex(current - 1)} />
-              <Button title="Next" variant="secondary" size="sm" disabled={current === slides.length - 1} onPress={() => setIndex(current + 1)} />
+              <Button title={tr("product.previous")} variant="secondary" size="sm" disabled={current === 0} onPress={() => setIndex(current - 1)} />
+              <Button title={tr("product.next")} variant="secondary" size="sm" disabled={current === slides.length - 1} onPress={() => setIndex(current + 1)} />
             </View>
           )}
         </View>

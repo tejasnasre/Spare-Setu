@@ -9,22 +9,13 @@ import { EmptyState, ErrorBox, Loading, SearchBar } from "@/components/shop";
 import { SignInPrompt } from "@/components/shop/catalog";
 import { useConfirmInventory, useDashboard, useInventory, type InventoryFilters } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { ago, conditionLabels, rupees } from "@/lib/format";
+import { ago, conditionLabel, inventoryStatusLabel, num, rupees, unitLabel } from "@/lib/format";
+import { useTranslation } from "@/lib/i18n";
 import type { InventoryItem, InventoryStatus } from "@/lib/types";
 
 const STALE_MS = 30 * 864e5;
 
-const statusOptions: { value: InventoryStatus | undefined; label: string }[] = [
-  { value: undefined, label: "All" },
-  { value: "active", label: "Active" },
-  { value: "paused", label: "Paused" },
-  { value: "out_of_stock", label: "Sold out" },
-  { value: "archived", label: "Archived" },
-];
-
-function statusLabel(status: InventoryStatus) {
-  return status === "out_of_stock" ? "Sold out" : status === "active" ? "Active" : status === "paused" ? "Paused" : "Archived";
-}
+const statusValues: (InventoryStatus | undefined)[] = [undefined, "active", "paused", "out_of_stock", "archived"];
 
 function statusTone(status: InventoryStatus) {
   if (status === "active") return "success" as const;
@@ -39,33 +30,33 @@ function isStale(item: InventoryItem) {
 
 function InventoryRow({ item }: { item: InventoryItem }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const stale = isStale(item) && item.status === "active";
   const available = Math.max(0, item.quantity - (item.reservedQuantity ?? 0));
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/inventory/${item.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
       <Card style={{ gap: t.spacing.sm }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs, flexWrap: "wrap" }}>
-          <Badge label={statusLabel(item.status)} tone={statusTone(item.status)} />
-          {stale && <Badge label="Check stock" tone="warning" />}
+          <Badge label={inventoryStatusLabel(item.status)} tone={statusTone(item.status)} />
+          {stale && <Badge label={tr("inventory.checkStock")} tone="warning" />}
           <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
             {rupees(item.unitPricePaise)}
-            {item.unitPricePaise != null ? ` / ${item.unit}` : ""}
+            {item.unitPricePaise != null ? tr("inventory.perUnitSuffix", { unit: unitLabel(item.unit) }) : ""}
           </Text>
         </View>
         <Text variant="heading" numberOfLines={2}>
           {item.title}
         </Text>
         <Text color="muted" numberOfLines={1}>
-          {[item.rawPartNumber, item.brandText, conditionLabels[item.condition] ?? item.condition].filter(Boolean).join(" · ")}
+          {[item.rawPartNumber, item.brandText, conditionLabel(item.condition)].filter(Boolean).join(" · ")}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: t.spacing.sm }}>
           <Text variant="label">
-            {available} {item.unit}
-            {available === 1 ? "" : "s"} available
-            {item.reservedQuantity > 0 ? ` · ${item.reservedQuantity} reserved` : ""}
+            {tr("inventory.availableLine_other", { count: num(available), unit: unitLabel(item.unit) })}
+            {item.reservedQuantity > 0 ? tr("inventory.reservedSuffix", { count: num(item.reservedQuantity) }) : ""}
           </Text>
           <Text variant="caption" color={stale ? "warning" : "muted"}>
-            Confirmed {ago(item.lastConfirmedAt)}
+            {tr("inventory.confirmedAgo", { ago: ago(item.lastConfirmedAt) })}
           </Text>
         </View>
       </Card>
@@ -75,6 +66,7 @@ function InventoryRow({ item }: { item: InventoryItem }) {
 
 function InventoryScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const viewer = useViewer();
   const dash = useDashboard(viewer.ready);
   const [search, setSearch] = useState("");
@@ -98,7 +90,7 @@ function InventoryScreen() {
     setConfirmNote(null);
     try {
       const res = await confirm.mutateAsync(undefined);
-      setConfirmNote(`${res.confirmed} active listing${res.confirmed === 1 ? "" : "s"} confirmed fresh.`);
+      setConfirmNote(tr(res.confirmed === 1 ? "inventory.confirmedFresh_one" : "inventory.confirmedFresh_other", { count: num(res.confirmed) }));
       void dash.refetch();
     } catch {
       // Shown via error notice.
@@ -108,11 +100,11 @@ function InventoryScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <View style={{ padding: t.spacing.lg, paddingBottom: t.spacing.sm, gap: t.spacing.md }}>
-        <ScreenHeader title="My stock" />
+        <ScreenHeader title={tr("inventory.title")} />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-          <Button title="Add stock" size="sm" onPress={() => router.push("/inventory/new")} />
-          <Button title="Scan labels" variant="secondary" size="sm" onPress={() => router.push({ pathname: "/scan", params: { for: "inventory" } })} />
-          <Button title="Read register" variant="secondary" size="sm" onPress={() => router.push({ pathname: "/ocr", params: { for: "inventory" } })} />
+          <Button title={tr("inventory.addStock")} size="sm" onPress={() => router.push("/inventory/new")} />
+          <Button title={tr("inventory.scanLabels")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/scan", params: { for: "inventory" } })} />
+          <Button title={tr("inventory.readRegister")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/ocr", params: { for: "inventory" } })} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <View style={{ flex: 1 }}>
@@ -120,31 +112,31 @@ function InventoryScreen() {
           </View>
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
-          {statusOptions.map((o) => (
-            <Chip key={o.label} label={o.label} selected={status === o.value} onPress={() => setStatus(o.value)} />
+          {statusValues.map((v) => (
+            <Chip key={v ?? "all"} label={v ? inventoryStatusLabel(v) : tr("inventory.statusAll")} selected={status === v} onPress={() => setStatus(v)} />
           ))}
-          <Chip label="Needs check" selected={staleOnly} onPress={() => setStaleOnly((v) => !v)} />
+          <Chip label={tr("inventory.needsCheck")} selected={staleOnly} onPress={() => setStaleOnly((v) => !v)} />
         </View>
         {staleCount > 0 && !staleOnly && (
           <Card style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, padding: t.spacing.md }}>
             <View style={{ flex: 1 }}>
               <Text variant="label">
-                {staleCount} listing{staleCount === 1 ? "" : "s"} need confirming
+                {tr(staleCount === 1 ? "inventory.confirmingTitle_one" : "inventory.confirmingTitle_other", { count: num(staleCount) })}
               </Text>
               <Text variant="caption" color="muted">
-                Stock older than 30 days ranks lower. Confirm which items are still available.
+                {tr("inventory.confirmingBody")}
               </Text>
             </View>
-            <Button title="Confirm all" size="sm" variant="secondary" loading={confirm.isPending} onPress={() => void confirmAll()} />
+            <Button title={tr("inventory.confirmAll")} size="sm" variant="secondary" loading={confirm.isPending} onPress={() => void confirmAll()} />
           </Card>
         )}
         {confirmNote && (
-          <Notice tone="success" title="Stock updated">
+          <Notice tone="success" title={tr("inventory.stockUpdated")}>
             {confirmNote}
           </Notice>
         )}
         {confirm.error && !confirmNote && (
-          <Notice tone="destructive" title="Couldn't confirm stock">
+          <Notice tone="destructive" title={tr("inventory.couldntConfirmStock")}>
             {confirm.error.message}
           </Notice>
         )}
@@ -172,9 +164,9 @@ function InventoryScreen() {
           ) : debounced || status || staleOnly ? (
             <EmptyState
               icon="box"
-              title="No matching stock"
-              body="Try a different search or clear the filters."
-              action="Clear filters"
+              title={tr("inventory.noMatchingTitle")}
+              body={tr("inventory.noMatchingBody")}
+              action={tr("inventory.clearFilters")}
               onAction={() => {
                 setSearch("");
                 setStatus(undefined);
@@ -184,9 +176,9 @@ function InventoryScreen() {
           ) : (
             <EmptyState
               icon="box"
-              title="No stock listed yet"
-              body="Add parts manually, scan their labels, or read a stock register photo to build your list. Nearer buyers find you faster."
-              action="Add first item"
+              title={tr("inventory.noStockTitle")}
+              body={tr("inventory.noStockBody")}
+              action={tr("inventory.addFirstItem")}
               onAction={() => router.push("/inventory/new")}
             />
           )
@@ -199,10 +191,11 @@ function InventoryScreen() {
 export default function Inventory() {
   const viewer = useViewer();
   const t = useAppTheme();
+  const tr = useTranslation();
   if (viewer.ready) return <InventoryScreen />;
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <SignInPrompt icon="box" title="My stock" body="Sign in with your business to list spare parts, keep stock fresh, and get matched to nearby requests." />
+      <SignInPrompt icon="box" title={tr("inventory.title")} body={tr("inventory.signInBody")} />
     </SafeAreaView>
   );
 }

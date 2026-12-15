@@ -6,6 +6,7 @@ import { Button, Card, Icon, Text } from "@/components/ui";
 import { enablePlaybackMode } from "@/lib/audio";
 import type { RequestMedia } from "@/lib/types";
 import { useAppTheme } from "@/theme";
+import { useTranslation } from "@/lib/i18n";
 
 const fmt = (seconds: number) => {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -20,6 +21,7 @@ function isAudio(m: RequestMedia) {
 /** Play a voice note attached to a request. */
 export function VoiceNotePlayer({ url }: { url: string }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const player = useAudioPlayer({ uri: url });
   const status = useAudioPlayerStatus(player);
 
@@ -39,12 +41,12 @@ export function VoiceNotePlayer({ url }: { url: string }) {
         <Icon name="mic" size={20} color="accent" />
       </View>
       <View style={{ flex: 1, gap: t.spacing.xxs }}>
-        <Text variant="label">Voice note</Text>
+        <Text variant="label">{tr("mediaAtt.voiceNote")}</Text>
         <Text variant="caption" color="muted">
-          {status.playing ? "Playing" : "Tap play to listen"} · {fmt(status.currentTime)} / {fmt(status.duration)}
+          {status.playing ? tr("mediaAtt.playing") : tr("mediaAtt.tapPlayToListen")} · {fmt(status.currentTime)} / {fmt(status.duration)}
         </Text>
       </View>
-      <Button title={status.playing ? "Pause" : "Play"} size="sm" variant="secondary" onPress={toggle} />
+      <Button title={status.playing ? tr("mediaAtt.pause") : tr("mediaAtt.play")} size="sm" variant="secondary" onPress={toggle} />
     </Card>
   );
 }
@@ -52,6 +54,7 @@ export function VoiceNotePlayer({ url }: { url: string }) {
 /** Photos + voice notes attached to a request or done on a listing. */
 export function MediaGallery({ media, imageHeight = 140 }: { media?: RequestMedia[] | null; imageHeight?: number }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   if (!media?.length) return null;
   const images = media.filter((m) => !isAudio(m));
   const audios = media.filter(isAudio);
@@ -66,7 +69,7 @@ export function MediaGallery({ media, imageHeight = 140 }: { media?: RequestMedi
               source={{ uri: m.url }}
               style={{ width: imageHeight * 1.25, height: imageHeight, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}
               contentFit="contain"
-              accessibilityLabel="Attached photo"
+              accessibilityLabel={tr("mediaAtt.attachedPhotoA11y")}
             />
           ))}
         </ScrollView>

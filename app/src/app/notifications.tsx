@@ -8,7 +8,8 @@ import { SignInPrompt } from "@/components/shop/catalog";
 import { useMarkNotificationsRead, useNotificationsList, useUnreadNotifications } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { notificationRoute } from "@/lib/notifications/use-notifications";
-import { ago, label } from "@/lib/format";
+import { ago, label, num } from "@/lib/format";
+import { useTranslation } from "@/lib/i18n";
 import type { AppNotification } from "@/lib/types";
 
 function toneFor(type: string): "accent" | "success" | "warning" | "danger" | "default" {
@@ -29,6 +30,7 @@ function NotificationRow({
   busy: boolean;
 }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   const unread = !item.readAt;
   return (
     <Card style={{ gap: t.spacing.xs, borderColor: unread ? t.colors.accent : t.colors.border, borderWidth: unread ? 1.5 : 1 }}>
@@ -43,7 +45,7 @@ function NotificationRow({
       </Text>
       <Text color="muted">{item.body}</Text>
       {!!notificationRoute(item) && (
-        <Button title={busy ? "Opening…" : "Open"} size="sm" variant="secondary" loading={busy} onPress={onPress} style={{ alignSelf: "flex-start" }} />
+        <Button title={busy ? tr("notifications.opening") : tr("notifications.open")} size="sm" variant="secondary" loading={busy} onPress={onPress} style={{ alignSelf: "flex-start" }} />
       )}
     </Card>
   );
@@ -51,6 +53,7 @@ function NotificationRow({
 
 function NotificationsScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const viewer = useViewer();
   const q = useNotificationsList(false, viewer.signedIn);
   const unread = useUnreadNotifications(viewer.signedIn);
@@ -72,11 +75,11 @@ function NotificationsScreen() {
     <Screen
       header={
         <ScreenHeader
-          title="Notifications"
+          title={tr("account.notifications")}
           right={
             hasUnread ? (
               <Button
-                title="Mark all read"
+                title={tr("notifications.markAllRead")}
                 size="sm"
                 variant="ghost"
                 loading={markRead.isPending && markRead.variables === undefined}
@@ -92,22 +95,22 @@ function NotificationsScreen() {
     >
       {viewer.signedIn && hasUnread && (
         <Text variant="caption" color="muted">
-          {unread} unread
+          {tr("notifications.unreadCount", { count: num(unread) })}
         </Text>
       )}
       {!viewer.signedIn && (
-        <SignInPrompt icon="bell" title="Notifications" body="Sign in to see offers on your requests, order updates and requests near your stock." />
+        <SignInPrompt icon="bell" title={tr("account.notifications")} body={tr("notifications.signInBody")} />
       )}
       {viewer.signedIn && q.isPending && <Loading />}
       {viewer.signedIn && q.error && <ErrorBox error={q.error} onRetry={() => void q.refetch()} />}
       {viewer.signedIn && !q.isPending && !q.error && items.length === 0 && (
-        <EmptyState icon="bell" title="No notifications yet" body="Offers on your requests, order updates, and new requests near your stock will show up here." />
+        <EmptyState icon="bell" title={tr("notifications.emptyTitle")} body={tr("notifications.emptyBody")} />
       )}
       {items.map((item) => (
         <NotificationRow key={item.id} item={item} busy={openingId === item.id} onPress={() => open(item)} />
       ))}
       {viewer.signedIn && q.hasNextPage && (
-        <Button title={q.isFetchingNextPage ? "Loading…" : "Load older"} variant="secondary" loading={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} />
+        <Button title={q.isFetchingNextPage ? tr("notifications.loadingOlder") : tr("notifications.loadOlder")} variant="secondary" loading={q.isFetchingNextPage} onPress={() => void q.fetchNextPage()} />
       )}
     </Screen>
   );

@@ -1,6 +1,7 @@
 import * as ImagePicker from "expo-image-picker";
 import { api } from "./api";
 import type { MediaAsset } from "./types";
+import { translate } from "./i18n";
 
 /** Direct-to-ImageKit upload: signed params from our API, file bytes straight to ImageKit, then register. */
 const IMAGEKIT_UPLOAD_URL = "https://upload.imagekit.io/api/v1/files/upload";
@@ -57,7 +58,7 @@ function fileNameFor(uri: string, fallback: string) {
 export async function pickImageFromLibrary(): Promise<PickedFile | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    throw new Error("Photo access is off. Allow it in Settings to pick a photo.");
+    throw new Error(translate("errors.photoAccessOffSettings"));
   }
   const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.9, allowsMultipleSelection: false });
   if (picked.canceled) return null;
@@ -83,7 +84,7 @@ function uniqueName(original: string) {
 export async function uploadMedia(file: PickedFile, purpose: MediaPurpose): Promise<MediaAsset> {
   const auth = await api<UploadAuth>("/v1/media/upload-auth", { body: { purpose } });
   if (auth.allowedMimeTypes.length && !auth.allowedMimeTypes.includes(file.mimeType)) {
-    throw new Error(`This file type (${file.mimeType}) isn't supported here. Try a JPG or PNG.`);
+    throw new Error(translate("errors.unsupportedFileType", { type: file.mimeType }));
   }
 
   const fileName = uniqueName(file.name);
@@ -103,10 +104,10 @@ export async function uploadMedia(file: PickedFile, purpose: MediaPurpose): Prom
   try {
     res = await fetch(IMAGEKIT_UPLOAD_URL, { method: "POST", body: form, headers: { Accept: "application/json" } });
   } catch {
-    throw new Error("Upload failed. Check your connection and try again.");
+    throw new Error(translate("errors.uploadFailedCheckConnection"));
   }
   const data = (await res.json().catch(() => null)) as { fileId?: string; message?: string } | null;
-  if (!res.ok || !data?.fileId) throw new Error(data?.message ?? "Upload failed. Try again.");
+  if (!res.ok || !data?.fileId) throw new Error(data?.message ?? translate("errors.uploadFailed"));
 
   return api<MediaAsset>("/v1/media", { body: { fileId: data.fileId, purpose } });
 }

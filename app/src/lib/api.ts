@@ -1,4 +1,5 @@
 import { authClient } from "./auth-client";
+import { translate } from "./i18n";
 
 const baseURL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
 
@@ -41,7 +42,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
     const e = data?.error;
-    throw new ApiError(res.status, e?.code ?? "HTTP_" + res.status, e?.message ?? "Something went wrong. Try again.");
+    throw new ApiError(res.status, e?.code ?? "HTTP_" + res.status, e?.message ?? translate("errors.apiFallback"));
   }
   return data as T;
 }

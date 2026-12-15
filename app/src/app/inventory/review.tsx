@@ -6,10 +6,13 @@ import { Button, Card, Input, Notice, Screen, ScreenHeader, Text } from "@/compo
 import { EmptyState } from "@/components/shop";
 import { useCreateInventory } from "@/lib/queries";
 import { useInventoryDraftStore } from "@/stores/inventory-draft";
+import { useTranslation } from "@/lib/i18n";
+import { num, rupees } from "@/lib/format";
 
 /** Review scanned labels or OCR register lines, fix details, then save them as stock items. */
 export default function InventoryReviewScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const drafts = useInventoryDraftStore((s) => s.drafts);
   const source = useInventoryDraftStore((s) => s.source);
   const updateDraft = useInventoryDraftStore((s) => s.updateDraft);
@@ -24,7 +27,7 @@ export default function InventoryReviewScreen() {
     setError(null);
     const emptyIndex = drafts.findIndex((d) => !d.title.trim());
     if (emptyIndex >= 0) {
-      setError(`Row ${emptyIndex + 1} needs a part name before saving.`);
+      setError(tr("inventory.rowNeedsName", { index: num(emptyIndex + 1) }));
       return;
     }
     setSaving(true);
@@ -43,7 +46,7 @@ export default function InventoryReviewScreen() {
         });
         succeeded.push(draft.key);
       } catch (e) {
-        failures.push(`${draft.title.trim() || "Untitled"}: ${e instanceof Error ? e.message : "couldn't save"}`);
+        failures.push(`${draft.title.trim() || tr("inventory.untitled")}: ${e instanceof Error ? e.message : tr("inventory.couldntSaveShort")}`);
       }
     }
     succeeded.forEach((key) => removeDraft(key));
@@ -52,35 +55,35 @@ export default function InventoryReviewScreen() {
       clear();
       router.back();
     } else {
-      setError(`Saved ${succeeded.length} item${succeeded.length === 1 ? "" : "s"}, ${failures.length} failed — ${failures.join("; ")}`);
+      setError(tr(succeeded.length === 1 ? "inventory.savedSummary_one" : "inventory.savedSummary_other", { saved: num(succeeded.length), failed: num(failures.length), failures: failures.join("; ") }));
     }
   }
 
   return (
-    <Screen scroll header={<ScreenHeader title="Review stock" />} style={{ gap: t.spacing.lg }}>
+    <Screen scroll header={<ScreenHeader title={tr("inventory.reviewTitle")} />} style={{ gap: t.spacing.lg }}>
       {!drafts.length ? (
         <EmptyState
           icon="box"
-          title="Nothing to review"
-          body="Scan part labels or read a stock register photo to bring rows here, or add an item manually."
-          action="Add item manually"
+          title={tr("inventory.nothingToReviewTitle")}
+          body={tr("inventory.nothingToReviewBody")}
+          action={tr("inventory.addItemManually")}
           onAction={() => router.replace("/inventory/new")}
         />
       ) : (
         <>
           <Text color="muted">
-            {drafts.length} item{drafts.length === 1 ? "" : "s"} ready. Edit names, part numbers and quantities, then save to your stock.
+            {tr(drafts.length === 1 ? "inventory.readyLine_one" : "inventory.readyLine_other", { count: num(drafts.length) })}
           </Text>
           {drafts.map((draft, index) => (
             <Card key={draft.key} style={{ gap: t.spacing.sm }}>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                 <Text variant="label" color="muted">
-                  Item {index + 1}
+                  {tr("inventory.itemLabel", { index: num(index + 1) })}
                 </Text>
-                <Button title="Remove" size="sm" variant="secondary" disabled={saving} onPress={() => removeDraft(draft.key)} />
+                <Button title={tr("common.remove")} size="sm" variant="secondary" disabled={saving} onPress={() => removeDraft(draft.key)} />
               </View>
               <Input
-                placeholder="Part name / description"
+                placeholder={tr("inventory.partNamePlaceholder")}
                 value={draft.title}
                 onChangeText={(v) => updateDraft(draft.key, { title: v })}
                 autoCapitalize="sentences"
@@ -88,8 +91,8 @@ export default function InventoryReviewScreen() {
               <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
                 <View style={{ flex: 1.4 }}>
                   <Input
-                    label="Part number"
-                    placeholder="Optional"
+                    label={tr("inventory.partNumber")}
+                    placeholder={tr("common.optional")}
                     value={draft.rawPartNumber ?? ""}
                     onChangeText={(v) => updateDraft(draft.key, { rawPartNumber: v })}
                     autoCapitalize="characters"
@@ -97,7 +100,7 @@ export default function InventoryReviewScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Input
-                    label="Qty"
+                    label={tr("inventory.qty")}
                     value={String(draft.quantity)}
                     onChangeText={(v) => updateDraft(draft.key, { quantity: Number(v.replace(/[^0-9]/g, "")) || 0 })}
                     keyboardType="number-pad"
@@ -106,19 +109,19 @@ export default function InventoryReviewScreen() {
               </View>
               {draft.unitPricePaise != null && (
                 <Text variant="caption" color="muted">
-                  Detected price: ₹{(draft.unitPricePaise / 100).toLocaleString("en-IN")} — edit later if needed.
+                  {tr("inventory.detectedPrice", { price: rupees(draft.unitPricePaise) })}
                 </Text>
               )}
             </Card>
           ))}
-          <Button title="Add another item" variant="secondary" onPress={addDraft} disabled={saving} />
+          <Button title={tr("inventory.addAnotherItem")} variant="secondary" onPress={addDraft} disabled={saving} />
           {error && (
-            <Notice tone="destructive" title="Some items weren't saved">
+            <Notice tone="destructive" title={tr("inventory.someItemsNotSaved")}>
               {error}
             </Notice>
           )}
           <Button
-            title={`Save ${drafts.length} item${drafts.length === 1 ? "" : "s"} to stock`}
+            title={tr(drafts.length === 1 ? "inventory.saveToStock_one" : "inventory.saveToStock_other", { count: num(drafts.length) })}
             size="lg"
             loading={saving}
             disabled={saving}

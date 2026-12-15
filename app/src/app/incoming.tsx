@@ -9,16 +9,17 @@ import { EmptyState, ErrorBox, Loading } from "@/components/shop";
 import { useIncomingRequests } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { SignInPrompt } from "@/components/shop/catalog";
-import { ago, label, urgencyLabels } from "@/lib/format";
+import { ago, km, label, num, shortDate, unitLabel, urgencyLabel } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { IncomingRequest } from "@/lib/types";
 
 const urgencyTone = { line_down: "danger", urgent: "warning", planned: "default" } as const;
 
-const reasonLabels: Record<string, string> = {
-  stock_match: "Matches your stock",
-  catalog_match: "Catalog match",
-  category_dealer: "Deals in this category",
-  nearby_supplier: "Nearby supplier",
+const reasonKeys: Record<string, TranslationKey> = {
+  stock_match: "incoming.reasonStockMatch",
+  catalog_match: "incoming.reasonCatalogMatch",
+  category_dealer: "incoming.reasonCategoryDealer",
+  nearby_supplier: "incoming.reasonNearbySupplier",
 };
 
 const quoteTone = (status: string | null | undefined) => {
@@ -30,41 +31,42 @@ const quoteTone = (status: string | null | undefined) => {
 
 function IncomingRow({ item }: { item: IncomingRequest }) {
   const t = useAppTheme();
+  const tr = useTranslation();
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push(`/requests/${item.id}`)} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
       <Card style={{ gap: t.spacing.sm }}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: t.spacing.xs }}>
-          <Badge label={urgencyLabels[item.urgency]} tone={urgencyTone[item.urgency]} />
-          {!item.seenAt && <Badge label="New" tone="accent" />}
+          <Badge label={urgencyLabel(item.urgency)} tone={urgencyTone[item.urgency]} />
+          {!item.seenAt && <Badge label={tr("incoming.newBadge")} tone="accent" />}
           {item.declinedAt ? (
-            <Badge label="Declined" tone="default" />
+            <Badge label={tr("incoming.declined")} tone="default" />
           ) : item.myQuoteStatus ? (
-            <Badge label={item.myQuoteStatus === "submitted" ? "Offer sent" : `Offer ${label(item.myQuoteStatus)}`} tone={quoteTone(item.myQuoteStatus)} />
+            <Badge label={item.myQuoteStatus === "submitted" ? tr("incoming.offerSent") : tr("incoming.offerStatus", { status: label(item.myQuoteStatus) })} tone={quoteTone(item.myQuoteStatus)} />
           ) : (
-            <Badge label="Not quoted" tone="warning" />
+            <Badge label={tr("incoming.notQuoted")} tone="warning" />
           )}
           <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
-            {item.distanceKm != null ? `${item.distanceKm.toFixed(1)} km` : ""}
+            {item.distanceKm != null ? km(item.distanceKm) : ""}
           </Text>
         </View>
         <Text variant="heading" numberOfLines={2}>
           {item.title}
         </Text>
         <Text color="muted" numberOfLines={2}>
-          {[`${item.quantity} ${item.unit}`, item.rawPartNumber, item.brandText].filter(Boolean).join(" · ")}
+          {[`${num(item.quantity)} ${unitLabel(item.unit)}`, item.rawPartNumber, item.brandText].filter(Boolean).join(" · ")}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
           <Icon name={item.buyerVerified ? "verified" : "store"} size={14} color={item.buyerVerified ? "accent" : "muted"} />
           <Text variant="caption" color="muted" style={{ flex: 1 }} numberOfLines={1}>
-            {item.buyerName} · {reasonLabels[item.reason] ?? label(item.reason)} · {ago(item.createdAt)}
+            {item.buyerName} · {reasonKeys[item.reason] ? tr(reasonKeys[item.reason]) : label(item.reason)} · {ago(item.createdAt)}
           </Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text variant="caption" color="muted">
-            Expires {new Date(item.expiresAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}
+            {tr("incoming.expires", { date: shortDate(item.expiresAt) })}
           </Text>
           <Text variant="label" color="link">
-            View & quote →
+            {tr("incoming.viewQuote")}
           </Text>
         </View>
       </Card>
@@ -74,6 +76,7 @@ function IncomingRow({ item }: { item: IncomingRequest }) {
 
 function InboxScreen() {
   const t = useAppTheme();
+  const tr = useTranslation();
   const [showAll, setShowAll] = useState(false);
   const q = useIncomingRequests(showAll);
   const items = q.data?.pages.flatMap((p) => p.items) ?? [];
@@ -81,10 +84,10 @@ function InboxScreen() {
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <View style={{ padding: t.spacing.lg, paddingBottom: t.spacing.sm, gap: t.spacing.md }}>
-        <ScreenHeader title="Requests for you" />
+        <ScreenHeader title={tr("incoming.title")} />
         <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
-          <Chip label="Waiting" selected={!showAll} onPress={() => setShowAll(false)} />
-          <Chip label="All" selected={showAll} onPress={() => setShowAll(true)} />
+          <Chip label={tr("incoming.waiting")} selected={!showAll} onPress={() => setShowAll(false)} />
+          <Chip label={tr("incoming.all")} selected={showAll} onPress={() => setShowAll(true)} />
         </View>
       </View>
       <LegendList
@@ -109,9 +112,9 @@ function InboxScreen() {
           ) : (
             <EmptyState
               icon="bell"
-              title={showAll ? "Nothing here yet" : "No requests waiting"}
-              body="When a nearby factory needs a part you stock or deal in, it shows up here. Keep your stock list fresh so we can match you."
-              action="Check again"
+              title={showAll ? tr("incoming.emptyAllTitle") : tr("incoming.emptyWaitingTitle")}
+              body={tr("incoming.emptyBody")}
+              action={tr("incoming.checkAgain")}
               onAction={() => void q.refetch()}
             />
           )
@@ -124,10 +127,11 @@ function InboxScreen() {
 export default function Incoming() {
   const viewer = useViewer();
   const t = useAppTheme();
+  const tr = useTranslation();
   if (viewer.ready) return <InboxScreen />;
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <SignInPrompt icon="bell" title="Requests for you" body="Sign in with your business to see nearby requests and send offers." />
+      <SignInPrompt icon="bell" title={tr("incoming.title")} body={tr("incoming.signInBody")} />
     </SafeAreaView>
   );
 }

@@ -22,7 +22,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { tabsPalette, useScheme } from "@/theme/reacticx";
-import { fontFamilies } from "@/theme/fonts";
+import { fontFamilies, fontFamilyForWeight } from "@/theme/fonts";
+import { isDevanagariLocale, useEffectiveLocale } from "@/lib/i18n";
 import { createCompoundComponent } from "@/shared/utils/create-compound-component";
 import { TabsContext, TabsListContext, useTabs, useTabsList } from "./context";
 import {
@@ -265,6 +266,7 @@ const TabsTab: React.FC<ITabsTab> = ({
     palette,
   } = useTabs("Tabs.Tab");
   const { metrics: listMetrics, registerTab } = useTabsList("Tabs.Tab");
+  const devanagari = isDevanagariLocale(useEffectiveLocale());
   const metrics = size ? TABS_METRICS[size] : listMetrics;
 
   const isActive = activeValue === value;
@@ -389,6 +391,7 @@ const TabsTab: React.FC<ITabsTab> = ({
             numberOfLines={1}
             style={[
               styles.label,
+              { fontFamily: fontFamilyForWeight("500", devanagari) },
               { fontSize: metrics.fontSize },
               labelColorStyle,
               labelStyle,

@@ -7,9 +7,14 @@
     "icon": "./assets/images/icon.png",
     "scheme": "sparesetu",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "mr": "./locales/mr.json",
+      "hi": "./locales/hi.json"
+    },
     "ios": {
       "icon": "./assets/expo.icon",
       "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
         "NSCameraUsageDescription": "$(PRODUCT_NAME) needs access to your Camera to capture photos and videos.",
         "NSMicrophoneUsageDescription": "$(PRODUCT_NAME) needs access to your Microphone to record audio for video recordings and voice notes."
       },
@@ -61,7 +66,12 @@
             "./assets/font/Geist/Geist-SemiBold.ttf",
             "./assets/font/Geist/Geist-Bold.ttf",
             "./assets/font/Geist/Geist-ExtraBold.ttf",
-            "./assets/font/Geist/Geist-Black.ttf"
+            "./assets/font/Geist/Geist-Black.ttf",
+            "./assets/font/NotoSansDevanagari/NotoSansDevanagari-400.ttf",
+            "./assets/font/NotoSansDevanagari/NotoSansDevanagari-500.ttf",
+            "./assets/font/NotoSansDevanagari/NotoSansDevanagari-600.ttf",
+            "./assets/font/NotoSansDevanagari/NotoSansDevanagari-700.ttf",
+            "./assets/font/NotoSansDevanagari/NotoSansDevanagari-800.ttf"
           ]
         }
       ],
@@ -101,6 +111,15 @@
           },
           "android": {
             "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["en", "mr", "hi"],
+            "android": ["en", "mr", "hi"]
           }
         }
       ]
