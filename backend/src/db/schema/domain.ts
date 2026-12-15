@@ -71,6 +71,7 @@ export const documentStatus = pgEnum("document_status", ["pending", "accepted", 
 export const mediaPurpose = pgEnum("media_purpose", [
   "part_image",
   "request_image",
+  "request_audio",
   "verification_doc",
   "business_logo",
   "avatar",

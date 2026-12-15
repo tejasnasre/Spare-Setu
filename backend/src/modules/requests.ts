@@ -28,6 +28,7 @@ import { normalizePartNumber } from "../lib/parts";
 import { distanceKmSql, haversineKm } from "../lib/geo";
 import { shortCode } from "../lib/ids";
 import { notifyOrg } from "../lib/notify";
+import { signedUrl } from "../lib/imagekit";
 import { audit } from "../lib/audit";
 import { env } from "../config/env";
 import { conflict, forbidden, notFound, unprocessable } from "../lib/errors";
@@ -143,12 +144,13 @@ export async function supplierCanSee(req: Req, biz: BusinessCtx) {
 }
 
 async function requestMediaList(requestId: string) {
-  return db
-    .select({ id: mediaAsset.id, url: mediaAsset.url })
+  const rows = await db
+    .select({ id: mediaAsset.id, url: mediaAsset.url, isPrivate: mediaAsset.isPrivate, mimeType: mediaAsset.mimeType })
     .from(requestMedia)
     .innerJoin(mediaAsset, eq(mediaAsset.id, requestMedia.mediaId))
     .where(eq(requestMedia.requestId, requestId))
     .orderBy(requestMedia.sortOrder);
+  return rows.map((m) => ({ id: m.id, url: m.isPrivate ? signedUrl(m.url, 600) : m.url, mimeType: m.mimeType }));
 }
 
 const CreateBody = t.Object({
@@ -203,8 +205,13 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
         if (!catalog) throw unprocessable("Unknown catalog part", { field: "partId" });
       }
       if (body.mediaIds?.length) {
-        const ok = await db.select({ id: mediaAsset.id }).from(mediaAsset).where(and(inArray(mediaAsset.id, body.mediaIds), eq(mediaAsset.organizationId, biz.id), eq(mediaAsset.purpose, "request_image")));
-        if (ok.length !== new Set(body.mediaIds).size) throw unprocessable("One or more images are invalid", { field: "mediaIds" });
+        const uniq = [...new Set(body.mediaIds)];
+        const ok = await db
+          .select({ id: mediaAsset.id, purpose: mediaAsset.purpose })
+          .from(mediaAsset)
+          .where(and(inArray(mediaAsset.id, uniq), eq(mediaAsset.organizationId, biz.id), inArray(mediaAsset.purpose, ["request_image", "request_audio"])));
+        if (ok.length !== uniq.length) throw unprocessable("One or more attachments are invalid", { field: "mediaIds" });
+        if (ok.filter((m) => m.purpose === "request_audio").length > 1) throw unprocessable("Attach only one voice note per request", { field: "mediaIds" });
       }
       const urgency = body.urgency ?? "urgent";
       const rawPn = body.rawPartNumber ?? catalog?.partNumber;

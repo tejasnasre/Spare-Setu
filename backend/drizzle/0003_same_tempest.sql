@@ -1,0 +1,1 @@
+ALTER TYPE "public"."media_purpose" ADD VALUE 'request_audio' BEFORE 'verification_doc';

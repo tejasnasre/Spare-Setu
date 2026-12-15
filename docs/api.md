@@ -63,7 +63,7 @@ These lists can be sorted by price or distance, so their `cursor` is an **offset
 3. 🏭 `POST /v1/media { fileId, purpose }` verifies folder, type and size, then returns a `media_asset`.
 4. 👤 `GET /v1/media/:id/url` returns a URL. Private files get a signed URL (10 min), only for the owner business, the order counterparty, or staff.
 
-Purposes: `part_image`, `request_image`, `verification_doc`*, `business_logo`, `avatar`, `invoice`*, `import_file`*, `message_attachment`*, `dispute_evidence`* (* = private).
+Purposes: `part_image`, `request_image`, `request_audio`*, `verification_doc`*, `business_logo`, `avatar`, `invoice`*, `import_file`*, `message_attachment`*, `dispute_evidence`* (* = private). Request attachments accept `request_image` and at most one `request_audio`; private attachments come back signed in request views.
 
 ## Inventory (seller)
 | | |
@@ -78,7 +78,7 @@ Purposes: `part_image`, `request_image`, `verification_doc`*, `business_logo`, `
 ## Requests (buyer ⇄ supplier)
 | | |
 |---|---|
-| 🏭 `POST /v1/requests` [request:create] | Returns `{ request, inStockNearby[] }` and broadcasts. Unverified buyers get up to 3 open requests. |
+| 🏭 `POST /v1/requests` [request:create] | Optional `mediaIds` (`request_image` / one `request_audio`). Returns `{ request, inStockNearby[] }` and broadcasts. Unverified buyers get up to 3 open requests. |
 | 🏭 `GET /v1/requests?status=` | My requests |
 | 🏭 `GET /v1/requests/:id` | Buyer view (with quotes and seller trust) **or** supplier view (no budget, no exact location; marks as seen) |
 | 🏭 `GET /v1/requests/:id/matches` | Live stock matches for my request |

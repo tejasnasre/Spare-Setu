@@ -18,6 +18,7 @@ import { Id, oneOf } from "./_shared";
 const PurposeT = oneOf([
   "part_image",
   "request_image",
+  "request_audio",
   "verification_doc",
   "business_logo",
   "avatar",
@@ -29,15 +30,17 @@ const PurposeT = oneOf([
 type Purpose = typeof PurposeT.static;
 
 const IMG = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
+const AUDIO = ["audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac", "audio/mpeg", "audio/3gpp", "audio/webm", "audio/wav", "audio/x-wav"];
 const RULES: Record<Purpose, { mimes: string[]; maxBytes: number; private: boolean }> = {
   part_image: { mimes: IMG, maxBytes: 8e6, private: false },
   request_image: { mimes: IMG, maxBytes: 8e6, private: false },
+  request_audio: { mimes: AUDIO, maxBytes: 10e6, private: true },
   business_logo: { mimes: IMG, maxBytes: 2e6, private: false },
   avatar: { mimes: IMG, maxBytes: 2e6, private: false },
   verification_doc: { mimes: [...IMG, "application/pdf"], maxBytes: 10e6, private: true },
   invoice: { mimes: [...IMG, "application/pdf"], maxBytes: 10e6, private: true },
   dispute_evidence: { mimes: [...IMG, "application/pdf", "video/mp4"], maxBytes: 25e6, private: true },
-  message_attachment: { mimes: [...IMG, "application/pdf", "audio/mp4", "audio/m4a", "audio/aac", "audio/mpeg"], maxBytes: 10e6, private: true },
+  message_attachment: { mimes: [...IMG, ...AUDIO, "application/pdf"], maxBytes: 10e6, private: true },
   import_file: { mimes: ["text/csv", "text/plain", "application/vnd.ms-excel"], maxBytes: 5e6, private: true },
 };
 
