@@ -68,8 +68,9 @@
   },
   "scripts": {
     "start": "expo start",
+    "prebuild": "expo prebuild --platform android",
+    "prebuild:clean": "expo prebuild --platform android --clean",
     "android": "expo run:android",
-    "a": "expo run:android",
     "lint": "expo lint"
   },
   "private": true,
