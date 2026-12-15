@@ -18,6 +18,13 @@ for strings.
 - **Locale selection**: Account → Language offers *Match device* (default; uses
   `expo-localization`'s `useLocales()`, so OS changes on Android re-render the app) or a fixed
   English / मराठी / हिन्दी. The choice persists in the settings store (MMKV, v2 migration).
+- **Switching re-translates everything**: strings come from a stable `translate()` fn reading a
+  global `i18n.locale`, so a store-driven re-render alone doesn't reliably re-translate every
+  *already-mounted* screen (a focused screen can keep stale strings). `RootLayout` therefore
+  keys the navigation tree on the effective locale (`<Gate key={locale}>` inside `LocaleGate`,
+  `src/app/_layout.tsx`): changing language remounts the whole tree so all screens re-render at
+  once. The remount takes a beat, so a brief spinner paints over the old UI first; Expo Router
+  keeps the current route across the remount.
 - **Per-app system language**: the `expo-localization` config plugin declares
   `supportedLocales: { ios: [en, mr, hi], android: [en, mr, hi] }` in `app.json`, so users can
   also pick the language per-app in OS settings. That — plus the Noto Sans Devanagari fonts —
@@ -28,6 +35,14 @@ for strings.
   *Noto Sans Devanagari* (OFL, `app/assets/font/NotoSansDevanagari/`, weights 400–800) via
   `fontFamilyForWeight(weight, devanagari)` in `src/theme/fonts.ts`. `Text`, `Input`, the tab
   bar and the shared List/Switch/Dialog/Alert/Tabs primitives apply it.
+  - **Naming gotcha (per-platform family strings)**: the Noto files are named by weight number
+    (`NotoSansDevanagari-700.ttf`) but their internal PostScript name is
+    `NotoSansDevanagari-Bold`. `expo-font` resolves custom fonts by **PostScript name on iOS**
+    but by **file name on Android**, so `devanagariFontFamilies` is a `Platform.select` — `-400…-800`
+    on Android, `-Regular…-ExtraBold` elsewhere. Without the split, Android can't find the
+    weighted families and Marathi/Hindi fall back to the system font at regular weight (text
+    looks un-bold). Geist isn't affected because its file names already equal their PostScript
+    names.
 - **Native metadata** (app name + camera/mic permission text): `app/locales/{mr,hi}.json`
   referenced from `app.json` `expo.locales`, with `CFBundleAllowMixedLocalizations: true`.
 - **Not localized**: server/user data (part titles, brand/category/seller/business names,

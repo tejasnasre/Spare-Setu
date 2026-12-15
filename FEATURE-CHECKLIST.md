@@ -1,6 +1,6 @@
 # Spare Setu — Feature Checklist
 
-Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2026.
+Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2026 (app localization re-verified on-device the same day).
 
 **Legend:** ✅ done · 🟡 partially done / backend only / foundation exists · ⬜ not started
 
@@ -161,6 +161,7 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 - ✅ On-device OCR with PP-OCRv6 → text search/copy or stock register review — `app/src/app/ocr.tsx`
 - ✅ Inventory management in the app: list/search/filters, add/edit with photos, sold/relist, freshness confirm, delete/archive — `app/src/app/inventory/`
 - ✅ Notifications screen with unread badge, mark-read, and push-token registration — `app/src/app/notifications.tsx`, `app/src/lib/notifications/`
+- ✅ App localization — full UI in English, Marathi and Hindi (`en`/`mr`/`hi`): per-app language picker (Account → Language) with *Match device* default, persisted choice, Noto Sans Devanagari fonts (correct weights per platform), and `Intl` money/date/number formatting — `app/src/lib/i18n/`, `app/src/theme/fonts.ts`, `docs/localization.md`. Verified on-device 15 Dec: switching re-translates every screen (whole tree remounts on locale change with a loading overlay), and Devanagari renders at the right weight on Android. Server/user data (part/brand/category/seller names) stays as entered — not translated.
 - ✅ Design system, light/dark theme, MMKV storage, React Query, seed demo accounts/data, backend tests
 
 > Note: some areas are still API-only (admin, messaging, CSV import, KYB document upload, disputes). They work but have no screen yet.
