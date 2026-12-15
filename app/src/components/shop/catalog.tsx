@@ -141,11 +141,12 @@ export function ProductCard({ listing, width }: { listing: Listing; width?: numb
             </View>
           )}
         </View>
-        {listing.rawPartNumber ? (
-          <Text variant="caption" color="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
-            {listing.rawPartNumber}
-          </Text>
-        ) : null}
+        {/* Always reserve the part-number line (one caption row) so cards
+            without a part number keep the same height and the Add-to-cart
+            buttons line up across the rail. */}
+        <Text variant="caption" color="muted" numberOfLines={1} style={{ fontVariant: ["tabular-nums"], minHeight: 16 }}>
+          {listing.rawPartNumber ?? ""}
+        </Text>
         <Text variant="label" numberOfLines={2} style={{ minHeight: 40 }}>
           {listing.title}
         </Text>
