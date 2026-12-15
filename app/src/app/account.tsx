@@ -34,9 +34,9 @@ export default function Account() {
     { icon: "orders", title: "Active orders", value: dash.data?.buyer.activeOrders, to: "/orders?tab=buying" },
   ];
   const selling: RowItem[] = [
-    { icon: "bell", title: "New requests for you", value: dash.data?.seller.newRequests, to: "/incoming" },
+    { icon: "bell", title: "New requests for you", value: dash.data?.seller.newRequests, to: "/inbox" },
     { icon: "orders", title: "Orders to confirm", value: dash.data?.seller.ordersToConfirm, to: "/orders?tab=selling" },
-    { icon: "box", title: "Active listings", value: dash.data?.seller.activeListings, to: "/inventory" },
+    { icon: "box", title: "Active listings", value: dash.data?.seller.activeListings, to: "/stock" },
   ];
 
   const rows = (items: RowItem[]) =>

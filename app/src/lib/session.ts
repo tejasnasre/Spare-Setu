@@ -10,7 +10,10 @@ export function useViewer() {
   const signedIn = !!session.data;
   const businesses = useMyBusinesses(signedIn);
   const list = businesses.data ?? [];
-  const business = list.find((b) => b.id === session.data?.session.activeOrganizationId) ?? list.find((b) => b.profileComplete) ?? null;
+  // Cached businesses outlive sign-out (the query just disables), so never
+  // expose a business while signed out — role-based UI (tabs, headers) would
+  // otherwise keep showing the previous account.
+  const business = signedIn ? (list.find((b) => b.id === session.data?.session.activeOrganizationId) ?? list.find((b) => b.profileComplete) ?? null) : null;
   return {
     pending: session.isPending || (signedIn && businesses.isPending),
     signedIn,

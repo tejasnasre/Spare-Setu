@@ -131,7 +131,7 @@ export default function Home() {
             <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push("/incoming")}
+                onPress={() => router.push("/inbox")}
                 style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, padding: t.spacing.md, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}
               >
                 <Icon name="bell" size={20} color="accent" />
@@ -144,7 +144,7 @@ export default function Home() {
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push("/inventory")}
+                onPress={() => router.push("/stock")}
                 style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, padding: t.spacing.md, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}
               >
                 <Icon name="box" size={20} color="accent" />
