@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppThemeProvider, useAppTheme } from "@/theme";
+import { useEffectiveLocale } from "@/lib/i18n";
 import { configureNotificationHandler } from "@/lib/notifications";
 import { useNotifications } from "@/lib/notifications/use-notifications";
 import { usePushRegistration } from "@/lib/notifications/use-push-registration";
@@ -103,11 +104,17 @@ export default function RootLayout() {
         defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
       }),
   );
+  // Remount the whole navigation tree when the effective language changes.
+  // Translated strings come from a stable `translate` fn + global i18n.locale,
+  // so a store-driven re-render doesn't reliably re-translate every already
+  // mounted screen (focused screens can keep stale strings). Keying on the
+  // locale forces every screen to re-render in the new language at once.
+  const locale = useEffectiveLocale();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={client}>
         <AppThemeProvider>
-          <Gate />
+          <Gate key={locale} />
         </AppThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
