@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
+import { LayoutAnimation, Platform, Pressable, ScrollView, Share, UIManager, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,18 @@ import { useItem } from "@/lib/queries";
 import { ago, conditionLabels, km, label, rupees } from "@/lib/format";
 import { useBrowseStore, useCartQuantity } from "@/stores";
 import type { ItemDetail, Listing } from "@/lib/types";
+
+// Smoothly animate the gallery stage when swiping between photos of different heights.
+if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
+const MIN_RATIO = 0.8; // tallest stage: 4:5 (extreme portraits letterbox inside it)
+const MAX_RATIO = 1.91; // widest stage: 16:9
+
+function clampRatio(ratio: number) {
+  return Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
+}
 
 function toListing(d: ItemDetail): Listing {
   const { item, seller } = d;
@@ -103,7 +115,7 @@ export default function Product() {
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
-        <Gallery urls={item.media.map((m) => m.url)} />
+        <Gallery media={item.media} />
 
         <View style={{ padding: t.spacing.lg, gap: t.spacing.md }}>
           <View style={{ gap: t.spacing.xs }}>
@@ -229,24 +241,89 @@ export default function Product() {
   );
 }
 
-function Gallery({ urls }: { urls: string[] }) {
+/**
+ * Photo carousel. Every photo keeps its natural proportions: the stage height
+ * follows the current photo's aspect ratio (from stored media dimensions, or
+ * measured on load when missing), clamped so extreme portraits/wides still fit
+ * the screen. `contain` guarantees the whole photo is always visible — never
+ * cropped or distorted.
+ */
+function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
   const t = useAppTheme();
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
-  if (!urls.length) return <PartImage uri={null} style={{ borderRadius: 0 }} />;
+  const [measured, setMeasured] = useState<Record<string, number>>({});
+  const slides = media.filter((m, i, arr) => m.url && arr.findIndex((x) => x.id === m.id) === i);
+
+  if (!slides.length)
+    return (
+      <View style={{ width, aspectRatio: 4 / 3, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center" }}>
+        <Icon name="box" color="muted" size={40} />
+      </View>
+    );
+
+  const ratioFor = (m: ItemDetail["item"]["media"][number]) => {
+    const known = measured[m.id] ?? (m.width && m.height ? m.width / m.height : undefined);
+    return clampRatio(known ?? 4 / 3);
+  };
+  const current = Math.min(index, slides.length - 1);
+  const stageHeight = width / ratioFor(slides[current]);
+
   return (
-    <View>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width))}>
-        {urls.map((u) => (
-          <Image key={u} source={u} style={{ width, height: width * 0.8, backgroundColor: t.colors.default }} contentFit="contain" transition={150} />
+    <View style={{ height: stageHeight, backgroundColor: t.colors.default }}>
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onScroll={(e) => {
+          const next = Math.round(e.nativeEvent.contentOffset.x / width);
+          if (next !== index && next >= 0 && next < slides.length) {
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setIndex(next);
+          }
+        }}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ height: stageHeight }}
+      >
+        {slides.map((m, i) => (
+          <View key={m.id} style={{ width, height: stageHeight }}>
+            <Image
+              source={{ uri: m.url }}
+              accessibilityLabel={`Photo ${i + 1} of ${slides.length}`}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="contain"
+              transition={200}
+              recyclingKey={m.id}
+              onLoad={(e) => {
+                const s = e.source;
+                if (s?.width && s?.height) {
+                  const ratio = s.width / s.height;
+                  setMeasured((prev) => (prev[m.id] === ratio ? prev : { ...prev, [m.id]: ratio }));
+                }
+              }}
+            />
+          </View>
         ))}
       </ScrollView>
-      {urls.length > 1 && (
-        <View style={{ flexDirection: "row", justifyContent: "center", gap: 6, paddingTop: t.spacing.sm }}>
-          {urls.map((u, i) => (
-            <View key={u} style={{ width: i === index ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? t.colors.accent : t.colors.border }} />
-          ))}
-        </View>
+      {slides.length > 1 && (
+        <>
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", bottom: t.spacing.sm, alignSelf: "center", flexDirection: "row", gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: t.colors.background, opacity: 0.88 }}
+          >
+            {slides.map((m, i) => (
+              <View key={m.id} style={{ width: i === current ? 16 : 6, height: 6, borderRadius: 3, backgroundColor: i === current ? t.colors.accent : t.colors.border }} />
+            ))}
+          </View>
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", bottom: t.spacing.sm, right: t.spacing.md, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: t.colors.background, opacity: 0.88 }}
+          >
+            <Text variant="caption" style={{ fontVariant: ["tabular-nums"] }}>
+              {current + 1} / {slides.length}
+            </Text>
+          </View>
+        </>
       )}
     </View>
   );

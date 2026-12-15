@@ -65,7 +65,7 @@ export function MediaGallery({ media, imageHeight = 140 }: { media?: RequestMedi
               key={m.id}
               source={{ uri: m.url }}
               style={{ width: imageHeight * 1.25, height: imageHeight, borderRadius: t.radius.lg, backgroundColor: t.colors.default }}
-              contentFit="cover"
+              contentFit="contain"
               accessibilityLabel="Attached photo"
             />
           ))}
