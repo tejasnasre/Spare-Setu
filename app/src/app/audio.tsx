@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   RecordingPresets,
   useAudioPlayer,
@@ -9,14 +10,16 @@ import {
 } from "expo-audio";
 import { Button, Card, Screen, ScreenHeader, Text } from "@/components/ui";
 import { enablePlaybackMode, enableRecordingMode, requestMicrophonePermission } from "@/lib/audio";
+import { useCaptureStore } from "@/stores/capture";
 
 const fmt = (ms: number) => {
   const s = Math.floor(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-/** Voice note: record → stop → play back. */
+/** Voice note: record → stop → play back → hand back to the caller. */
 export default function AudioScreen() {
+  const { target } = useLocalSearchParams<{ target?: string }>();
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder);
   const [uri, setUri] = useState<string | null>(null);
@@ -49,6 +52,18 @@ export default function AudioScreen() {
     player.play();
   };
 
+  const useVoiceNote = () => {
+    if (!uri) return;
+    useCaptureStore.getState().finish({
+      target: target ?? "any",
+      kind: "audio",
+      uri,
+      name: `voice-note-${Date.now()}.m4a`,
+      mimeType: "audio/mp4",
+    });
+    router.back();
+  };
+
   return (
     <Screen header={<ScreenHeader title="Voice note" />} style={{ gap: 16 }}>
       {denied && (
@@ -72,6 +87,7 @@ export default function AudioScreen() {
           <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
             {fmt(playerStatus.currentTime * 1000)} / {fmt(playerStatus.duration * 1000)}
           </Text>
+          <Button title="Use voice note" onPress={useVoiceNote} />
         </View>
       )}
     </Screen>

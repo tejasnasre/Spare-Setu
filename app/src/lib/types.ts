@@ -25,6 +25,18 @@ export type StockHit = {
   lastConfirmedAt: string;
 };
 
+export type MediaAsset = {
+  id: string;
+  url: string;
+  mimeType?: string | null;
+  width?: number | null;
+  height?: number | null;
+  purpose?: string;
+  isPrivate?: boolean;
+};
+
+export type RequestMedia = { id: string; url: string; mimeType?: string | null };
+
 export type PartRequest = {
   id: string;
   code: string;
@@ -39,22 +51,45 @@ export type PartRequest = {
   createdAt: string;
   expiresAt: string;
   description?: string | null;
+  searchRadiusKm?: number;
+  neededBy?: string | null;
+  machineInfo?: string | null;
+  maxBudgetPaise?: number | null;
+  acceptableConditions?: Condition[];
+  acceptEquivalents?: boolean;
+  deliveryPreference?: string;
+  brandName?: string | null;
+  media?: RequestMedia[];
+  distanceKm?: number | null;
+  closedReason?: string | null;
+  seenAt?: string | null;
+  declinedAt?: string | null;
 };
 
 export type Quote = {
   id: string;
+  requestId?: string;
   partDescription: string;
+  partNumber?: string | null;
+  brandText?: string | null;
   condition: string;
   quantity: number;
   unitPricePaise: number;
+  gstRatePercent?: string | number | null;
+  hsnCode?: string | null;
   deliveryFeePaise: number;
   fulfilmentMode: string;
   etaMinutes: number;
   isEquivalent: boolean;
   warrantyDays: number | null;
+  paymentTerms?: string;
+  notes?: string | null;
+  validUntil?: string;
+  rejectionReason?: string | null;
+  createdAt?: string;
   status: string;
-  distanceKm: number;
-  seller: { name: string; ratingAvg?: string | number; ratingCount?: number; verificationStatus?: string };
+  distanceKm?: number | null;
+  seller?: { name: string; ratingAvg?: string | number; ratingCount?: number; verificationStatus?: string };
 };
 
 export type Order = {

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Badge, Card, ConfirmDialog, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { EmptyState, ErrorBox, Loading, QuoteCard } from "@/components/shop";
+import { MediaGallery } from "@/components/media/attachments";
 import { useAcceptQuote, useRequest } from "@/lib/queries";
 import { ago, urgencyLabels } from "@/lib/format";
 
@@ -81,6 +82,8 @@ export default function RequestDetail() {
         {!!r.description && <Text>{r.description}</Text>}
       </View>
 
+      <MediaGallery media={r.media} />
+
       <Text variant="heading">Offers ({quotes.length})</Text>
       {quotes.length === 0 ? (
         <EmptyState icon="bell" title={open ? "Waiting for offers" : "No offers"} body={open ? "We've alerted sellers nearby. You'll get a notification when an offer comes in." : undefined} />
@@ -91,7 +94,7 @@ export default function RequestDetail() {
         open={!!pending}
         onOpenChange={(o) => !o && setPending(null)}
         title="Accept this offer?"
-        description={pendingQuote ? `${pendingQuote.quantity} from ${pendingQuote.seller.name}. An order is placed right away and the seller is notified.` : undefined}
+        description={pendingQuote ? `${pendingQuote.quantity} from ${pendingQuote.seller?.name ?? "this seller"}. An order is placed right away and the seller is notified.` : undefined}
         confirmLabel="Accept & order"
         loading={accept.isPending}
         onConfirm={confirmAccept}

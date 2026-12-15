@@ -33,7 +33,16 @@ export const useOrders = (side: "buyer" | "seller" | "any") =>
 
 export const useOrder = (id: string) => useQuery({ queryKey: keys.order(id), queryFn: () => api<{ order: Order; counterparty: Order["sellerSnapshot"]; events?: { id: string; status: string; note: string | null; createdAt: string }[] }>(`/v1/orders/${id}`) });
 
-export type NewRequest = { title: string; rawPartNumber?: string; brandText?: string; quantity: number; urgency: "line_down" | "urgent" | "planned"; description?: string; acceptEquivalents?: boolean };
+export type NewRequest = {
+  title: string;
+  rawPartNumber?: string;
+  brandText?: string;
+  quantity: number;
+  urgency: "line_down" | "urgent" | "planned";
+  description?: string;
+  acceptEquivalents?: boolean;
+  mediaIds?: string[];
+};
 
 export function useCreateRequest() {
   const qc = useQueryClient();

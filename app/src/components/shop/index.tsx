@@ -204,16 +204,18 @@ export function QuoteCard({ q, best, onAccept, accepting }: { q: Quote; best?: b
       <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "center" }}>
         {best && <Badge label="Fastest" tone="accent" />}
         {q.isEquivalent && <Badge label="Equivalent part" tone="warning" />}
-        <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
-          {km(q.distanceKm)} away
-        </Text>
+        {q.distanceKm != null && (
+          <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
+            {km(q.distanceKm)} away
+          </Text>
+        )}
       </View>
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
         <View style={{ flex: 1, gap: t.spacing.xxs }}>
           <Text variant="label" numberOfLines={2}>
             {q.partDescription}
           </Text>
-          <Meta items={[q.seller.name, conditionLabels[q.condition], q.warrantyDays ? `${q.warrantyDays}d warranty` : null]} />
+          <Meta items={[q.seller?.name, conditionLabels[q.condition] ?? q.condition, q.warrantyDays ? `${q.warrantyDays}d warranty` : null]} />
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <Text variant="heading">{rupees(q.unitPricePaise)}</Text>
