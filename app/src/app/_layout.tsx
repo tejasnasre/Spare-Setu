@@ -65,8 +65,10 @@ function Gate() {
           <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
         </Stack.Protected>
         <Stack.Protected guard={viewer.ready}>
+          <Stack.Screen name="incoming" />
           <Stack.Screen name="requests/[id]" />
           <Stack.Screen name="requests/edit" />
+          <Stack.Screen name="quote/[id]" />
           <Stack.Screen name="orders/[id]" />
           <Stack.Screen name="camera" />
           <Stack.Screen name="audio" />

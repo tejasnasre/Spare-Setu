@@ -128,6 +128,35 @@ export type RequestRouting = {
   declineReason: string | null;
 };
 
+export type InventoryStatus = "active" | "paused" | "out_of_stock" | "archived";
+
+export type InventoryItem = {
+  id: string;
+  partId?: string | null;
+  title: string;
+  rawPartNumber: string | null;
+  normalizedPartNumber?: string | null;
+  brandId?: string | null;
+  brandText: string | null;
+  categoryId?: string | null;
+  description?: string | null;
+  condition: Condition;
+  quantity: number;
+  reservedQuantity: number;
+  unit: string;
+  unitPricePaise: number | null;
+  gstRatePercent: string | number;
+  hsnCode?: string | null;
+  minOrderQuantity?: number;
+  storeLocation?: string | null;
+  status: InventoryStatus;
+  source?: string;
+  lastConfirmedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
+  media?: { id: string; url: string }[];
+};
+
 export type Quote = {
   id: string;
   requestId?: string;

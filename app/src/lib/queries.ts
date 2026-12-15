@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, ItemDetail, ListingPage, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
+import type { BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -12,6 +12,11 @@ export const keys = {
   request: (id: string) => ["request", id] as const,
   orders: (side: string) => ["orders", side] as const,
   order: (id: string) => ["order", id] as const,
+  incoming: (all: boolean) => ["incoming", all] as const,
+  inventory: (filters: InventoryFilters) => ["inventory", filters] as const,
+  inventoryItem: (id: string) => ["inventory", "item", id] as const,
+  notifications: ["notifications"] as const,
+  me: ["me"] as const,
 };
 
 export const useMyBusinesses = (enabled: boolean) => useQuery({ queryKey: keys.businesses, queryFn: () => api<MyBusiness[]>("/v1/businesses/mine"), enabled });
@@ -75,6 +80,105 @@ export function useCancelRequest(id: string) {
       qc.invalidateQueries({ queryKey: keys.dashboard });
       qc.invalidateQueries({ queryKey: ["incoming"] });
     },
+  });
+}
+
+// ---------------------------------------------------------------- supplier inbox & quotes
+
+export function useIncomingRequests(all = false) {
+  return useInfiniteQuery({
+    queryKey: keys.incoming(all),
+    queryFn: ({ pageParam }) =>
+      api<Page<IncomingRequest>>("/v1/requests/incoming", { query: { all: all || undefined, cursor: pageParam ?? undefined, limit: 20 } }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+export type DeclineReason = "not_in_stock" | "dont_deal_in_this" | "too_far" | "other";
+
+export function useDeclineRequest(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (reason: DeclineReason) => api<{ ok: true }>(`/v1/requests/${requestId}/decline`, { body: { reason } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["incoming"] });
+      qc.invalidateQueries({ queryKey: keys.request(requestId) });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export type QuoteBody = {
+  inventoryItemId?: string;
+  partDescription: string;
+  partNumber?: string;
+  brandText?: string;
+  isEquivalent?: boolean;
+  condition: Condition;
+  quantity: number;
+  unitPricePaise: number;
+  gstRatePercent?: number;
+  hsnCode?: string;
+  deliveryFeePaise?: number;
+  fulfilmentMode: "pickup" | "seller_delivery" | "third_party_courier";
+  etaMinutes: number;
+  warrantyDays?: number;
+  paymentTerms?: string;
+  notes?: string;
+  validForHours?: number;
+};
+
+export function useSubmitQuote(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: QuoteBody) => api<Quote>(`/v1/requests/${requestId}/quotes`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(requestId) });
+      qc.invalidateQueries({ queryKey: ["incoming"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useRejectQuote(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { quoteId: string; reason?: string }) => api<{ ok: true }>(`/v1/quotes/${v.quoteId}/reject`, { body: { reason: v.reason || undefined } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(requestId) });
+      qc.invalidateQueries({ queryKey: keys.requests });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useWithdrawQuote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { quoteId: string; requestId: string }) => api<{ ok: true }>(`/v1/quotes/${v.quoteId}/withdraw`, { body: {} }),
+    onSuccess: (_data, v) => {
+      qc.invalidateQueries({ queryKey: keys.request(v.requestId) });
+      qc.invalidateQueries({ queryKey: ["incoming"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+// ---------------------------------------------------------------- inventory
+
+export type InventoryFilters = { q?: string; status?: InventoryStatus; stale?: boolean };
+
+export function useInventory(filters: InventoryFilters = {}, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: keys.inventory(filters),
+    queryFn: ({ pageParam }) =>
+      api<Page<InventoryItem>>("/v1/inventory", {
+        query: { q: filters.q || undefined, status: filters.status, stale: filters.stale || undefined, cursor: pageParam ?? undefined, limit: 30 },
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
   });
 }
 

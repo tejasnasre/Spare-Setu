@@ -197,7 +197,21 @@ export function OrderRow({ o, onPress }: { o: Order; onPress?: () => void }) {
   );
 }
 
-export function QuoteCard({ q, best, onAccept, accepting }: { q: Quote; best?: boolean; onAccept?: () => void; accepting?: boolean }) {
+export function QuoteCard({
+  q,
+  best,
+  onAccept,
+  accepting,
+  onReject,
+  rejecting,
+}: {
+  q: Quote;
+  best?: boolean;
+  onAccept?: () => void;
+  accepting?: boolean;
+  onReject?: () => void;
+  rejecting?: boolean;
+}) {
   const t = useAppTheme();
   return (
     <Card style={best ? { borderWidth: 1.5, borderColor: t.colors.accent } : undefined}>
@@ -230,7 +244,12 @@ export function QuoteCard({ q, best, onAccept, accepting }: { q: Quote; best?: b
           {q.fulfilmentMode === "pickup" ? "Pickup" : "Delivery"} in {eta(q.etaMinutes)}
         </Text>
       </View>
-      {q.status === "submitted" && onAccept && <Button title={`Accept · ${q.quantity} for ${rupees(q.unitPricePaise * q.quantity)}`} loading={accepting} onPress={onAccept} />}
+      {q.status === "submitted" && (onAccept || onReject) && (
+        <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
+          {onReject && <Button title="Decline" variant="secondary" loading={rejecting} onPress={onReject} style={{ flex: onAccept ? 0 : 1 }} />}
+          {onAccept && <Button title={`Accept · ${q.quantity} for ${rupees(q.unitPricePaise * q.quantity)}`} loading={accepting} onPress={onAccept} style={{ flex: 1 }} />}
+        </View>
+      )}
       {q.status !== "submitted" && <Badge label={q.status} tone={q.status === "accepted" ? "success" : "default"} />}
     </Card>
   );
