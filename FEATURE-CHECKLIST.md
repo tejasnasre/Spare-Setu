@@ -8,14 +8,14 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 
 | Version | ✅ Done | 🟡 Partial | ⬜ Not started | Total |
 |---|---:|---:|---:|---:|
-| V1 — Core request flow | 33 | 1 | 0 | 34 |
+| V1 — Core request flow | 34 | 0 | 0 | 34 |
 | V2 — Snap and Speak AI | 0 | 2 | 9 | 11 |
 | V3 — Inventory and Smart Match | 7 | 5 | 0 | 12 |
 | V4 — Substitute Finder | 0 | 1 | 8 | 9 |
 | Later (pitch slide) | 1 | 1 | 3 | 5 |
-| **Total** | **41** | **10** | **20** | **71** |
+| **Total** | **42** | **9** | **20** | **71** |
 
-**Bottom line:** the V1 request flow now works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), with push registration, in-app notifications, and inventory management (list/search, add/edit, sold, scan/OCR → review). What remains is explicit buyer/supplier roles, V2 AI request drafting, the V3 five-best-first alerting/AI extraction, and V4 substitute finder.
+**Bottom line:** the V1 request flow now works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), with push registration, in-app notifications, buyer/supplier intent at setup, and inventory management (list/search, add/edit, sold, scan/OCR → review). What remains is V2 AI request drafting, the V3 five-best-first alerting/AI extraction, and V4 substitute finder.
 
 ---
 
@@ -28,7 +28,7 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 - [x] ✅ Email sign-up / sign-in with email verification — `app/src/app/sign-in.tsx`, Better Auth
 - [x] ✅ Business type at setup: factory / dealer / distributor / repair shop — `app/src/app/onboarding.tsx`
 - [x] ✅ Business name, address, phone and GPS location captured before buying — `POST /v1/businesses`
-- [ ] 🟡 Buyer/Supplier role chosen at sign-up — role is inferred from business type; no explicit buyer/supplier switch
+- [x] ✅ Buyer/Supplier role chosen at sign-up — onboarding asks "Buy parts / Sell parts / Buy and sell" (sets `acceptsRequests` on `POST /v1/businesses`), and Account has a "Receive quote requests" switch backed by `PATCH /v1/businesses/me`
 
 ### Buyer request
 
@@ -172,5 +172,4 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 1. **V2 Snap and Speak** — server AI function, "Analysing" state, editable summary card, follow-up prompt, manual fallback.
 2. **Five-best-first alerting + timed widen** — finish the Smart Match behaviour described in the plan.
 3. **V4 bearing table + substitute comparison + technician approval** — the last demo feature.
-4. **Explicit buyer/supplier role at sign-up** — optional UX clarity over the inferred business-type role.
-5. **AI extraction for scans** — replace the heuristic OCR line parser with model-backed field extraction.
+4. **AI extraction for scans** — replace the heuristic OCR line parser with model-backed field extraction.

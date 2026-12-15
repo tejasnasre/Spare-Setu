@@ -48,7 +48,7 @@ These lists can be sorted by price or distance, so their `cursor` is an **offset
 | | |
 |---|---|
 | 👤 `POST /v1/businesses` | Register: creates the organization and profile. GSTIN is checksum-validated and unique, PAN is derived, phone is normalised to E.164. `acceptTerms: true` is required (consent is recorded). |
-| 👤 `GET /v1/businesses/mine` | My businesses with role and verification status |
+| 👤 `GET /v1/businesses/mine` | My businesses with role, verification status and `acceptsRequests` (receives routed quote requests) |
 | 🏭 `GET /v1/businesses/me` | Full private profile, role, permissions, categories, brands, documents |
 | 🏭 `PATCH /v1/businesses/me` [business:update] | Changing legal fields on a verified business sends it back to `pending` |
 | 🏭 `PUT /v1/businesses/me/categories` · `PUT /me/brands` | What we deal in (drives request routing) |
