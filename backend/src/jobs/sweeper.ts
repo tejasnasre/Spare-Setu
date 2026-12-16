@@ -6,7 +6,7 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { db, pool } from "../db";
 import { order, partRequest, quote } from "../db/schema";
 import { transition, DISPUTE_WINDOW_H } from "../lib/orders";
-import { notifyOrg } from "../lib/notify";
+import { checkPushReceipts, notifyOrg } from "../lib/notify";
 import { log } from "../lib/logger";
 
 const LOCK_KEY = 72_731_001;
@@ -78,6 +78,7 @@ export function startJobs() {
   const tick = () =>
     withLock(async () => {
       await sweep();
+      await checkPushReceipts();
       if (ticks++ % 60 === 0) await recomputeResponseTimes();
     }).catch((e) => log.error("jobs.tick_failed", { err: String(e) }));
   const handle = setInterval(tick, 60_000);

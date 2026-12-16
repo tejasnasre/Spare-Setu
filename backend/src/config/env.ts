@@ -42,6 +42,10 @@ export const env = {
     privateKey: optional("IMAGEKIT_PRIVATE_KEY"),
     urlEndpoint: optional("IMAGEKIT_URL_ENDPOINT"),
   },
+  expo: {
+    /** Optional Expo access token, required when Enhanced Push Security is enabled in the Expo dashboard. */
+    accessToken: optional("EXPO_ACCESS_TOKEN"),
+  },
   /** Deep-link / web base used inside emails (verify email, reset password, invites). */
   appUrl: optional("APP_URL", "sparesetu://"),
   /** Current Terms of Service version users must accept. Bump to force re-acceptance. */

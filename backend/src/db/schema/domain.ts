@@ -746,6 +746,20 @@ export const pushToken = pgTable(
   (t) => [index().on(t.userId)],
 );
 
+/**
+ * Expo push ticket ids waiting for a receipt check (Expo clears receipts after 24h).
+ * Kept here rather than in memory so receipts survive restarts and multiple API instances.
+ */
+export const pushReceipt = pgTable(
+  "push_receipt",
+  {
+    ticketId: text().primaryKey(),
+    token: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt)],
+);
+
 // ---------------------------------------------------------------- legal, trust & safety
 /** Proof that a user accepted a specific version of a legal document (IT Act / DPDP Act 2023 consent record). */
 export const legalAcceptance = pgTable(
