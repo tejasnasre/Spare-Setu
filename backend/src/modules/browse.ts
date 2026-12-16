@@ -381,7 +381,7 @@ export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] 
 
       const where = filterWhere(query);
       const [byImage, byText] = await Promise.all([
-        nearestByImage(vector, where, TUNING.maxDistance.imageToImage, 60),
+        nearestByImage(vector, where, TUNING.maxDistance.imageToImage, { limit: 60, margin: TUNING.imageMargin }),
         nearestByText({ provider: "gemini", vector }, where, TUNING.maxDistance.imageToText, 60),
       ]);
       const ids = fuseRanks([{ ids: byImage }, { ids: byText, weight: 0.7 }]).slice(0, query.limit ?? 30);

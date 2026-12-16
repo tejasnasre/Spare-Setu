@@ -9,3 +9,7 @@ dist/
 
 # Reference screenshots captured from other apps (design inspiration only, ~7MB).
 docs/inspiration/edukaan/
+
+# Firebase / secret keys
+app/google-services.json
+**/*firebase-adminsdk-*.json

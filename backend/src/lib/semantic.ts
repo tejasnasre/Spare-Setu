@@ -9,29 +9,36 @@
 import { and, cosineDistance, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "../db";
 import { brand, businessProfile, inventoryItem, inventoryMedia, listingEmbedding, listingImageEmbedding, organization } from "../db/schema";
-import { EmbeddingError, providers, type ImageInput, type Provider } from "./embeddings";
+import { EmbeddingError, GEMINI_DIMS, GEMINI_MODEL, MISTRAL_DIMS, MISTRAL_MODEL, providers, type ImageInput, type Provider } from "./embeddings";
 import { AppError } from "./errors";
 import { redis } from "./rate-limit";
 import { log } from "./logger";
 
 /**
  * Cosine-distance cut-offs (0 = identical, 2 = opposite). Nearest-neighbour search always returns
- * something, so without a cut-off an unrelated query would still "match". Starting values, to be
- * calibrated against real Gemini/Mistral vectors on the seeded catalogue (docs/search.md, Tuning).
+ * something, so without a cut-off an unrelated query would still "match". Gemini values were
+ * calibrated on the seeded catalogue on 2026-12-16 (measurements in docs/search.md, Tuning).
  */
 export const TUNING = {
   candidates: 200,
   rrfK: 60,
   maxDistance: {
-    geminiText: 0.6,
+    /** Relevant 0.20–0.37 (incl. Hindi/Marathi); "pizza" starts at 0.380, "cotton saree" at 0.409. */
+    geminiText: 0.37,
+    /** Not calibrated yet: the Mistral account had no API plan when Gemini was tuned. */
     mistralText: 0.4,
-    /** Text query vs listing photo: cross-modal distances run higher than text vs text. */
-    geminiTextToImage: 0.75,
-    /** Uploaded photo vs listing photo. */
-    imageToImage: 0.45,
-    /** Uploaded photo vs listing text. */
-    imageToText: 0.75,
+    /** Text query vs listing photo. Relevant ≤ 0.385; wrong category from 0.394. */
+    geminiTextToImage: 0.39,
+    /** Uploaded photo vs listing photo. Compressed range: a cat lands at 0.329 from bearings. */
+    imageToImage: 0.32,
+    /** Uploaded photo vs listing text. Right part ~0.40; unrelated photos ≥ 0.46. */
+    imageToText: 0.42,
   },
+  /**
+   * Photo vs photo also keeps only results within this distance of the best one: a real match
+   * stands out (solenoid 0.264, next 0.294), an unrelated photo gets a flat list (cat: 0.329–0.337).
+   */
+  imageMargin: 0.03,
 };
 
 export type QueryVector = { provider: Provider; vector: number[] };
@@ -43,7 +50,9 @@ const MEMO_MAX = 500;
 const cooldownUntil: Record<Provider, number> = { gemini: 0, mistral: 0 };
 
 const normalizeQuery = (q: string) => q.trim().toLowerCase().replace(/\s+/g, " ");
-const cacheKey = (provider: Provider, q: string) => `sem:q:v1:${provider}:${new Bun.CryptoHasher("sha1").update(q).digest("hex")}`;
+/** Model and size are part of the key, so changing either can never serve an old vector. */
+const MODEL_TAG: Record<Provider, string> = { gemini: `${GEMINI_MODEL}-${GEMINI_DIMS}`, mistral: `${MISTRAL_MODEL}-${MISTRAL_DIMS}` };
+const cacheKey = (provider: Provider, q: string) => `sem:q:${MODEL_TAG[provider]}:${new Bun.CryptoHasher("sha1").update(q).digest("hex")}`;
 
 async function cacheGet(key: string): Promise<number[] | null> {
   const hit = memo.get(key);
@@ -74,7 +83,7 @@ async function cacheSet(key: string, v: number[]) {
 /** Back off a failing provider so every search doesn't pay its timeout. Bad keys back off longer. */
 function coolDown(provider: Provider, e: unknown) {
   const status = e instanceof EmbeddingError ? e.status : null;
-  const ms = status === 401 || status === 403 ? 10 * 60_000 : 60_000;
+  const ms = e instanceof EmbeddingError && e.accountProblem ? 10 * 60_000 : 60_000;
   cooldownUntil[provider] = Date.now() + ms;
   log.warn("semantic.provider_failed", { provider, status, cooldownSec: ms / 1000, err: String(e).slice(0, 300) });
 }
@@ -140,18 +149,28 @@ export async function nearestByText(q: QueryVector, where: SQL, maxDistance: num
   return (rows as { id: string }[]).map((r) => r.id);
 }
 
-/** Listing ids ranked by their closest photo to `vector` (a Gemini text or image vector). */
-export async function nearestByImage(vector: number[], where: SQL, maxDistance: number, limit = TUNING.candidates): Promise<string[]> {
+/**
+ * Listing ids ranked by their closest photo to `vector` (a Gemini text or image vector).
+ * `margin`: also drop results further than this from the best one (see TUNING.imageMargin).
+ */
+export async function nearestByImage(
+  vector: number[],
+  where: SQL,
+  maxDistance: number,
+  opts: { limit?: number; margin?: number } = {},
+): Promise<string[]> {
   const distance = sql<number>`min(${cosineDistance(listingImageEmbedding.gemini, vector)})`;
-  const rows = await filteredItems({ id: inventoryItem.id })
+  const rows = (await filteredItems({ id: inventoryItem.id, distance })
     .innerJoin(inventoryMedia, eq(inventoryMedia.inventoryItemId, inventoryItem.id))
     .innerJoin(listingImageEmbedding, eq(listingImageEmbedding.mediaId, inventoryMedia.mediaId))
     .where(and(where, sql`${listingImageEmbedding.gemini} is not null`))
     .groupBy(inventoryItem.id)
     .having(sql`${distance} < ${maxDistance}`)
     .orderBy(distance)
-    .limit(limit);
-  return (rows as { id: string }[]).map((r) => r.id);
+    .limit(opts.limit ?? TUNING.candidates)) as { id: string; distance: number }[];
+  const best = rows[0]?.distance;
+  const kept = opts.margin === undefined || best === undefined ? rows : rows.filter((r) => Number(r.distance) <= Number(best) + opts.margin!);
+  return kept.map((r) => r.id);
 }
 
 /** Load listing rows for `ids` and return them in the order of `ids`. */

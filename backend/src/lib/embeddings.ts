@@ -42,6 +42,14 @@ export class EmbeddingError extends Error {
   get retryable() {
     return this.status === null || this.status === 408 || this.status === 429 || this.status >= 500;
   }
+  /** Bad key, no billing/plan (402), forbidden: nothing to do with the input, so never blame a row. */
+  get accountProblem() {
+    return this.status === 401 || this.status === 402 || this.status === 403;
+  }
+  /** The whole provider is unusable right now (vs. it rejecting one specific input). */
+  get providerWide() {
+    return this.retryable || this.accountProblem;
+  }
 }
 
 type Part = { text: string } | { inline_data: { mime_type: string; data: string } };

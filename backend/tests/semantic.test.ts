@@ -91,6 +91,9 @@ describe("Gemini client", () => {
     expect(e429.status).toBe(429);
     expect(e429.retryable).toBe(true);
     expect(new EmbeddingError("bad", "gemini", 400).retryable).toBe(false);
+    // Billing/auth failures are about the account, never a specific listing.
+    for (const s of [401, 402, 403]) expect(new EmbeddingError("acct", "mistral", s).providerWide).toBe(true);
+    expect(new EmbeddingError("bad input", "gemini", 400).providerWide).toBe(false);
   });
 });
 

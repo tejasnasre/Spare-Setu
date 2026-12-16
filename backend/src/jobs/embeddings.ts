@@ -55,14 +55,14 @@ async function embedTexts(provider: Provider, docs: string[]): Promise<{ vectors
     return { vectors: await client.embedDocuments(docs), fatal: null };
   } catch (e) {
     const err = e instanceof EmbeddingError ? e : new EmbeddingError(String(e), provider, null);
-    if (err.retryable || docs.length === 1) return { vectors: docs.map(() => null), fatal: err.retryable ? err : null };
+    if (err.providerWide || docs.length === 1) return { vectors: docs.map(() => null), fatal: err.providerWide ? err : null };
     // A 4xx for the batch: find the input(s) it dislikes instead of failing all of them forever.
     const vectors: (number[] | null)[] = [];
     for (const d of docs) {
       try {
         vectors.push((await client.embedDocuments([d]))[0]!);
       } catch (inner) {
-        if (inner instanceof EmbeddingError && inner.retryable) return { vectors: [...vectors, ...docs.slice(vectors.length).map(() => null)], fatal: inner };
+        if (inner instanceof EmbeddingError && inner.providerWide) return { vectors: [...vectors, ...docs.slice(vectors.length).map(() => null)], fatal: inner };
         vectors.push(null);
       }
     }
@@ -228,7 +228,7 @@ export async function indexListingImages(limit = 18) {
       vectors = await client.embedImages(chunk.map((c) => c.image));
     } catch (e) {
       const err = e instanceof EmbeddingError ? e : new EmbeddingError(String(e), "gemini", null);
-      if (err.retryable) {
+      if (err.providerWide) {
         log.warn("embed.image_provider_failed", { err: err.message.slice(0, 300) });
         break; // try again next tick; don't count against the images
       }
