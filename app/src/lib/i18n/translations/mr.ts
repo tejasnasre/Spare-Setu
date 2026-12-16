@@ -225,6 +225,7 @@ export const mr: Translations = {
     title: "सूचना",
     markAllRead: "सर्व वाचलेले म्हणून चिन्हांकित करा",
     channelDefault: "डीफॉल्ट",
+    channelUrgent: "तातडीचे",
     unreadCount: "%{count} वाचलेली नाहीत",
     signInBody: "तुमच्या विनंत्यांवरील ऑफर्स, ऑर्डर अपडेट्स आणि तुमच्या साठ्याजवळच्या नवीन विनंत्या पाहण्यासाठी साइन इन करा.",
     emptyTitle: "अजून सूचना नाहीत",

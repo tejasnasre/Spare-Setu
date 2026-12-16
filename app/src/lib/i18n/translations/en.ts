@@ -229,6 +229,7 @@ export const en = {
     title: "Notifications",
     markAllRead: "Mark all read",
     channelDefault: "Default",
+    channelUrgent: "Urgent",
     unreadCount: "%{count} unread",
     signInBody: "Sign in to see offers on your requests, order updates and requests near your stock.",
     emptyTitle: "No notifications yet",

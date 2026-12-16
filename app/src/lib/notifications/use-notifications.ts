@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,6 +15,24 @@ export function notificationRoute(n: { type?: string; data?: Record<string, unkn
   if (n.type === "verification.result" || typeof data.status === "string") return "/account";
   if (typeof data.threadId === "string") return "/orders";
   return null;
+}
+
+let navigatorReady = false;
+let pendingRoute: string | null = null;
+
+function openNotification(notification: Notifications.Notification) {
+  const route = notificationRoute({
+    type: notification.request.content.data?.type as string | undefined,
+    data: (notification.request.content.data ?? {}) as Record<string, unknown>,
+  });
+  if (!route) return;
+  if (navigatorReady) router.push(route as never);
+  else pendingRoute = route;
+}
+
+// Register at module load so a tap that launches the app (especially on iOS) isn't missed.
+if (Platform.OS !== "web") {
+  Notifications.addNotificationResponseReceivedListener((response) => openNotification(response.notification));
 }
 
 /**
@@ -35,21 +54,23 @@ export function useNotifications() {
       void qc.invalidateQueries({ queryKey: ["incoming"] });
     };
 
-    const open = (n: Notifications.Notification) => {
-      const route = notificationRoute({
-        type: n.request.content.data?.type as string | undefined,
-        data: (n.request.content.data ?? {}) as Record<string, unknown>,
-      });
-      if (route) router.push(route as never);
-    };
+    navigatorReady = true;
 
+    // Cold start: the response listener may not have fired before navigation mounted.
     const last = Notifications.getLastNotificationResponse();
-    if (last) open(last.notification);
+    if (last) {
+      if (!pendingRoute) openNotification(last.notification);
+      Notifications.clearLastNotificationResponse();
+    }
+    if (pendingRoute) {
+      const route = pendingRoute;
+      pendingRoute = null;
+      router.push(route as never);
+    }
 
-    const responseSub = Notifications.addNotificationResponseReceivedListener((r) => open(r.notification));
     const receivedSub = Notifications.addNotificationReceivedListener(() => invalidate());
     return () => {
-      responseSub.remove();
+      navigatorReady = false;
       receivedSub.remove();
     };
   }, [qc]);

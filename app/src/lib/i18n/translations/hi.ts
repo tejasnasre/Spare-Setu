@@ -225,6 +225,7 @@ export const hi: Translations = {
     title: "सूचनाएँ",
     markAllRead: "सभी को पढ़ा हुआ चिह्नित करें",
     channelDefault: "डिफ़ॉल्ट",
+    channelUrgent: "तत्काल",
     unreadCount: "%{count} अपठित",
     signInBody: "अपने अनुरोधों पर ऑफ़र, ऑर्डर अपडेट और अपने स्टॉक के पास नए अनुरोध देखने के लिए साइन इन करें।",
     emptyTitle: "अभी कोई सूचना नहीं",
