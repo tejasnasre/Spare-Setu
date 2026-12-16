@@ -257,7 +257,8 @@ export type Listing = {
   createdAt: string;
 };
 
-export type ListingPage = { items: Listing[]; total: number; sort: Sort; nextCursor: string | null };
+/** `semantic`: which provider served the semantic part of a search (docs/search.md); null = keyword-only. */
+export type ListingPage = { items: Listing[]; total: number; sort: Sort; nextCursor: string | null; semantic?: "gemini" | "mistral" | null };
 
 export type BrowseCategory = { id: string; name: string; slug: string; parentId: string | null; itemCount: number; children: BrowseCategory[] };
 

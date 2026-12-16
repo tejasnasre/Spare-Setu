@@ -82,6 +82,17 @@ export default function Search() {
         {!scoped && (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={tr("search.photoSearchA11y")}
+            hitSlop={6}
+            onPress={() => router.push("/photo-search")}
+            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+          >
+            <Icon name="camera" size={20} color="muted" />
+          </Pressable>
+        )}
+        {!scoped && (
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel={tr("home.scanBarcodeA11y")}
             hitSlop={6}
             onPress={() => router.push("/scan")}

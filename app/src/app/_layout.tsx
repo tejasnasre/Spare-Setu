@@ -73,6 +73,7 @@ function Gate() {
           <Stack.Screen name="account" />
           <Stack.Screen name="scan" options={{ animation: "fade" }} />
           <Stack.Screen name="ocr" />
+          <Stack.Screen name="photo-search" />
         </Stack.Protected>
         <Stack.Protected guard={!viewer.signedIn}>
           <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />

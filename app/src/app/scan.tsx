@@ -215,6 +215,13 @@ export default function ScanScreen() {
               {tr("scan.readFromPhoto")}
             </Text>
           </Pressable>
+          {!inventoryMode && (
+            <Pressable accessibilityRole="button" accessibilityLabel={tr("scan.findByPhotoA11y")} onPress={() => router.replace("/photo-search")} hitSlop={8}>
+              <Text variant="label" style={{ color: "#fff", textAlign: "center" }}>
+                {tr("scan.findByPhoto")}
+              </Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>

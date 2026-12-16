@@ -27,17 +27,19 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
         .join("&")
     : "";
   const cookie = await authClient.getCookie();
+  // FormData (file uploads): fetch sets the multipart Content-Type with its boundary itself.
+  const isForm = init.body instanceof FormData;
   const res = await fetch(`${baseURL}${path}${qs ? `?${qs}` : ""}`, {
     method: init.method ?? (init.body ? "POST" : "GET"),
     // The session cookie comes from SecureStore (set below); keep iOS/Android cookie jars out of it.
     credentials: "omit",
     headers: {
       Accept: "application/json",
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...(init.body && !isForm ? { "Content-Type": "application/json" } : {}),
       ...(cookie ? { Cookie: cookie } : {}),
       ...(activeOrgId ? { "X-Organization-Id": activeOrgId } : {}),
     },
-    body: init.body ? JSON.stringify(init.body) : undefined,
+    body: isForm ? (init.body as FormData) : init.body ? JSON.stringify(init.body) : undefined,
   });
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
