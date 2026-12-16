@@ -16,7 +16,12 @@
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "NSCameraUsageDescription": "$(PRODUCT_NAME) needs access to your Camera to capture photos and videos.",
-        "NSMicrophoneUsageDescription": "$(PRODUCT_NAME) needs access to your Microphone to record audio for video recordings and voice notes."
+        "NSMicrophoneUsageDescription": "$(PRODUCT_NAME) needs access to your Microphone to record audio for video recordings and voice notes.",
+        "CFBundleLocalizations": [
+          "en",
+          "mr",
+          "hi"
+        ]
       },
       "bundleIdentifier": "app.sparesetu.in"
     },
@@ -37,7 +42,8 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
-      "package": "app.sparesetu.in"
+      "package": "app.sparesetu.in",
+      "googleServicesFile" : "./google-services.json"
     },
     "web": {
       "output": "server",
@@ -119,8 +125,16 @@
         "expo-localization",
         {
           "supportedLocales": {
-            "ios": ["en", "mr", "hi"],
-            "android": ["en", "mr", "hi"]
+            "ios": [
+              "en",
+              "mr",
+              "hi"
+            ],
+            "android": [
+              "en",
+              "mr",
+              "hi"
+            ]
           }
         }
       ]
@@ -128,6 +142,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a47bfbfe-f003-423d-9f3c-640728e3f721"
+      }
     }
   }
 }
