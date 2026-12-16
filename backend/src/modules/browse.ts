@@ -206,7 +206,7 @@ async function listListings(p: ListParams) {
 /**
  * Keyword + semantic search (docs/search.md). Three ranked candidate lists, fused by rank:
  *  1. keyword (part number, full text, trigram), as before
- *  2. query vector vs listing text vectors (Gemini, or Mistral when Gemini failed)
+ *  2. query vector vs listing text vectors (Gemini)
  *  3. query vector vs listing photo vectors (Gemini only: same space as text)
  * Exact part-number matches are pinned first so semantic results never bury them.
  */
@@ -222,8 +222,8 @@ async function hybridListings(p: ListParams, text: ReturnType<typeof textSearch>
       .where(and(where, text.match))
       .orderBy(sql`${text.score} desc`, sql`${inventoryItem.createdAt} desc`)
       .limit(TUNING.candidates),
-    nearestByText(qv, where, qv.provider === "gemini" ? TUNING.maxDistance.geminiText : TUNING.maxDistance.mistralText),
-    qv.provider === "gemini" ? nearestByImage(qv.vector, where, TUNING.maxDistance.geminiTextToImage) : Promise.resolve([]),
+    nearestByText(qv, where, TUNING.maxDistance.geminiText),
+    nearestByImage(qv.vector, where, TUNING.maxDistance.geminiTextToImage),
   ]);
 
   const fused = fuseRanks(

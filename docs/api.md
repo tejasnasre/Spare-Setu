@@ -43,7 +43,7 @@ Guests can browse, search, view items and price a cart. Login is required only a
 | 🔓 `GET /featured` | Home: `newArrivals`, `surplusDeals`, `topSellers`, `popularBrands` |
 
 **List filters** (`/search`, `/items`): `categoryId`, `brandId`, `sellerId`, `condition`, `sellerType`, `verifiedOnly`, `pricedOnly`, `priceMinPaise`, `priceMaxPaise`, `lat`+`lng` (adds `distanceKm`), `sort=relevance|newest|price_asc|price_desc|nearest`, `limit` (≤50), `cursor`.
-These lists can be sorted by price or distance, so their `cursor` is an **offset** string. Response: `{ items, total, sort, nextCursor, semantic }`. Every listing row has `thumbUrl`. `semantic` is the provider that served the semantic part of a search (`gemini`, `mistral`), or `null` for keyword-only (no provider reachable, or not a text search).
+These lists can be sorted by price or distance, so their `cursor` is an **offset** string. Response: `{ items, total, sort, nextCursor, semantic }`. Every listing row has `thumbUrl`. `semantic` is `gemini` when the semantic part was served by Gemini embeddings, or `null` for keyword-only (provider down, no key, or not a text search).
 
 ## Businesses (KYB)
 | | |

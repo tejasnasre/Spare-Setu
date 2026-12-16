@@ -2,9 +2,9 @@
  * Background indexer for semantic search (docs/search.md). Runs on the jobs tick and from
  * `bun run db:embed` (backfill).
  *
- * - Listing text: embedded with every configured provider. A content hash skips re-embedding when
- *   only stock or price changed (those bump `updated_at` constantly).
- * - Listing photos: embedded with Gemini only (Mistral has no image model).
+ * - Listing text: embedded with Gemini. A content hash skips re-embedding when only stock or price
+ *   changed (those bump `updated_at` constantly).
+ * - Listing photos: embedded with Gemini too (same model, one vector space).
  *
  * Provider-wide failures (network, 429, 5xx) stop the run and are retried next tick without
  * penalising rows. A provider rejecting one specific input backs that row off exponentially.
@@ -12,7 +12,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { brand, inventoryItem, inventoryMedia, listingEmbedding, listingImageEmbedding, mediaAsset, partCategory } from "../db/schema";
-import { EmbeddingError, GEMINI_MODEL, MISTRAL_MODEL, geminiDocumentText, providers, sniffImage, type ImageInput, type Provider } from "../lib/embeddings";
+import { EmbeddingError, GEMINI_MODEL, geminiDocumentText, providers, sniffImage, type ImageInput } from "../lib/embeddings";
 import { env } from "../config/env";
 import { log } from "../lib/logger";
 
@@ -27,7 +27,7 @@ type ListingSource = {
   description: string | null;
 };
 
-/** What we embed for a listing. Shared by both providers; Gemini also gets its title/text prefix. */
+/** What we embed for a listing, with Gemini's title/text prefix. */
 export function listingDocument(l: ListingSource) {
   const body = [
     l.rawPartNumber && `Part number: ${l.rawPartNumber}`,
@@ -37,24 +37,23 @@ export function listingDocument(l: ListingSource) {
   ]
     .filter(Boolean)
     .join(". ");
-  const plain = body ? `${l.title}. ${body}` : l.title;
-  return { gemini: geminiDocumentText(l.title, body || l.title), mistral: plain };
+  return geminiDocumentText(l.title, body || l.title);
 }
 
-/** Includes the model names, so switching a model re-embeds everything. */
-export function contentHash(doc: { gemini: string; mistral: string }) {
-  return new Bun.CryptoHasher("sha1").update(`${GEMINI_MODEL}\n${MISTRAL_MODEL}\n${doc.gemini}\n${doc.mistral}`).digest("hex");
+/** Includes the model name, so switching a model re-embeds everything. */
+export function contentHash(doc: string) {
+  return new Bun.CryptoHasher("sha1").update(`${GEMINI_MODEL}\n${doc}`).digest("hex");
 }
 
 const backoff = (attempts: number) => new Date(Date.now() + 10 * 60_000 * 2 ** Math.min(attempts, 6));
 
-/** Embed `docs` with one provider; rows the provider rejects individually come back as errors. */
-async function embedTexts(provider: Provider, docs: string[]): Promise<{ vectors: (number[] | null)[]; fatal: EmbeddingError | null }> {
-  const client = providers[provider].index!;
+/** Embed `docs` with Gemini; inputs it rejects individually come back as nulls. */
+async function embedTexts(docs: string[]): Promise<{ vectors: (number[] | null)[]; fatal: EmbeddingError | null }> {
+  const client = providers.gemini.index!;
   try {
     return { vectors: await client.embedDocuments(docs), fatal: null };
   } catch (e) {
-    const err = e instanceof EmbeddingError ? e : new EmbeddingError(String(e), provider, null);
+    const err = e instanceof EmbeddingError ? e : new EmbeddingError(String(e), "gemini", null);
     if (err.providerWide || docs.length === 1) return { vectors: docs.map(() => null), fatal: err.providerWide ? err : null };
     // A 4xx for the batch: find the input(s) it dislikes instead of failing all of them forever.
     const vectors: (number[] | null)[] = [];
@@ -71,10 +70,8 @@ async function embedTexts(provider: Provider, docs: string[]): Promise<{ vectors
 }
 
 export async function indexListingText(limit = 50) {
-  const active = (["gemini", "mistral"] as const).filter((p) => providers[p].index);
-  if (!active.length) return { embedded: 0, unchanged: 0, failed: 0 };
+  if (!providers.gemini.index) return { embedded: 0, unchanged: 0, failed: 0 };
 
-  const needsProvider = active.map((p) => sql`${p === "gemini" ? listingEmbedding.gemini : listingEmbedding.mistral} is null`);
   const rows = await db
     .select({
       id: inventoryItem.id,
@@ -85,7 +82,6 @@ export async function indexListingText(limit = 50) {
       category: partCategory.name,
       hash: listingEmbedding.contentHash,
       hasGemini: sql<boolean>`${listingEmbedding.gemini} is not null`,
-      hasMistral: sql<boolean>`${listingEmbedding.mistral} is not null`,
       attempts: listingEmbedding.attempts,
     })
     .from(inventoryItem)
@@ -96,7 +92,7 @@ export async function indexListingText(limit = 50) {
       and(
         eq(inventoryItem.status, "active"),
         sql`(${listingEmbedding.retryAt} is null or ${listingEmbedding.retryAt} <= now())`,
-        sql`(${listingEmbedding.inventoryItemId} is null or ${listingEmbedding.updatedAt} < ${inventoryItem.updatedAt} or ${sql.join(needsProvider, sql` or `)})`,
+        sql`(${listingEmbedding.inventoryItemId} is null or ${listingEmbedding.updatedAt} < ${inventoryItem.updatedAt} or ${listingEmbedding.gemini} is null)`,
       ),
     )
     .orderBy(sql`${inventoryItem.updatedAt} desc`)
@@ -112,49 +108,48 @@ export async function indexListingText(limit = 50) {
       doc,
       hash,
       changed,
-      need: { gemini: active.includes("gemini") && (changed || !r.hasGemini), mistral: active.includes("mistral") && (changed || !r.hasMistral) },
-      out: {} as Partial<Record<Provider, number[] | null>>,
+      need: changed || !r.hasGemini,
       rejected: false,
     };
   });
 
-  const fatal: Partial<Record<Provider, string>> = {};
-  for (const provider of active) {
-    const todo = work.filter((w) => w.need[provider]);
-    if (!todo.length) continue;
-    const { vectors, fatal: err } = await embedTexts(provider, todo.map((w) => w.doc[provider]));
-    if (err) fatal[provider] = err.message;
+  const todo = work.filter((w) => w.need);
+  let fatal: EmbeddingError | null = null;
+  let vectors: (number[] | null)[] = todo.map(() => null);
+  if (todo.length) {
+    const out = await embedTexts(todo.map((w) => w.doc));
+    vectors = out.vectors;
+    fatal = out.fatal;
     todo.forEach((w, i) => {
       const v = vectors[i];
-      if (v) w.out[provider] = v;
-      else if (!err) w.rejected = true; // the provider refused this specific input
-      if (!v && w.changed) w.out[provider] = null; // the old vector describes old text; drop it so it's retried
+      if (!v && !out.fatal) w.rejected = true; // the provider refused this specific input
     });
   }
 
   let embedded = 0;
   let unchanged = 0;
   let failed = 0;
-  for (const w of work) {
-    const got = Object.values(w.out).filter(Boolean).length;
-    if (got) embedded++;
-    else if (!w.need.gemini && !w.need.mistral) unchanged++;
+  for (const [i, w] of work.entries()) {
+    const v = vectors[i];
+    if (v) embedded++;
+    else if (!w.need) unchanged++;
     if (w.rejected) failed++;
     const attempts = w.rejected ? (w.attempts ?? 0) + 1 : 0;
+    // A fatal provider error (rate limit, outage) must not wipe a still-valid old vector.
     const values = {
+      inventoryItemId: w.id,
       contentHash: w.hash,
-      gemini: w.out.gemini,
-      mistral: w.out.mistral,
+      gemini: v ?? (fatal || !w.changed ? undefined : null),
       attempts,
       retryAt: w.rejected ? backoff(attempts) : null,
       updatedAt: new Date(),
     };
     await db
       .insert(listingEmbedding)
-      .values({ inventoryItemId: w.id, ...values })
-      .onConflictDoUpdate({ target: listingEmbedding.inventoryItemId, set: values });
+      .values(values)
+      .onConflictDoUpdate({ target: listingEmbedding.inventoryItemId, set: { ...values, inventoryItemId: undefined } });
   }
-  if (Object.keys(fatal).length) log.warn("embed.text_provider_failed", fatal);
+  if (fatal) log.warn("embed.text_provider_failed", { gemini: fatal.message });
   return { embedded, unchanged, failed };
 }
 

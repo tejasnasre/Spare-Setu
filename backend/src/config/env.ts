@@ -45,7 +45,6 @@ export const env = {
   /** Semantic search providers (docs/search.md). Each is optional; with neither, search is keyword-only. */
   embeddings: {
     geminiApiKey: optional("GEMINI_API_KEY"),
-    mistralApiKey: optional("MISTRAL_API_KEY"),
   },
   expo: {
     /** Optional Expo access token, required when Enhanced Push Security is enabled in the Expo dashboard. */

@@ -43,6 +43,13 @@
       "when": 1797440757069,
       "tag": "0005_semantic_search",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797440758069,
+      "tag": "0006_drop_mistral",
+      "breakpoints": true
     }
   ]
 }

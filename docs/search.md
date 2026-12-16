@@ -15,20 +15,20 @@ Keyword search (trigram + full text, `browse.ts`) is still the best tool for par
 ## Decisions (MVP)
 
 - **Hosted, free-tier APIs; no self-hosted model.** Embedding runs on the provider; we store vectors in our own Postgres.
-- **Gemini `gemini-embedding-2` is primary.** Free tier covers text and images, one shared space for both, 100+ languages. We use **768 dims**: Google recommends it, and pgvector's `vector` HNSW index caps at 2000 dims (the default is 3072).
+- **Gemini `gemini-embedding-2` is the only provider.** Free tier covers text and images, one shared space for both, 100+ languages. We use **768 dims**: Google recommends it, and pgvector's `vector` HNSW index caps at 2000 dims (the default is 3072).
   - It does not take `task_type`; the task goes in a text prefix: queries `task: search result | query: …`, listings `title: … | text: …` (`lib/embeddings.ts`).
   - Free-tier caveat: Google may use free-tier inputs to improve its products. That includes listing text/photos (public anyway) and photos users search with. Paid tier ($0.20/M text tokens, ~$0.00012/image) does not, and keeps the same vectors, so moving to paid needs no re-index.
-- **Mistral `mistral-embed` is the text fallback** (1024 dims, text only). Vectors from different models can't be compared, so every listing stores both (`listing_embedding.gemini`, `.mistral`) and a query is matched only against its own provider's column. Photo search has **no fallback** (Mistral has no image model): it returns `503 PHOTO_SEARCH_UNAVAILABLE` and the app points to text search.
+- **No second embedding provider.** Mistral (`mistral-embed`) was tried as a text fallback but requires a paid plan (402 with no API budget), so it was removed (migration `0006_drop_mistral`). When Gemini is down, searches degrade to keyword-only — same behaviour users see with no API key.
 - **LangChain** provides the `Embeddings` interface and retry/backoff (`AsyncCaller`). Mistral uses `@langchain/mistralai`. Gemini is our own `Embeddings` subclass because `@langchain/google-genai` is text-only and returns empty vectors for failed batches instead of throwing, which would hide outages from the fallback.
 - **pgvector in the existing Postgres** (Neon supports it; locally `pgvector/pgvector:pg17`). Filters (live stock, category, seller type, price) stay in the same SQL as the vector match.
 
 ## How a text search runs (`lib/semantic.ts`, `modules/browse.ts`)
 
-1. Embed the query: Gemini → Mistral → none. Query vectors are cached (Redis 7 days + in-process). A failing provider cools down (60 s; 10 min for 401/403) so searches don't each wait for its timeout.
+1. Embed the query with Gemini: cached (Redis 7 days + in-process) → one retry after 400 ms for transient failures (429/5xx/timeout) → none. A failing provider cools down (60 s; 10 min for 401/402/403) so searches don't each wait for its timeout.
 2. Three candidate lists, all with the same filters: keyword (as before), nearest listing texts, nearest listing photos (Gemini only).
 3. Reciprocal rank fusion (`fuseRanks`, k = 60, photo list weight 0.7). Exact part-number matches are pinned first.
 4. `sort=relevance` pages the fused order; other sorts reorder the matched set.
-5. No provider available → the original keyword-only query, unchanged. Response field `semantic` says which provider served it (`gemini`, `mistral`, `null`).
+5. No embedded query (provider down or no key) → the original keyword-only query, unchanged. Response field `semantic` is `gemini` or `null`.
 
 Nearest-neighbour search always returns *something*, so each list has a cosine-distance cut-off (`TUNING.maxDistance`). Cross-modal distances (text vs photo) run higher than text vs text, so they get their own limits.
 
@@ -42,7 +42,7 @@ Runs on the 60 s jobs tick (≤ 50 listings, ≤ 18 photos per tick) and via `bu
 
 ## Operating it
 
-- Keys: `GEMINI_API_KEY`, `MISTRAL_API_KEY` in `backend/.env` / `.env.prod`. Either alone works; with neither, search is keyword-only.
+- Key: `GEMINI_API_KEY` in `backend/.env` / `.env.prod`. Without it, search is keyword-only.
 - Migration `0005_semantic_search` enables the `vector` extension. Run `bun run db:migrate`, then `bun run db:embed`.
 - Logs: `embed.indexed`, `embed.text_provider_failed`, `embed.image_provider_failed`, `semantic.provider_failed`.
 - Free-tier rate limits are not published. Backfill sleeps 1 s between rounds; on 429 the tick simply retries later.

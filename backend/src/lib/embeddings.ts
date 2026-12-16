@@ -1,29 +1,23 @@
 /**
- * Embedding providers for semantic search (docs/search.md).
+ * Embedding provider for semantic search (docs/search.md).
  *
- * - Gemini (`gemini-embedding-2`, 768 dims): text AND images in one vector space, so a text query
- *   can match listing photos and a photo can match listing text. Primary provider.
- * - Mistral (`mistral-embed`, 1024 dims): text only. Fallback for text search when Gemini fails.
- *
- * Both implement LangChain's `Embeddings` interface. Gemini is our own class because LangChain's
- * Gemini embeddings are text-only and return empty vectors for failed batches instead of throwing,
- * which would hide failures from the fallback.
+ * Gemini (`gemini-embedding-2`, 768 dims): text AND images in one vector space, so a text query
+ * can match listing photos and a photo can match listing text. Implements LangChain's `Embeddings`
+ * interface; our own class because LangChain's Gemini embeddings are text-only and return empty
+ * vectors for failed batches instead of throwing, which would hide failures.
  */
 import { Embeddings, type EmbeddingsParams } from "@langchain/core/embeddings";
-import { MistralAIEmbeddings } from "@langchain/mistralai";
 import { env } from "../config/env";
 
 export const GEMINI_MODEL = "gemini-embedding-2";
 export const GEMINI_DIMS = 768;
-export const MISTRAL_MODEL = "mistral-embed";
-export const MISTRAL_DIMS = 1024;
 
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}`;
 /** Gemini accepts at most 6 images per request. */
 const GEMINI_IMAGE_BATCH = 6;
 const GEMINI_TEXT_BATCH = 50;
 
-export type Provider = "gemini" | "mistral";
+export type Provider = "gemini";
 export type ImageInput = { mimeType: "image/jpeg" | "image/png"; data: Uint8Array };
 
 /**
@@ -135,45 +129,6 @@ export class GeminiEmbeddings extends Embeddings {
   }
 }
 
-/** LangChain's Mistral client, with errors normalised to EmbeddingError and vector size checked. */
-export class MistralEmbeddings extends Embeddings {
-  private inner: MistralAIEmbeddings;
-  private timeoutMs: number;
-
-  constructor(fields: { apiKey: string; timeoutMs?: number } & EmbeddingsParams) {
-    super(fields);
-    this.timeoutMs = fields.timeoutMs ?? 15_000;
-    this.inner = new MistralAIEmbeddings({ apiKey: fields.apiKey, model: MISTRAL_MODEL, batchSize: 32, maxRetries: fields.maxRetries });
-  }
-
-  async embedQuery(text: string): Promise<number[]> {
-    return checkVector(await this.guard(this.inner.embedQuery(text)), MISTRAL_DIMS, "mistral");
-  }
-
-  async embedDocuments(texts: string[]): Promise<number[][]> {
-    const vectors = await this.guard(this.inner.embedDocuments(texts));
-    return vectors.map((v) => checkVector(v, MISTRAL_DIMS, "mistral"));
-  }
-
-  private async guard<T>(p: Promise<T>): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        p,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new EmbeddingError("Mistral request timed out", "mistral", null)), this.timeoutMs);
-        }),
-      ]);
-    } catch (e) {
-      if (e instanceof EmbeddingError) throw e;
-      const status = (e as { statusCode?: number; status?: number })?.statusCode ?? (e as { status?: number })?.status ?? null;
-      throw new EmbeddingError(`Mistral: ${String(e)}`.slice(0, 400), "mistral", typeof status === "number" ? status : null);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-}
-
 /**
  * Search requests fail fast (no retries, short timeout) so the fallback kicks in quickly;
  * the background indexer retries with backoff.
@@ -183,13 +138,9 @@ export const providers = {
     query: env.embeddings.geminiApiKey ? new GeminiEmbeddings({ apiKey: env.embeddings.geminiApiKey, maxRetries: 0, timeoutMs: 5_000 }) : null,
     index: env.embeddings.geminiApiKey ? new GeminiEmbeddings({ apiKey: env.embeddings.geminiApiKey, maxRetries: 3, timeoutMs: 30_000 }) : null,
   },
-  mistral: {
-    query: env.embeddings.mistralApiKey ? new MistralEmbeddings({ apiKey: env.embeddings.mistralApiKey, maxRetries: 0, timeoutMs: 5_000 }) : null,
-    index: env.embeddings.mistralApiKey ? new MistralEmbeddings({ apiKey: env.embeddings.mistralApiKey, maxRetries: 3, timeoutMs: 30_000 }) : null,
-  },
 };
 
-export const semanticEnabled = () => Boolean(providers.gemini.query || providers.mistral.query);
+export const semanticEnabled = () => Boolean(providers.gemini.query);
 
 /** Gemini takes JPEG and PNG only. Checks the bytes, not the claimed content type. */
 export function sniffImage(bytes: Uint8Array): ImageInput["mimeType"] | null {

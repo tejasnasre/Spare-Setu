@@ -1,15 +1,15 @@
 /**
  * Query side of semantic search (docs/search.md).
  *
- * Text search embeds the query with Gemini, falling back to Mistral when Gemini fails or is cooling
- * down. Each provider is matched only against its own column (vectors from different models are not
- * comparable). Results from keyword search, text vectors and photo vectors are merged with
- * reciprocal rank fusion, so exact part-number hits stay on top while descriptive queries improve.
+ * Text search embeds the query with Gemini and matches against listings' Gemini text vectors;
+ * photo search matches against their photo vectors (same model, one vector space). Results from
+ * keyword search, text vectors and photo vectors are merged with reciprocal rank fusion, so exact
+ * part-number hits stay on top while descriptive queries improve.
  */
 import { and, cosineDistance, eq, sql, type SQL } from "drizzle-orm";
 import { db } from "../db";
 import { brand, businessProfile, inventoryItem, inventoryMedia, listingEmbedding, listingImageEmbedding, organization } from "../db/schema";
-import { EmbeddingError, GEMINI_DIMS, GEMINI_MODEL, MISTRAL_DIMS, MISTRAL_MODEL, providers, type ImageInput, type Provider } from "./embeddings";
+import { EmbeddingError, GEMINI_DIMS, GEMINI_MODEL, providers, type ImageInput, type Provider } from "./embeddings";
 import { AppError } from "./errors";
 import { redis } from "./rate-limit";
 import { log } from "./logger";
@@ -25,8 +25,6 @@ export const TUNING = {
   maxDistance: {
     /** Relevant 0.20–0.37 (incl. Hindi/Marathi); "pizza" starts at 0.380, "cotton saree" at 0.409. */
     geminiText: 0.37,
-    /** Not calibrated yet: the Mistral account had no API plan when Gemini was tuned. */
-    mistralText: 0.4,
     /** Text query vs listing photo. Relevant ≤ 0.385; wrong category from 0.394. */
     geminiTextToImage: 0.39,
     /** Uploaded photo vs listing photo. Compressed range: a cat lands at 0.329 from bearings. */
@@ -47,11 +45,11 @@ export type QueryVector = { provider: Provider; vector: number[] };
 const CACHE_TTL_SEC = 7 * 24 * 3600;
 const memo = new Map<string, number[]>();
 const MEMO_MAX = 500;
-const cooldownUntil: Record<Provider, number> = { gemini: 0, mistral: 0 };
+const cooldownUntil: Record<Provider, number> = { gemini: 0 };
 
 const normalizeQuery = (q: string) => q.trim().toLowerCase().replace(/\s+/g, " ");
 /** Model and size are part of the key, so changing either can never serve an old vector. */
-const MODEL_TAG: Record<Provider, string> = { gemini: `${GEMINI_MODEL}-${GEMINI_DIMS}`, mistral: `${MISTRAL_MODEL}-${MISTRAL_DIMS}` };
+const MODEL_TAG: Record<Provider, string> = { gemini: `${GEMINI_MODEL}-${GEMINI_DIMS}` };
 const cacheKey = (provider: Provider, q: string) => `sem:q:${MODEL_TAG[provider]}:${new Bun.CryptoHasher("sha1").update(q).digest("hex")}`;
 
 async function cacheGet(key: string): Promise<number[] | null> {
@@ -80,6 +78,11 @@ async function cacheSet(key: string, v: number[]) {
   await redis.send("SET", [key, JSON.stringify(v), "EX", String(CACHE_TTL_SEC)]).catch(() => undefined);
 }
 
+/** Test hook: clear the cooldown state between tests. */
+export const clearCooldownsForTests = () => {
+  for (const p of Object.keys(cooldownUntil) as Provider[]) cooldownUntil[p] = 0;
+};
+
 /** Back off a failing provider so every search doesn't pay its timeout. Bad keys back off longer. */
 function coolDown(provider: Provider, e: unknown) {
   const status = e instanceof EmbeddingError ? e.status : null;
@@ -89,30 +92,38 @@ function coolDown(provider: Provider, e: unknown) {
 }
 
 /**
- * Query vector for a text search: Gemini first, then Mistral. Null = no provider available,
- * in which case the caller runs keyword-only search.
+ * Query vector for a text search: cached when we have it, else embedded with Gemini. A retryable
+ * failure (429 rate limit, 5xx, timeout) is tried once more after a short pause before falling
+ * back to keyword search. Null = keyword-only search.
  */
 export async function embedSearchQuery(raw: string): Promise<QueryVector | null> {
   const q = normalizeQuery(raw);
-  for (const provider of ["gemini", "mistral"] as const) {
-    const client = providers[provider].query;
-    if (!client) continue;
-    const key = cacheKey(provider, q);
-    const cached = await cacheGet(key);
-    if (cached) return { provider, vector: cached };
-    if (Date.now() < cooldownUntil[provider]) continue;
+  const client = providers.gemini.query;
+  if (!client) return null;
+  const key = cacheKey("gemini", q);
+  const cached = await cacheGet(key);
+  if (cached) return { provider: "gemini", vector: cached };
+  if (Date.now() < cooldownUntil.gemini) return null;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) {
+      // Only a transient failure reaches a second attempt; wait a beat, don't double the rate limit.
+      await new Promise((r) => setTimeout(r, 400));
+    }
     try {
       const vector = await client.embedQuery(q);
       void cacheSet(key, vector);
-      return { provider, vector };
+      return { provider: "gemini", vector };
     } catch (e) {
-      coolDown(provider, e);
+      const err = e instanceof EmbeddingError ? e : new EmbeddingError(String(e), "gemini", null);
+      if (!err.retryable) break; // account/network-wide problem: cooldown handles it, no point retrying
     }
   }
+  coolDown("gemini", new EmbeddingError("gemini query embedding failed", "gemini", null));
   return null;
 }
 
-/** Photo search has no fallback: Mistral can't embed images. */
+/** Photo search embeds the uploaded image with Gemini; 503 when Gemini is unavailable. */
 export async function embedSearchImage(image: ImageInput): Promise<number[]> {
   const client = providers.gemini.query;
   if (!client || Date.now() < cooldownUntil.gemini) {
@@ -139,7 +150,7 @@ const filteredItems = <T extends Record<string, unknown>>(fields: T) =>
 
 /** Listing ids ranked by distance between `vector` and the listing's text embedding. */
 export async function nearestByText(q: QueryVector, where: SQL, maxDistance: number, limit = TUNING.candidates): Promise<string[]> {
-  const column = q.provider === "gemini" ? listingEmbedding.gemini : listingEmbedding.mistral;
+  const column = listingEmbedding.gemini;
   const distance = cosineDistance(column, q.vector);
   const rows = await filteredItems({ id: inventoryItem.id })
     .innerJoin(listingEmbedding, eq(listingEmbedding.inventoryItemId, inventoryItem.id))

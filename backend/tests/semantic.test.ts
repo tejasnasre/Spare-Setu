@@ -1,16 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { EmbeddingError, GEMINI_DIMS, GeminiEmbeddings, MISTRAL_DIMS, providers, sniffImage } from "../src/lib/embeddings";
+import { clearCooldownsForTests } from "../src/lib/semantic";
+import { EmbeddingError, GEMINI_DIMS, GeminiEmbeddings, providers, sniffImage } from "../src/lib/embeddings";
 import { embedSearchImage, embedSearchQuery, fuseRanks } from "../src/lib/semantic";
 import { contentHash, embeddableImageUrl, listingDocument } from "../src/jobs/embeddings";
 
 const vec = (dims: number, fill = 0.1) => Array.from({ length: dims }, () => fill);
 const realFetch = globalThis.fetch;
-const saved = { gq: providers.gemini.query, mq: providers.mistral.query };
+const saved = { gq: providers.gemini.query };
 
 afterEach(() => {
   globalThis.fetch = realFetch;
   providers.gemini.query = saved.gq;
-  providers.mistral.query = saved.mq;
+  // Tests run in file order; a cooldown set by one test must not leak into the next.
+  clearCooldownsForTests();
 });
 
 describe("rank fusion", () => {
@@ -31,9 +33,7 @@ describe("rank fusion", () => {
 describe("listing documents", () => {
   const base = { title: "Deep groove ball bearing", rawPartNumber: "6205-2RS", brand: "SKF", category: "Bearings", description: "Sealed, for pump motors" };
   test("include part number, brand, category; Gemini gets its title/text prefix", () => {
-    const d = listingDocument(base);
-    expect(d.gemini).toBe("title: Deep groove ball bearing | text: Part number: 6205-2RS. Brand: SKF. Category: Bearings. Sealed, for pump motors");
-    expect(d.mistral.startsWith("Deep groove ball bearing. Part number: 6205-2RS")).toBe(true);
+    expect(listingDocument(base)).toBe("title: Deep groove ball bearing | text: Part number: 6205-2RS. Brand: SKF. Category: Bearings. Sealed, for pump motors");
   });
   test("hash changes with content, not with stock or price (they aren't embedded)", () => {
     expect(contentHash(listingDocument(base))).toBe(contentHash(listingDocument({ ...base })));
@@ -92,7 +92,7 @@ describe("Gemini client", () => {
     expect(e429.retryable).toBe(true);
     expect(new EmbeddingError("bad", "gemini", 400).retryable).toBe(false);
     // Billing/auth failures are about the account, never a specific listing.
-    for (const s of [401, 402, 403]) expect(new EmbeddingError("acct", "mistral", s).providerWide).toBe(true);
+    for (const s of [401, 402, 403]) expect(new EmbeddingError("acct", "gemini", s).providerWide).toBe(true);
     expect(new EmbeddingError("bad input", "gemini", 400).providerWide).toBe(false);
   });
 });
@@ -100,25 +100,32 @@ describe("Gemini client", () => {
 describe("query fallback", () => {
   const fake = (fn: () => Promise<number[]>) => ({ embedQuery: fn, embedImages: async () => [await fn()] }) as any;
 
-  test("Gemini failure falls back to Mistral, then Gemini cools down (no timeout per search)", async () => {
-    let geminiCalls = 0;
+  test("a retryable failure is tried once more, then keyword-only and cooldown", async () => {
+    let calls = 0;
     providers.gemini.query = fake(async () => {
-      geminiCalls++;
-      throw new EmbeddingError("down", "gemini", 503);
+      calls++;
+      throw new EmbeddingError("rate limited", "gemini", 429);
     });
-    providers.mistral.query = fake(async () => vec(MISTRAL_DIMS));
-    const first = await embedSearchQuery("hydraulic filter fallback test one");
-    expect(first?.provider).toBe("mistral");
-    const second = await embedSearchQuery("hydraulic filter fallback test two");
-    expect(second?.provider).toBe("mistral");
-    expect(geminiCalls).toBe(1);
+    const out = await embedSearchQuery("hydraulic filter retry test");
+    expect(out).toBeNull();
+    expect(calls).toBe(2); // retried once before giving up
+    // Cooldown: a following search does not call Gemini again.
+    await embedSearchQuery("hydraulic filter retry test two");
+    expect(calls).toBe(2);
   });
 
-  test("both providers down → null (keyword-only search)", async () => {
-    providers.gemini.query = null;
-    providers.mistral.query = fake(async () => {
-      throw new EmbeddingError("down", "mistral", null);
+  test("a non-retryable failure (bad input) gives up without a retry", async () => {
+    let calls = 0;
+    providers.gemini.query = fake(async () => {
+      calls++;
+      throw new EmbeddingError("bad input", "gemini", 400);
     });
+    expect(await embedSearchQuery("hydraulic filter nonretry test")).toBeNull();
+    expect(calls).toBe(1);
+  });
+
+  test("no API key → null (keyword-only search)", async () => {
+    providers.gemini.query = null;
     expect(await embedSearchQuery("nothing works query")).toBeNull();
   });
 

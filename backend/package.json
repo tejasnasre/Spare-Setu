@@ -44,7 +44,6 @@
     "@better-auth/expo": "^1.7.30",
     "@elysiajs/cors": "^1.4.3",
     "@langchain/core": "^1.5.5",
-    "@langchain/mistralai": "^1.2.2",
     "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",

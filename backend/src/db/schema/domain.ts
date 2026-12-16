@@ -394,9 +394,8 @@ export const inventoryMedia = pgTable(
 
 // ---------------------------------------------------------------- semantic search (docs/search.md)
 /**
- * Text embeddings of a listing, one column per provider: vectors from different models live in
- * different spaces and can't be compared, so the Mistral fallback needs its own copy.
- * Filled by the background indexer; `contentHash` skips re-embedding when only stock/price changed.
+ * Text embeddings of a listing, filled by the background indexer; `contentHash` skips re-embedding
+ * when only stock/price changed.
  */
 export const listingEmbedding = pgTable(
   "listing_embedding",
@@ -405,17 +404,12 @@ export const listingEmbedding = pgTable(
     contentHash: text().notNull(),
     /** gemini-embedding-2 at 768 dims: same space as listing photos, so text queries also match images. */
     gemini: vector({ dimensions: 768 }),
-    /** mistral-embed (1024 dims, text only): used when Gemini is down or rate limited. */
-    mistral: vector({ dimensions: 1024 }),
     /** Row-level failures (e.g. a provider rejecting this text) back off instead of retrying every tick. */
     attempts: smallint().notNull().default(0),
     retryAt: timestamp({ withTimezone: true }),
     updatedAt: updatedAt(),
   },
-  (t) => [
-    index("listing_embedding_gemini_hnsw").using("hnsw", t.gemini.op("vector_cosine_ops")),
-    index("listing_embedding_mistral_hnsw").using("hnsw", t.mistral.op("vector_cosine_ops")),
-  ],
+  (t) => [index("listing_embedding_gemini_hnsw").using("hnsw", t.gemini.op("vector_cosine_ops"))],
 );
 
 /** Gemini embedding of a listing photo. Null vector + error = the image couldn't be fetched or embedded. */

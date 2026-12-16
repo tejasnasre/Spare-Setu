@@ -7,7 +7,7 @@ import { semanticEnabled } from "../lib/embeddings";
 import { indexListingImages, indexListingText } from "../jobs/embeddings";
 
 if (!semanticEnabled()) {
-  console.error("Set GEMINI_API_KEY and/or MISTRAL_API_KEY in .env first.");
+  console.error("Set GEMINI_API_KEY in .env first.");
   process.exit(1);
 }
 
