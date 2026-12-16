@@ -35,14 +35,15 @@ Guests can browse, search, view items and price a cart. Login is required only a
 | 🔓 `GET /brands?q=` | Brand lookup |
 | 🔓 `GET /suggest?q=` | Autocomplete: `[{ type: category\|brand\|query, id, label, partNumber? }]` |
 | 🔓 `GET /trending` | Top search terms from the last 14 days (`string[]`) |
-| 🔓 `GET /search?q=&…filters` | Ranked search over live listings (PN exact/fuzzy, aliases via catalog, full text, brand) |
+| 🔓 `GET /search?q=&…filters` | Ranked search over live listings: keyword (PN exact/fuzzy, full text, brand) fused with semantic matches on listing text and photos ([search.md](search.md)). Exact part-number hits stay first. |
+| 🔓 `POST /search/image` (multipart `image`, JPEG/PNG ≤ 3 MB; query `categoryId`, `lat`, `lng`, `limit` ≤ 50) | Photo of a part → visually similar listings. 20 per 10 min per IP. `503 PHOTO_SEARCH_UNAVAILABLE` when Gemini is down (no fallback: point the user to text search); `422` for other formats. Response has the list shape with `nextCursor: null`. |
 | 🔓 `GET /items?…filters` | Listings by category (parent includes children), brand or seller |
 | 🔓 `GET /items/:id?lat=&lng=` | Detail: item + media, catalog part, seller, `otherSellers` (same part, cheapest first), `similar` (same category) |
 | 🔓 `POST /cart/price { lines: [{ inventoryItemId, quantity }] }` | Re-prices a device-local cart, grouped by seller. Per-line `issue`: `unavailable`, `out_of_stock`, `insufficient_stock`, `below_min_order`, `price_on_request`. GST is an estimate until checkout. |
 | 🔓 `GET /featured` | Home: `newArrivals`, `surplusDeals`, `topSellers`, `popularBrands` |
 
 **List filters** (`/search`, `/items`): `categoryId`, `brandId`, `sellerId`, `condition`, `sellerType`, `verifiedOnly`, `pricedOnly`, `priceMinPaise`, `priceMaxPaise`, `lat`+`lng` (adds `distanceKm`), `sort=relevance|newest|price_asc|price_desc|nearest`, `limit` (≤50), `cursor`.
-These lists can be sorted by price or distance, so their `cursor` is an **offset** string. Response: `{ items, total, sort, nextCursor }`. Every listing row has `thumbUrl`.
+These lists can be sorted by price or distance, so their `cursor` is an **offset** string. Response: `{ items, total, sort, nextCursor, semantic }`. Every listing row has `thumbUrl`. `semantic` is the provider that served the semantic part of a search (`gemini`, `mistral`), or `null` for keyword-only (no provider reachable, or not a text search).
 
 ## Businesses (KYB)
 | | |

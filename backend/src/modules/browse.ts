@@ -22,9 +22,11 @@ import {
 import { http } from "../plugins/http";
 import { normalizePartNumber, toTsQuery } from "../lib/parts";
 import { distanceKmSql } from "../lib/geo";
-import { notFound } from "../lib/errors";
+import { notFound, unprocessable } from "../lib/errors";
 import { Id } from "./_shared";
 import { publicBusiness } from "./business";
+import { semanticEnabled, sniffImage } from "../lib/embeddings";
+import { embedSearchImage, embedSearchQuery, fuseRanks, inOrder, nearestByImage, nearestByText, TUNING, type QueryVector } from "../lib/semantic";
 
 const SORTS = ["relevance", "newest", "price_asc", "price_desc", "nearest"] as const;
 type Sort = (typeof SORTS)[number];
@@ -134,6 +136,46 @@ type ListParams = {
   limit?: number;
 };
 
+/** Live listings matching the browse filters (everything except the text query). */
+function filterWhere(p: ListParams): SQL {
+  return and(
+    liveListing,
+    p.categoryId ? inCategory(p.categoryId) : undefined,
+    p.brandId ? eq(inventoryItem.brandId, p.brandId) : undefined,
+    p.sellerId ? eq(inventoryItem.organizationId, p.sellerId) : undefined,
+    p.condition ? sql`${inventoryItem.condition} = ${p.condition}` : undefined,
+    p.sellerType ? sql`${businessProfile.businessType} = ${p.sellerType}` : undefined,
+    p.verifiedOnly ? eq(businessProfile.verificationStatus, "verified") : undefined,
+    p.pricedOnly ? sql`${inventoryItem.unitPricePaise} is not null` : undefined,
+    p.priceMinPaise !== undefined ? gte(inventoryItem.unitPricePaise, p.priceMinPaise) : undefined,
+    p.priceMaxPaise !== undefined ? sql`${inventoryItem.unitPricePaise} <= ${p.priceMaxPaise}` : undefined,
+  )!;
+}
+
+function sortOrder(sort: Sort, p: ListParams, relevance: SQL[]): SQL[] {
+  const hasGeo = p.lat !== undefined && p.lng !== undefined;
+  const orderBy: SQL[] = {
+    relevance,
+    newest: [],
+    price_asc: [sql`${inventoryItem.unitPricePaise} asc nulls last`],
+    price_desc: [sql`${inventoryItem.unitPricePaise} desc nulls last`],
+    nearest: hasGeo ? [sql`${distanceKmSql(businessProfile.lat, businessProfile.lng, p.lat!, p.lng!)} asc`] : [],
+  }[sort];
+  return [...orderBy, sql`${inventoryItem.createdAt} desc`, sql`${inventoryItem.id} desc`];
+}
+
+/** Listing cards for `ids`, in the order given. */
+const listingsById = (ids: string[], p: Pick<ListParams, "lat" | "lng">) =>
+  inOrder(ids, (page) =>
+    db
+      .select(listingFields(p.lat, p.lng))
+      .from(inventoryItem)
+      .innerJoin(businessProfile, eq(businessProfile.organizationId, inventoryItem.organizationId))
+      .innerJoin(organization, eq(organization.id, inventoryItem.organizationId))
+      .leftJoin(brand, eq(brand.id, inventoryItem.brandId))
+      .where(inArray(inventoryItem.id, page)),
+  );
+
 async function listListings(p: ListParams) {
   const limit = p.limit ?? 20;
   const offset = Number(p.cursor ?? 0);
@@ -141,14 +183,9 @@ async function listListings(p: ListParams) {
   const text = p.q ? textSearch(p.q) : null;
   const sort: Sort = p.sort === "nearest" && !hasGeo ? "newest" : (p.sort ?? (text ? "relevance" : "newest"));
 
-  const orderBy: SQL[] = {
-    relevance: text ? [sql`${text.score} desc`] : [],
-    newest: [],
-    price_asc: [sql`${inventoryItem.unitPricePaise} asc nulls last`],
-    price_desc: [sql`${inventoryItem.unitPricePaise} desc nulls last`],
-    nearest: hasGeo ? [sql`${distanceKmSql(businessProfile.lat, businessProfile.lng, p.lat!, p.lng!)} asc`] : [],
-  }[sort];
-  orderBy.push(sql`${inventoryItem.createdAt} desc`, sql`${inventoryItem.id} desc`);
+  // Semantic search when a provider is configured and reachable; otherwise keyword-only, as before.
+  const qv = p.q && text && semanticEnabled() ? await embedSearchQuery(p.q) : null;
+  if (p.q && text && qv) return hybridListings(p, text, qv, sort, limit, offset);
 
   const rows = await db
     .select({ ...listingFields(p.lat, p.lng), total: sql<number>`(count(*) over())::int` })
@@ -156,28 +193,63 @@ async function listListings(p: ListParams) {
     .innerJoin(businessProfile, eq(businessProfile.organizationId, inventoryItem.organizationId))
     .innerJoin(organization, eq(organization.id, inventoryItem.organizationId))
     .leftJoin(brand, eq(brand.id, inventoryItem.brandId))
-    .where(
-      and(
-        liveListing,
-        p.categoryId ? inCategory(p.categoryId) : undefined,
-        p.brandId ? eq(inventoryItem.brandId, p.brandId) : undefined,
-        p.sellerId ? eq(inventoryItem.organizationId, p.sellerId) : undefined,
-        p.condition ? sql`${inventoryItem.condition} = ${p.condition}` : undefined,
-        p.sellerType ? sql`${businessProfile.businessType} = ${p.sellerType}` : undefined,
-        p.verifiedOnly ? eq(businessProfile.verificationStatus, "verified") : undefined,
-        p.pricedOnly ? sql`${inventoryItem.unitPricePaise} is not null` : undefined,
-        p.priceMinPaise !== undefined ? gte(inventoryItem.unitPricePaise, p.priceMinPaise) : undefined,
-        p.priceMaxPaise !== undefined ? sql`${inventoryItem.unitPricePaise} <= ${p.priceMaxPaise}` : undefined,
-        text?.match,
-      ),
-    )
-    .orderBy(...orderBy)
+    .where(and(filterWhere(p), text?.match))
+    .orderBy(...sortOrder(sort, p, text ? [sql`${text.score} desc`] : []))
     .limit(limit)
     .offset(offset);
 
   const total = rows[0]?.total ?? 0;
   const items = rows.map(({ total: _, ...r }) => r);
-  return { items, total, sort, nextCursor: offset + items.length < total ? String(offset + items.length) : null };
+  return { items, total, sort, nextCursor: offset + items.length < total ? String(offset + items.length) : null, semantic: null };
+}
+
+/**
+ * Keyword + semantic search (docs/search.md). Three ranked candidate lists, fused by rank:
+ *  1. keyword (part number, full text, trigram), as before
+ *  2. query vector vs listing text vectors (Gemini, or Mistral when Gemini failed)
+ *  3. query vector vs listing photo vectors (Gemini only: same space as text)
+ * Exact part-number matches are pinned first so semantic results never bury them.
+ */
+async function hybridListings(p: ListParams, text: ReturnType<typeof textSearch>, qv: QueryVector, sort: Sort, limit: number, offset: number) {
+  const where = filterWhere(p);
+  const [keyword, byText, byImage] = await Promise.all([
+    db
+      .select({ id: inventoryItem.id, score: text.score })
+      .from(inventoryItem)
+      .innerJoin(businessProfile, eq(businessProfile.organizationId, inventoryItem.organizationId))
+      .innerJoin(organization, eq(organization.id, inventoryItem.organizationId))
+      .leftJoin(brand, eq(brand.id, inventoryItem.brandId))
+      .where(and(where, text.match))
+      .orderBy(sql`${text.score} desc`, sql`${inventoryItem.createdAt} desc`)
+      .limit(TUNING.candidates),
+    nearestByText(qv, where, qv.provider === "gemini" ? TUNING.maxDistance.geminiText : TUNING.maxDistance.mistralText),
+    qv.provider === "gemini" ? nearestByImage(qv.vector, where, TUNING.maxDistance.geminiTextToImage) : Promise.resolve([]),
+  ]);
+
+  const fused = fuseRanks(
+    [{ ids: keyword.map((r) => r.id) }, { ids: byText }, { ids: byImage, weight: 0.7 }],
+    { pinned: keyword.filter((r) => r.score >= 1).map((r) => r.id) },
+  );
+  const total = fused.length;
+
+  let items: Awaited<ReturnType<typeof listingsById>>;
+  if (sort === "relevance") {
+    items = await listingsById(fused.slice(offset, offset + limit), p);
+  } else {
+    // Other sorts reorder the matched set; it is capped by TUNING.candidates per list.
+    const ordered = total
+      ? await db
+          .select({ id: inventoryItem.id })
+          .from(inventoryItem)
+          .innerJoin(businessProfile, eq(businessProfile.organizationId, inventoryItem.organizationId))
+          .where(inArray(inventoryItem.id, fused))
+          .orderBy(...sortOrder(sort, p, []))
+          .limit(limit)
+          .offset(offset)
+      : [];
+    items = await listingsById(ordered.map((r) => r.id), p);
+  }
+  return { items, total, sort, nextCursor: offset + items.length < total ? String(offset + items.length) : null, semantic: qv.provider };
 }
 
 export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] })
@@ -291,6 +363,41 @@ export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] 
       return result;
     },
     { query: t.Object({ q: t.String({ minLength: 2, maxLength: 120 }), ...ListQuery }) },
+  )
+
+  // ------------------------------------------------------------ search by photo (public)
+  /**
+   * A photo of the part (e.g. a broken one) → visually similar listings, matched against listing
+   * photos and listing text in Gemini's shared space. Gemini only: 503 PHOTO_SEARCH_UNAVAILABLE when
+   * it is down, so the app can point the user to text search. The app sends a resized JPEG.
+   */
+  .post(
+    "/search/image",
+    async ({ body, query }) => {
+      const bytes = new Uint8Array(await body.image.arrayBuffer());
+      const mimeType = sniffImage(bytes);
+      if (!mimeType) throw unprocessable("Upload the photo as JPEG or PNG");
+      const vector = await embedSearchImage({ mimeType, data: bytes });
+
+      const where = filterWhere(query);
+      const [byImage, byText] = await Promise.all([
+        nearestByImage(vector, where, TUNING.maxDistance.imageToImage, 60),
+        nearestByText({ provider: "gemini", vector }, where, TUNING.maxDistance.imageToText, 60),
+      ]);
+      const ids = fuseRanks([{ ids: byImage }, { ids: byText, weight: 0.7 }]).slice(0, query.limit ?? 30);
+      const items = await listingsById(ids, query);
+      return { items, total: items.length, sort: "relevance" as const, nextCursor: null, semantic: "gemini" as const };
+    },
+    {
+      rateLimit: { max: 20, windowSec: 600, scope: "browse.search_image" },
+      body: t.Object({ image: t.File({ maxSize: "3m" }) }),
+      query: t.Object({
+        categoryId: t.Optional(Id),
+        lat: t.Optional(t.Numeric({ minimum: 6, maximum: 38 })),
+        lng: t.Optional(t.Numeric({ minimum: 68, maximum: 98 })),
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, default: 30 })),
+      }),
+    },
   )
 
   // ------------------------------------------------------------ list items by category / brand / seller (public)

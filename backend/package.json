@@ -19,6 +19,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/scripts/migrate.ts",
     "db:seed": "bun src/scripts/seed.ts",
+    "db:embed": "bun src/scripts/embed-backfill.ts",
     "make-admin": "bun src/scripts/make-admin.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
@@ -26,6 +27,7 @@
     "prod:check": "NODE_ENV=production bun --env-file=.env.prod -e \"await import('./src/config/env.ts'); console.log('.env.prod OK')\"",
     "prod:migrate": "bun --env-file=.env.prod src/scripts/migrate.ts",
     "prod:seed": "bun --env-file=.env.prod src/scripts/seed.ts",
+    "prod:embed": "bun --env-file=.env.prod src/scripts/embed-backfill.ts",
     "prod:make-admin": "bun --env-file=.env.prod src/scripts/make-admin.ts"
   },
   "devDependencies": {
@@ -41,6 +43,8 @@
   "dependencies": {
     "@better-auth/expo": "^1.7.30",
     "@elysiajs/cors": "^1.4.3",
+    "@langchain/core": "^1.5.5",
+    "@langchain/mistralai": "^1.2.2",
     "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",

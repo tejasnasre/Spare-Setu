@@ -31,6 +31,7 @@ import {
   primaryKey,
   check,
   customType,
+  vector,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth";
 
@@ -389,6 +390,47 @@ export const inventoryMedia = pgTable(
     sortOrder: smallint().notNull().default(0),
   },
   (t) => [primaryKey({ columns: [t.inventoryItemId, t.mediaId] })],
+);
+
+// ---------------------------------------------------------------- semantic search (docs/search.md)
+/**
+ * Text embeddings of a listing, one column per provider: vectors from different models live in
+ * different spaces and can't be compared, so the Mistral fallback needs its own copy.
+ * Filled by the background indexer; `contentHash` skips re-embedding when only stock/price changed.
+ */
+export const listingEmbedding = pgTable(
+  "listing_embedding",
+  {
+    inventoryItemId: text().primaryKey().references(() => inventoryItem.id, { onDelete: "cascade" }),
+    contentHash: text().notNull(),
+    /** gemini-embedding-2 at 768 dims: same space as listing photos, so text queries also match images. */
+    gemini: vector({ dimensions: 768 }),
+    /** mistral-embed (1024 dims, text only): used when Gemini is down or rate limited. */
+    mistral: vector({ dimensions: 1024 }),
+    /** Row-level failures (e.g. a provider rejecting this text) back off instead of retrying every tick. */
+    attempts: smallint().notNull().default(0),
+    retryAt: timestamp({ withTimezone: true }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("listing_embedding_gemini_hnsw").using("hnsw", t.gemini.op("vector_cosine_ops")),
+    index("listing_embedding_mistral_hnsw").using("hnsw", t.mistral.op("vector_cosine_ops")),
+  ],
+);
+
+/** Gemini embedding of a listing photo. Null vector + error = the image couldn't be fetched or embedded. */
+export const listingImageEmbedding = pgTable(
+  "listing_image_embedding",
+  {
+    mediaId: text().primaryKey().references(() => mediaAsset.id, { onDelete: "cascade" }),
+    gemini: vector({ dimensions: 768 }),
+    error: text(),
+    attempts: smallint().notNull().default(0),
+    retryAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("listing_image_embedding_gemini_hnsw").using("hnsw", t.gemini.op("vector_cosine_ops"))],
 );
 
 /** Bulk upload from a spreadsheet. Row-level errors are kept so the user can fix and retry. */
