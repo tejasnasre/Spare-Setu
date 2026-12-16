@@ -32,14 +32,15 @@ export async function ensureAndroidChannels() {
       importance: AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
       lightColor,
-      sound: "default",
+      // Omit `sound` so the channel uses the device's default notification sound.
+      // A string here is treated as a custom bundled filename, not "default".
     }),
     Notifications.setNotificationChannelAsync(URGENT_CHANNEL_ID, {
       name: translate("notifications.channelUrgent"),
       importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 250, 250, 250, 250],
       lightColor,
-      sound: "default",
+      // Omit `sound` so the channel uses the device's default notification sound.
     }),
   ]);
 }
