@@ -102,9 +102,12 @@ export default function PhotoSearchScreen() {
       ) : null}
 
       {search.isPending ? (
-        <Card style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
-          <ActivityIndicator color={t.colors.accent} />
-          <Text color="muted">{tr("photoSearch.searching")}</Text>
+        <Card style={{ alignItems: "center", gap: t.spacing.md, paddingVertical: t.spacing["2xl"] }}>
+          <ActivityIndicator color={t.colors.accent} size="large" />
+          <Text variant="label">{tr("photoSearch.searching")}</Text>
+          <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
+            {tr("photoSearch.matchingBody")}
+          </Text>
         </Card>
       ) : unavailable ? (
         <View style={{ gap: t.spacing.sm }}>

@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Icon, Text, type IconName } from "@/components/ui";
 import { ago, conditionLabel, eta, km, num, orderStatusLabel, requestStatusLabel, rupees, unitLabel, urgencyLabel } from "@/lib/format";
-import { isDevanagariLocale, useEffectiveLocale, useTranslation } from "@/lib/i18n";
+import { isDevanagariLocale, useTranslation, useEffectiveLocale, type TranslationKey } from "@/lib/i18n";
 import { fontFamilyForWeight } from "@/theme/fonts";
 import type { Order, PartRequest, Quote, StockHit } from "@/lib/types";
 
@@ -86,9 +86,16 @@ export function EmptyState({ icon, title, body, action, onAction }: { icon: Icon
   );
 }
 
-export function Loading() {
+/** Centered spinner; pass `label` so longer fetches (semantic search) explain themselves. */
+export function Loading({ label }: { label?: TranslationKey }) {
   const t = useAppTheme();
-  return <ActivityIndicator style={{ padding: t.spacing["2xl"] }} color={t.colors.accent} />;
+  const tr = useTranslation();
+  return (
+    <View style={{ alignItems: "center", padding: t.spacing["2xl"], gap: t.spacing.sm }}>
+      <ActivityIndicator color={t.colors.accent} />
+      {label ? <Text color="muted">{tr(label)}</Text> : null}
+    </View>
+  );
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {

@@ -79,7 +79,7 @@ export function ListingBrowser({ base, header, empty }: { base: ListingFilters; 
         ListFooterComponent={q.isFetchingNextPage ? <Loading /> : null}
         ListEmptyComponent={
           q.isPending ? (
-            <Loading />
+            <Loading label={base.q ? "common.loadingSmartSearch" : undefined} />
           ) : q.error ? (
             <ErrorBox error={q.error} onRetry={() => q.refetch()} />
           ) : nFilters ? (
