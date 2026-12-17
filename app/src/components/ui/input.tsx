@@ -30,7 +30,6 @@ export function Input({ label, error, style, onFocus, onBlur, ...rest }: InputPr
             color: t.colors.fieldForeground,
             borderWidth: 1.5,
             borderColor: error ? t.colors.danger : focused ? t.colors.accent : t.colors.fieldBorder,
-            boxShadow: t.shadows.field,
             fontFamily: fontFamilyForWeight("400", devanagari),
           },
           style,

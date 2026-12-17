@@ -27,7 +27,6 @@ import { createCompoundComponent } from "@/shared/utils/create-compound-componen
 import { TabsContext, TabsListContext, useTabs, useTabsList } from "./context";
 import {
   TABS_DISABLED_OPACITY,
-  TABS_INDICATOR_SHADOW,
   TABS_INDICATOR_SIZE_SPRING,
   TABS_INDICATOR_SPRING,
   TABS_LABEL_TIMING,
@@ -228,7 +227,6 @@ const TabsList: React.FC<ITabsList> = ({
                     borderRadius: metrics.height / 2,
                     top: 0,
                     left: 0,
-                    ...TABS_INDICATOR_SHADOW,
                   }
                 : {
                     backgroundColor: palette.underline,

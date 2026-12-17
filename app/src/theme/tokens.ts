@@ -1,4 +1,4 @@
-import type { TextStyle, ViewStyle } from "react-native";
+import type { TextStyle } from "react-native";
 import { fontFamilies } from "./fonts";
 
 /** 4pt spacing scale */
@@ -33,16 +33,3 @@ export const typography = {
 } as const satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof typography;
-
-/** Shadows from the source theme (RN `boxShadow` accepts CSS shadow strings). Dark mode has none. */
-export const lightShadows = {
-  surface:
-    "0 2px 4px 0 rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.06), 0 0 1px 0 rgba(0, 0, 0, 0.06)",
-  overlay: "0 4px 16px 0 rgba(24, 24, 27, 0.08), 0 8px 24px 0 rgba(24, 24, 27, 0.09)",
-  field:
-    "0 2px 4px 0 rgba(0, 0, 0, 0.04), 0 1px 2px 0 rgba(0, 0, 0, 0.06), 0 0 1px 0 rgba(0, 0, 0, 0.06)",
-} satisfies Record<string, ViewStyle["boxShadow"]>;
-
-export type ThemeShadows = typeof lightShadows;
-
-export const darkShadows: ThemeShadows = { surface: "", overlay: "", field: "" };

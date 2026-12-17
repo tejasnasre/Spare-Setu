@@ -7,7 +7,6 @@ import React, {
 } from "react";
 import {
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -355,18 +354,9 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 420,
     gap: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderRadius: 22,
     padding: 20,
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 12 },
-        shadowOpacity: 0.35,
-        shadowRadius: 28,
-      },
-      android: { elevation: 8 },
-    }),
   },
   close: {
     width: 28,

@@ -3,12 +3,11 @@ import { useColorScheme } from "react-native";
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, type Theme as NavTheme } from "expo-router";
 import { useSettingsStore } from "@/stores/settings";
 import { darkColors, lightColors, type ThemeColors } from "./colors";
-import { darkShadows, lightShadows, radius, spacing, typography, type ThemeShadows } from "./tokens";
+import { radius, spacing, typography } from "./tokens";
 
 export type Theme = {
   scheme: "light" | "dark";
   colors: ThemeColors;
-  shadows: ThemeShadows;
   spacing: typeof spacing;
   radius: typeof radius;
   typography: typeof typography;
@@ -17,7 +16,6 @@ export type Theme = {
 const make = (scheme: "light" | "dark"): Theme => ({
   scheme,
   colors: scheme === "dark" ? darkColors : lightColors,
-  shadows: scheme === "dark" ? darkShadows : lightShadows,
   spacing,
   radius,
   typography,

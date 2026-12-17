@@ -79,14 +79,6 @@ const TABS_ITEM_ICON_OPACITY = 0.8;
 
 const TABS_DISABLED_OPACITY = 0.64;
 
-const TABS_INDICATOR_SHADOW = {
-  shadowColor: "#000",
-  shadowOffset: { width: 0, height: 1 },
-  shadowOpacity: 0.05,
-  shadowRadius: 2,
-  elevation: 1,
-} as const;
-
 export {
   TABS_METRICS,
   TABS_THEME,
@@ -97,5 +89,4 @@ export {
   TABS_PRESS_SPRING,
   TABS_ITEM_ICON_OPACITY,
   TABS_DISABLED_OPACITY,
-  TABS_INDICATOR_SHADOW,
 };

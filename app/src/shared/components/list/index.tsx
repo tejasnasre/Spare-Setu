@@ -1,5 +1,5 @@
 import React, { Children, isValidElement, useMemo } from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Icon } from "@/components/ui/icon";
 import Animated, {
   useAnimatedStyle,
@@ -135,13 +135,12 @@ const ListSectionContent: React.FC<IListSectionContent> = ({
     // Native continuous corners instead of the Skia SquircleView: no Skia in the build, cheaper on low-end Android.
     <View
       style={[
-        styles.card,
         {
           borderRadius: LIST_CORNER_RADIUS,
           borderCurve: "continuous",
           backgroundColor: palette.cardBg,
           borderColor: palette.cardBorder,
-          borderWidth: StyleSheet.hairlineWidth,
+          borderWidth: 1,
           overflow: "hidden",
         },
         style,
@@ -361,17 +360,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 17,
     paddingLeft: LIST_ROW_PADDING_X,
-  },
-  card: {
-    ...Platform.select({
-      ios: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.35,
-        shadowRadius: 20,
-      },
-      android: { elevation: 4 },
-    }),
   },
   row: {
     minHeight: LIST_ROW_HEIGHT,
