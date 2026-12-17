@@ -7,7 +7,7 @@ import { ErrorBox, Loading } from "@/components/shop";
 import { InventoryItemForm } from "@/components/inventory/item-form";
 import { useConfirmInventory, useDeleteInventory, useInventoryItem, useUpdateInventory } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { ago, inventoryStatusLabel, num, unitLabel } from "@/lib/format";
+import { ago, inventoryStatusLabel, num, unitFor } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import type { InventoryStatus } from "@/lib/types";
 
@@ -115,7 +115,7 @@ export default function InventoryItemScreen() {
         </View>
         {item.reservedQuantity > 0 && (
           <Text variant="caption" color="muted">
-            {tr(item.reservedQuantity === 1 ? "inventory.reservedNote_one" : "inventory.reservedNote_other", { count: num(item.reservedQuantity), unit: unitLabel(item.unit) })}
+            {tr(item.reservedQuantity === 1 ? "inventory.reservedNote_one" : "inventory.reservedNote_other", { count: num(item.reservedQuantity), unit: unitFor(item.reservedQuantity, item.unit) })}
           </Text>
         )}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>

@@ -59,7 +59,9 @@ export default function Cart() {
       </View>
 
       {lines.length === 0 ? (
-        <EmptyState icon="cart" title={tr("cart.emptyTitle")} body={tr("cart.emptyBody")} action={tr("cart.exploreParts")} onAction={() => router.navigate("/")} />
+        <View style={{ flex: 1, justifyContent: "center" }}>
+          <EmptyState icon="cart" title={tr("cart.emptyTitle")} body={tr("cart.emptyBody")} action={tr("cart.exploreParts")} onAction={() => router.navigate("/")} />
+        </View>
       ) : (
         <>
           <ScrollView contentContainerStyle={{ padding: t.spacing.lg, paddingTop: t.spacing.sm, gap: t.spacing.lg, paddingBottom: 140 }}>

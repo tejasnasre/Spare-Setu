@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
@@ -8,7 +9,7 @@ import { Badge, Button, Icon, Screen, Text, VerifiedBadge } from "@/components/u
 import { ErrorBox, Loading, SectionHeader } from "@/components/shop";
 import { AddToCart, PartImage, ProductRail, openListing } from "@/components/shop/catalog";
 import { useItem } from "@/lib/queries";
-import { ago, conditionLabel, km, label, num, rupees, sellerTypeLabel, unitLabel } from "@/lib/format";
+import { ago, conditionLabel, km, label, num, rupees, sellerTypeLabel, qty, unitLabel } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import { useBrowseStore, useCartQuantity } from "@/stores";
 import type { ItemDetail, Listing } from "@/lib/types";
@@ -47,6 +48,14 @@ export default function Product() {
   const place = useBrowseStore((s) => s.place);
   const q = useItem(id, place);
   const inCart = useCartQuantity(id);
+  const { width } = useWindowDimensions();
+  // The gallery is a square stage; fade the bar in over the last 48pt before it scrolls under the bar.
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const barEnd = width - insets.top - 56;
+  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [barEnd - 48, barEnd], [0, 1], "clamp") }));
 
   if (q.isPending)
     return (
@@ -90,11 +99,21 @@ export default function Product() {
           paddingHorizontal: t.spacing.lg,
           flexDirection: "row",
           justifyContent: "space-between",
+          alignItems: "center",
+          gap: t.spacing.md,
+          paddingBottom: t.spacing.xs,
         }}
       >
+        {/* Solid bar + title once the photo has scrolled away, so text never runs under the buttons. */}
+        <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderBottomWidth: 1, borderBottomColor: t.colors.border }, barStyle]} />
         <Pressable accessibilityLabel={tr("product.backA11y")} hitSlop={10} onPress={() => router.back()} style={circleButton}>
           <Icon name="back" size={20} />
         </Pressable>
+        <Animated.View pointerEvents="none" style={[{ flex: 1 }, barStyle]}>
+          <Text variant="label" numberOfLines={1} style={{ fontWeight: "600" }}>
+            {item.rawPartNumber ?? item.title}
+          </Text>
+        </Animated.View>
         <Pressable
           accessibilityLabel={tr("product.shareA11y")}
           hitSlop={10}
@@ -104,7 +123,7 @@ export default function Product() {
           <Icon name="share" size={20} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 120 }}>
         <Gallery media={item.media} />
 
         <View style={{ padding: t.spacing.lg, gap: t.spacing.md }}>
@@ -133,7 +152,7 @@ export default function Product() {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
             {item.hsnCode && <Fact k={tr("product.hsn")} v={item.hsnCode} />}
             <Fact k={tr("product.gst")} v={`${num(gst)}%`} />
-            <Fact k={tr("product.inStock")} v={tr("product.inStockValue", { count: num(item.available), unit: unitLabel(item.unit) })} tone={item.available <= 2 ? "warning" : undefined} />
+            <Fact k={tr("product.inStock")} v={qty(item.available, item.unit)} tone={item.available <= 2 ? "warning" : undefined} />
             {item.minOrderQuantity > 1 && <Fact k={tr("product.minOrder")} v={num(item.minOrderQuantity)} />}
           </View>
           <Text variant="caption" color="muted">
@@ -216,7 +235,7 @@ export default function Product() {
             <ProductRail items={d.similar} />
           </Section>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Sticky buy bar */}
       <SafeAreaView edges={["bottom"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>

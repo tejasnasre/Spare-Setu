@@ -9,7 +9,7 @@ import { EmptyState, ErrorBox, Loading } from "@/components/shop";
 import { useIncomingRequests } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { SignInPrompt } from "@/components/shop/catalog";
-import { ago, km, label, num, shortDate, unitLabel, urgencyLabel } from "@/lib/format";
+import { ago, km, label, qty, shortDate, urgencyLabel } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { IncomingRequest } from "@/lib/types";
 
@@ -53,7 +53,7 @@ function IncomingRow({ item }: { item: IncomingRequest }) {
           {item.title}
         </Text>
         <Text color="muted" numberOfLines={2}>
-          {[`${num(item.quantity)} ${unitLabel(item.unit)}`, item.rawPartNumber, item.brandText].filter(Boolean).join(" · ")}
+          {[qty(item.quantity, item.unit), item.rawPartNumber, item.brandText].filter(Boolean).join(" · ")}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
           <Icon name={item.buyerVerified ? "verified" : "store"} size={14} color={item.buyerVerified ? "accent" : "muted"} />

@@ -93,6 +93,13 @@ const UNITS = ["piece", "set", "pair", "metre", "kg", "litre", "box", "roll"] as
 export const unitLabel = (unit: string) =>
   (UNITS as readonly string[]).includes(unit) ? translate(`format.unit_${unit}` as const) : unit;
 
+/** Unit word for a count: "piece" for 1, "pieces" otherwise (Hindi/Marathi unit words don't inflect). */
+export const unitFor = (count: number, unit: string) =>
+  count === 1 || !(UNITS as readonly string[]).includes(unit) ? unitLabel(unit) : translate(`format.unitPl_${unit}` as const);
+
+/** "1 piece", "4 pieces", "2 boxes". */
+export const qty = (count: number, unit: string) => `${num(count)} ${unitFor(count, unit)}`;
+
 const VERIFICATION_STATUSES = ["unverified", "pending", "verified", "rejected", "suspended"] as const;
 
 export const verificationStatusLabel = (status: string) =>

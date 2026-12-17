@@ -218,12 +218,15 @@ export default function Home() {
                     onPress={() => router.push({ pathname: "/search", params: { sellerId: s.id, title: s.name } })}
                     style={({ pressed }) => ({ width: 200, padding: t.spacing.md, gap: t.spacing.xs, borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.7 : 1 })}
                   >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
-                      <Icon name="store" size={16} color="accent" />
-                      <Icon name="verified" size={14} color="accent" />
+                    <View style={{ width: 40, height: 40, borderRadius: t.radius.md, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center", marginBottom: t.spacing.xxs }}>
+                      <Text variant="label" color="accent" style={{ fontWeight: "700" }}>
+                        {initials(s.name)}
+                      </Text>
                     </View>
+                    {/* Tick inline after the last word (Lucide is a font glyph, so it nests in Text). Static icon, not the shine: this is a rail. */}
                     <Text variant="label" numberOfLines={2} style={{ fontWeight: "600", minHeight: 40 }}>
-                      {s.name}
+                      {s.name}{" "}
+                      <Icon name="verified" size={14} color="accent" />
                     </Text>
                     <Text variant="caption" color="muted" numberOfLines={1}>
                       {tr("home.sellerLine", { city: s.city ?? "", rating: Number(s.ratingAvg ?? 0).toFixed(1), count: num(s.listingCount) })}

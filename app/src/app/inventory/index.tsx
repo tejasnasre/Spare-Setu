@@ -9,7 +9,7 @@ import { EmptyState, ErrorBox, Loading, SearchBar } from "@/components/shop";
 import { SignInPrompt } from "@/components/shop/catalog";
 import { useConfirmInventory, useDashboard, useInventory, type InventoryFilters } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { ago, conditionLabel, inventoryStatusLabel, num, rupees, unitLabel } from "@/lib/format";
+import { ago, conditionLabel, inventoryStatusLabel, num, rupees, unitFor, unitLabel } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
 import type { InventoryItem, InventoryStatus } from "@/lib/types";
 
@@ -52,7 +52,7 @@ function InventoryRow({ item }: { item: InventoryItem }) {
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: t.spacing.sm }}>
           <Text variant="label">
-            {tr("inventory.availableLine_other", { count: num(available), unit: unitLabel(item.unit) })}
+            {tr("inventory.availableLine_other", { count: num(available), unit: unitFor(available, item.unit) })}
             {item.reservedQuantity > 0 ? tr("inventory.reservedSuffix", { count: num(item.reservedQuantity) }) : ""}
           </Text>
           <Text variant="caption" color={stale ? "warning" : "muted"}>

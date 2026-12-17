@@ -72,34 +72,22 @@ export default function Search() {
               autoCorrect={false}
               autoFocus={!p.q && !scoped}
             />
-            {!!text && (
+            {text ? (
               <Pressable hitSlop={10} accessibilityLabel={tr("common.clear")} onPress={() => (setText(""), setSubmitted(null))}>
                 <Icon name="close" color="muted" size={16} />
               </Pressable>
+            ) : (
+              // Voice and photo live inside the field (like most search bars) so the input keeps its width.
+              <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr("search.voiceSearchA11y")} hitSlop={8} onPress={() => router.push("/voice-search")}>
+                  <Icon name="mic" size={19} color="muted" />
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr("search.photoSearchA11y")} hitSlop={8} onPress={() => router.push("/photo-search")}>
+                  <Icon name="camera" size={19} color="muted" />
+                </Pressable>
+              </View>
             )}
           </View>
-        )}
-        {!scoped && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr("search.voiceSearchA11y")}
-            hitSlop={6}
-            onPress={() => router.push("/voice-search")}
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
-          >
-            <Icon name="mic" size={20} color="muted" />
-          </Pressable>
-        )}
-        {!scoped && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr("search.photoSearchA11y")}
-            hitSlop={6}
-            onPress={() => router.push("/photo-search")}
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
-          >
-            <Icon name="camera" size={20} color="muted" />
-          </Pressable>
         )}
         {!scoped && (
           <Pressable

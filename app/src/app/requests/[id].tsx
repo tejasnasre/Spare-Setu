@@ -16,7 +16,7 @@ import {
   type DeclineReason,
   type RequestDetail as RequestDetailData,
 } from "@/lib/queries";
-import { ago, conditionLabel, km, label, num, requestStatusLabel, rupees, sellerTypeLabel, shortDate, unitLabel, urgencyLabel } from "@/lib/format";
+import { ago, conditionLabel, km, label, num, requestStatusLabel, rupees, sellerTypeLabel, shortDate, qty, urgencyLabel } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { PartRequest, Quote, RequestRouting } from "@/lib/types";
 
@@ -161,7 +161,7 @@ function BuyerRequestDetail({
           <Badge label={requestStatusLabel(r.status)} />
         </View>
         <Text variant="title">{r.title}</Text>
-        <Text color="muted">{[`${num(r.quantity)} ${unitLabel(r.unit)}`, r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
+        <Text color="muted">{[qty(r.quantity, r.unit), r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
         <Text variant="caption" color="muted">
           {tr("requestDetail.postedLine", { code: r.code, ago: ago(r.createdAt), radius: num(currentRadius) })}
         </Text>
@@ -376,7 +376,7 @@ function SupplierRequestDetail({
           )}
         </View>
         <Text variant="title">{r.title}</Text>
-        <Text color="muted">{[`${num(r.quantity)} ${unitLabel(r.unit)}`, r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
+        <Text color="muted">{[qty(r.quantity, r.unit), r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
         <Text variant="caption" color="muted">
           {tr("requestDetail.postedLineSupplier", { code: r.code, ago: ago(r.createdAt) })}
         </Text>

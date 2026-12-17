@@ -6,7 +6,7 @@ import { Badge, Button, Card, Chip, Input, Notice, Screen, ScreenHeader, Switch,
 import { ErrorBox, Loading } from "@/components/shop";
 import { useRequest, useSubmitQuote, type QuoteBody } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { conditionKeys, conditionLabel, num, requestStatusLabel, rupees, unitLabel, urgencyLabel } from "@/lib/format";
+import { conditionKeys, conditionLabel, num, requestStatusLabel, rupees, unitFor, unitLabel, urgencyLabel } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { Condition, PartRequest } from "@/lib/types";
 
@@ -198,7 +198,7 @@ function QuoteForm({
         </View>
         <Text variant="heading">{r.title}</Text>
         <Text color="muted">
-          {[tr("quote.buyerNeeds", { quantity: num(r.quantity), unit: unitLabel(r.unit) }), r.rawPartNumber, r.brandText].filter(Boolean).join(" · ")}
+          {[tr("quote.buyerNeeds", { quantity: num(r.quantity), unit: unitFor(r.quantity, r.unit) }), r.rawPartNumber, r.brandText].filter(Boolean).join(" · ")}
         </Text>
         <Text variant="caption" color="muted">
           {r.acceptEquivalents === false ? tr("requestDetail.exactPartOnly") : tr("requestDetail.equivalentPartOk")}

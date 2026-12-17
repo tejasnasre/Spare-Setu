@@ -23,9 +23,9 @@ export default function Categories() {
         ) : cats.error ? (
           <ErrorBox error={cats.error} onRetry={() => cats.refetch()} />
         ) : (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: t.spacing.lg }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: t.spacing.lg }}>
             {list.map((c) => (
-              <View key={c.id} style={{ width: "24%", alignItems: "center", opacity: c.itemCount ? 1 : 0.55 }}>
+              <View key={c.id} style={{ width: "25%", alignItems: "center", opacity: c.itemCount ? 1 : 0.55 }}>
                 <CategoryTile name={c.name} slug={c.slug} count={c.itemCount} size={64} onPress={() => router.push(`/category/${c.id}`)} />
               </View>
             ))}

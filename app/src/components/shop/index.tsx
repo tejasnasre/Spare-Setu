@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Icon, Text, type IconName } from "@/components/ui";
-import { ago, conditionLabel, eta, km, num, orderStatusLabel, requestStatusLabel, rupees, unitLabel, urgencyLabel } from "@/lib/format";
+import { ago, conditionLabel, eta, km, num, orderStatusLabel, requestStatusLabel, rupees, qty, urgencyLabel } from "@/lib/format";
 import { isDevanagariLocale, useTranslation, useEffectiveLocale, type TranslationKey } from "@/lib/i18n";
 import { fontFamilyForWeight } from "@/theme/fonts";
 import type { Order, PartRequest, Quote, StockHit } from "@/lib/types";
@@ -72,7 +72,10 @@ export function EmptyState({ icon, title, body, action, onAction }: { icon: Icon
   const t = useAppTheme();
   return (
     <View style={{ alignItems: "center", gap: t.spacing.sm, paddingVertical: t.spacing["3xl"], paddingHorizontal: t.spacing.xl }}>
-      <Icon name={icon} size={40} color="muted" />
+      {/* Same icon disc as SignInPrompt so every empty screen reads as one system. */}
+      <View style={{ width: 72, height: 72, borderRadius: t.radius.full, backgroundColor: t.colors.default, alignItems: "center", justifyContent: "center", marginBottom: t.spacing.xs }}>
+        <Icon name={icon} size={32} color="accent" />
+      </View>
       <Text variant="heading" style={{ textAlign: "center" }}>
         {title}
       </Text>
@@ -180,7 +183,7 @@ export function RequestRow({ r, onPress }: { r: PartRequest; onPress?: () => voi
       <Text variant="label" numberOfLines={2}>
         {r.title}
       </Text>
-      <Meta items={[`${num(r.quantity)} ${unitLabel(r.unit)}`, r.rawPartNumber, r.brandText, r.code]} />
+      <Meta items={[qty(r.quantity, r.unit), r.rawPartNumber, r.brandText, r.code]} />
     </Row>
   );
 }
