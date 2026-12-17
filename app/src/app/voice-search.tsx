@@ -8,6 +8,31 @@ import { useAppTheme } from "@/theme";
 import { useEffectiveLocale, useTranslation } from "@/lib/i18n";
 import { MAX_CAPTURE_SEC, WHISPER_RATE, cleanTranscript, concatChunks, peak, resampleTo16k, toMono, whisperLanguage } from "@/lib/voice-search";
 
+/** Longest we wait for Whisper before giving the screen back to the user. */
+const TRANSCRIBE_TIMEOUT_MS = 30_000;
+
+/** How long the mic may deliver nothing before we assume the stream is dead. */
+const NO_AUDIO_TIMEOUT_MS = 6_000;
+
+/** Raised when transcription exceeds its budget; the native call may still finish, but we stop waiting. */
+class TranscribeTimeoutError extends Error {}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new TranscribeTimeoutError()), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (cause) => {
+        clearTimeout(timer);
+        reject(cause);
+      }
+    );
+  });
+}
+
 /**
  * Voice → text search. Whisper Tiny runs on-device with FSMN-VAD deciding when the
  * speaker started and stopped, so the user just talks and the search runs itself.
@@ -39,6 +64,7 @@ export default function VoiceSearchScreen() {
   const capturing = useRef(false);
   const finishing = useRef(false);
   const endTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const noAudioTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rate = useRef(WHISPER_RATE);
 
   const { stream } = useAudioStream({
@@ -47,14 +73,19 @@ export default function VoiceSearchScreen() {
     encoding: "float32",
     onBuffer: (buffer) => {
       if (!capturing.current) return;
+      if (noAudioTimer.current) {
+        clearTimeout(noAudioTimer.current);
+        noAudioTimer.current = null;
+      }
       rate.current = buffer.sampleRate;
       const mono = toMono(buffer.data, buffer.channels);
       chunks.current.push(mono);
       samples.current += mono.length;
 
-      const event = vadRef.current?.(mono, { detectionMargin: 300 });
+      // FSMN-VAD runs at 16 kHz; the OS may ignore the requested stream rate.
+      const event = vadRef.current?.(resampleTo16k(mono, buffer.sampleRate), { detectionMargin: 300 });
       if (event === "speechStart") setHeard(true);
-      if (event === "speechEnd" || samples.current >= MAX_CAPTURE_SEC * WHISPER_RATE) {
+      if (event === "speechEnd" || samples.current >= MAX_CAPTURE_SEC * rate.current) {
         // Let the last words land in the buffer before closing.
         if (!endTimer.current) endTimer.current = setTimeout(() => void finish(), 500);
       }
@@ -63,17 +94,23 @@ export default function VoiceSearchScreen() {
 
   const ready = stt.isReady && vad.isReady;
 
-  async function finish() {
-    if (finishing.current) return;
-    finishing.current = true;
+  function stopCapture() {
     capturing.current = false;
     if (endTimer.current) clearTimeout(endTimer.current);
     endTimer.current = null;
+    if (noAudioTimer.current) clearTimeout(noAudioTimer.current);
+    noAudioTimer.current = null;
     try {
       stream.stop();
     } catch {
       // already stopped
     }
+  }
+
+  async function finish() {
+    if (finishing.current) return;
+    finishing.current = true;
+    stopCapture();
     setPhase("processing");
 
     const waveform = resampleTo16k(concatChunks(chunks.current), rate.current);
@@ -88,7 +125,7 @@ export default function VoiceSearchScreen() {
     }
 
     try {
-      const transcript = cleanTranscript(await transcribeRef.current!(waveform, { language }));
+      const transcript = cleanTranscript(await withTimeout(transcribeRef.current!(waveform, { language }), TRANSCRIBE_TIMEOUT_MS));
       if (!transcript) {
         setProblem(tr("voiceSearch.didntHear"));
         setPhase("idle");
@@ -96,7 +133,7 @@ export default function VoiceSearchScreen() {
       }
       router.replace({ pathname: "/search", params: { q: transcript } });
     } catch (cause) {
-      setProblem(cause instanceof Error ? cause.message : String(cause));
+      setProblem(cause instanceof TranscribeTimeoutError ? tr("voiceSearch.transcribeTimeout") : cause instanceof Error ? cause.message : String(cause));
       setPhase("idle");
     } finally {
       finishing.current = false;
@@ -118,6 +155,13 @@ export default function VoiceSearchScreen() {
     setPhase("listening");
     try {
       await stream.start();
+      // A stream that never delivers buffers would leave the screen listening forever.
+      noAudioTimer.current = setTimeout(() => {
+        if (!capturing.current || samples.current > 0) return;
+        stopCapture();
+        setPhase("idle");
+        setProblem(tr("voiceSearch.noAudio"));
+      }, NO_AUDIO_TIMEOUT_MS);
     } catch (cause) {
       capturing.current = false;
       setPhase("idle");
@@ -136,9 +180,9 @@ export default function VoiceSearchScreen() {
       ) : !ready ? (
         <Card style={{ alignItems: "center", gap: t.spacing.md, paddingVertical: t.spacing["2xl"] }}>
           <ActivityIndicator color={t.colors.accent} size="large" />
-          <Text variant="label">{tr("voiceSearch.preparing")}</Text>
+          <Text variant="label">{progress >= 100 ? tr("voiceSearch.loading") : tr("voiceSearch.preparing")}</Text>
           <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
-            {tr("voiceSearch.preparingBody", { progress: Math.round(progress) })}
+            {progress >= 100 ? tr("voiceSearch.loadingBody") : tr("voiceSearch.preparingBody", { progress: Math.round(progress) })}
           </Text>
         </Card>
       ) : (
