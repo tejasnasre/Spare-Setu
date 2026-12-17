@@ -7,4 +7,14 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    // Vendored Reacticx components (copied in by the reacticx CLI/MCP). Keep them close to
+    // upstream so they can be re-diffed; relax the rules their patterns trip.
+    files: ['src/shared/**'],
+    rules: {
+      'react/display-name': 'off',
+      'react-hooks/refs': 'off',
+      'react-hooks/immutability': 'off',
+    },
+  },
 ]);

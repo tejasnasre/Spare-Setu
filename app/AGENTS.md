@@ -46,3 +46,5 @@ Docs: https://docs.expo.dev/eas/index.md
 - Add a Reacticx component only when it clearly improves UX for that specific screen (feedback, clarity, flow), not for decoration.
 - **Avoid shader / heavy GPU-based components** (Skia shaders, animated backgrounds, heavy blur/glow effects). Our users are on low/mid-range Android devices; these hurt frame rate, battery, and startup. Use them only if explicitly requested, and never in lists or frequently-mounted screens.
 - Prefer lightweight, Reanimated-based components; check the component's dependencies before adding it.
+- Components land in `app/src/shared/components/` (flat; set by `app/component.config.json`). The MCP server is started from `app/` (see root `.mcp.json`); if a tool takes `projectRoot`, pass `app/`. Never add a `package.json`, `src/` or `node_modules` at the repo root. Install component deps in `app/` with `bunx expo install`.
+- `src/shared/**` is vendored, so ESLint relaxes `react/display-name` and the React Compiler `refs`/`immutability` rules there (see `eslint.config.js`).

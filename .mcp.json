@@ -5,8 +5,8 @@
       "url": "https://mcp.better-auth.com/mcp"
     },
     "reacticx": {
-      "command": "npx",
-      "args": ["-y", "@reacticx/mcp"]
+      "command": "sh",
+      "args": ["-c", "cd app && exec npx -y @reacticx/mcp"]
     }
   }
 }
