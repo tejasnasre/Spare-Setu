@@ -16,6 +16,7 @@ import { http } from "./http";
 import { db } from "../db";
 import { member, businessProfile } from "../db/schema";
 import { AppError, forbidden, unauthorized } from "../lib/errors";
+import { isVerifiedIdentity } from "../lib/identity";
 import { platformRoleAllows, roleAllows, type PermissionCheck, type PlatformPermissionCheck } from "../lib/permissions";
 
 export type BusinessGuard = {
@@ -29,7 +30,7 @@ export type BusinessGuard = {
 async function requireSession(headers: Headers) {
   const s = await auth.api.getSession({ headers });
   if (!s) throw unauthorized();
-  if (!s.user.emailVerified) throw new AppError(403, "EMAIL_NOT_VERIFIED", "Verify your email to continue");
+  if (!isVerifiedIdentity(s.user)) throw new AppError(403, "EMAIL_NOT_VERIFIED", "Verify your email or mobile number to continue");
   return s;
 }
 

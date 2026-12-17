@@ -36,6 +36,8 @@ export const env = {
     apiKey: optional("BREVO_API_KEY"),
     senderEmail: optional("BREVO_SENDER_EMAIL", "no-reply@sparesetu.in"),
     senderName: optional("BREVO_SENDER_NAME", "Spare Setu"),
+    /** Sender id for transactional SMS (max 11 alphanumeric characters). */
+    smsSender: optional("BREVO_SMS_SENDER", "SpareSetu"),
   },
   imagekit: {
     publicKey: optional("IMAGEKIT_PUBLIC_KEY"),

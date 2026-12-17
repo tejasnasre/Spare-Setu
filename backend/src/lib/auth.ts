@@ -1,11 +1,14 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, emailOTP, organization } from "better-auth/plugins";
+import { admin, emailOTP, organization, phoneNumber } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db";
 import * as schema from "../db/schema";
 import { env } from "../config/env";
 import { escapeHtml, layout, queueEmail } from "./email";
+import { INDIAN_MOBILE_RE, isVerifiedIdentity, phoneToPlaceholderEmail } from "./identity";
+import { queueSms } from "./sms";
 import { businessAc, businessRoles, platformAc, platformRoles } from "./permissions";
 import { audit } from "./audit";
 
@@ -93,6 +96,8 @@ export const auth = betterAuth({
       "/send-verification-email": { window: 60 * 5, max: 3 },
       "/email-otp/send-verification-otp": { window: 60 * 10, max: 5 },
       "/sign-in/email-otp": { window: 60, max: 10 },
+      "/phone-number/send-otp": { window: 60 * 10, max: 5 },
+      "/phone-number/verify": { window: 60, max: 10 },
       "/organization/invite-member": { window: 60, max: 10 },
     },
   },
@@ -152,6 +157,32 @@ export const auth = betterAuth({
         });
       },
     }),
+    // App sign-in / sign-up with an Indian mobile number. Verifying a code for a
+    // new number creates the account with a placeholder email (the user enters
+    // their business email during onboarding) and marks the phone verified.
+    phoneNumber({
+      otpLength: 6,
+      expiresIn: 60 * 10,
+      allowedAttempts: 3,
+      phoneNumberValidator: async (value) => INDIAN_MOBILE_RE.test(value),
+      sendOTP: async ({ phoneNumber: to, code }) => {
+        queueSms({
+          to,
+          text: `Your Spare Setu code is ${code}. Use it to sign in or create your account. It expires in 10 minutes.`,
+          tag: "auth-otp",
+        });
+      },
+      signUpOnVerification: {
+        getTempEmail: (value) => phoneToPlaceholderEmail(value),
+      },
+      callbackOnVerification: async ({ phoneNumber: verifiedPhone, user }) => {
+        // Keep the contact `phone` field (shown to counterparties after an order) in sync.
+        await db
+          .update(schema.user)
+          .set({ phone: verifiedPhone })
+          .where(and(eq(schema.user.id, user.id), isNull(schema.user.phone)));
+      },
+    }),
     admin({
       ac: platformAc,
       roles: platformRoles,
@@ -163,8 +194,9 @@ export const auth = betterAuth({
       ac: businessAc,
       roles: businessRoles,
       creatorRole: "owner",
-      // Only verified emails can register a business on the platform.
-      allowUserToCreateOrganization: async (user) => user.emailVerified === true,
+      // Only identity-verified users (email or mobile OTP) can register a business.
+      allowUserToCreateOrganization: async (user) =>
+        isVerifiedIdentity(user as { emailVerified?: boolean | null; phoneNumberVerified?: boolean | null }),
       organizationLimit: 5,
       membershipLimit: 200,
       invitationExpiresIn: 60 * 60 * 24 * 7,

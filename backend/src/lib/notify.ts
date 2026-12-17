@@ -7,6 +7,7 @@ import { db } from "../db";
 import { member, notification, pushReceipt, pushToken, user } from "../db/schema";
 import { roleAllows, type PermissionCheck } from "./permissions";
 import { layout, escapeHtml, queueEmail } from "./email";
+import { isPlaceholderEmail } from "./identity";
 import { log } from "./logger";
 import { env } from "../config/env";
 
@@ -122,6 +123,8 @@ export async function notifyUsers(
   void sendPush(targets.map((t) => t.userId), input).catch((e) => log.warn("push.error", { err: String(e) }));
   if (input.email) {
     for (const t of targets) {
+      // Phone-OTP accounts have no real inbox; they still get the in-app + push notification.
+      if (isPlaceholderEmail(t.email)) continue;
       queueEmail({
         to: t.email,
         toName: t.name,
