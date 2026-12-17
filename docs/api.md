@@ -51,7 +51,7 @@ These lists can be sorted by price or distance, so their `cursor` is an **offset
 | 👤 `POST /v1/businesses` | Register: creates the organization and profile. GSTIN is checksum-validated and unique, PAN is derived, phone is normalised to E.164. `acceptTerms: true` is required (consent is recorded). |
 | 👤 `GET /v1/businesses/mine` | My businesses with role, verification status and `acceptsRequests` (receives routed quote requests) |
 | 🏭 `GET /v1/businesses/me` | Full private profile, role, permissions, categories, brands, documents |
-| 🏭 `PATCH /v1/businesses/me` [business:update] | Changing legal fields on a verified business sends it back to `pending` |
+| 🏭 `PATCH /v1/businesses/me` [business:update] | Partial update. Optional text fields (`tradeName`, `addressLine2`, `landmark`, `website`, `description`) accept `null` to clear them. Organization display name follows `tradeName`, falling back to `legalName`. Changing legal fields on a verified business sends it back to `pending`. |
 | 🏭 `PUT /v1/businesses/me/categories` · `PUT /me/brands` | What we deal in (drives request routing) |
 | 🏭 `POST /v1/businesses/me/documents` [business:submit_verification] | Attach an uploaded `verification_doc` |
 | 🏭 `POST /v1/businesses/me/verification` | Submit for review. Needs GST cert, or Udyam cert, or PAN + shop/factory licence. |

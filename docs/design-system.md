@@ -3,7 +3,7 @@
 Source tokens are OKLCH (web CSS). React Native can't parse `oklch()`, so they were converted to sRGB hex in `app/src/theme/colors.ts` (original OKLCH kept as comments). If the palette changes, re-convert rather than eyeballing.
 
 - `app/src/theme/colors.ts` — light/dark color tokens (camelCase of the CSS vars: `--surface-foreground` → `surfaceForeground`).
-- `app/src/theme/tokens.ts` — spacing (4pt), radius, typography, shadows (CSS strings via RN `boxShadow`; none in dark mode, where cards get a 1px border instead).
+- `app/src/theme/tokens.ts` — spacing (4pt), radius, typography. There are no shadow token groups: the app is flat in both light and dark mode. Cards, lists, inputs, dialogs, switches and the tabs indicator use a 1px border (or a filled track) instead of `boxShadow` / `elevation`; don't add drop shadows back.
 - `app/src/theme/index.tsx` — `AppThemeProvider` (follows system light/dark, also themes Expo Router navigators) and `useAppTheme()`.
 - `app/src/components/ui/` — primitives: `Text`, `Button`, `Input`, `Card`, `Badge`, `Divider`, `Screen`. Import from `@/components/ui`.
 
@@ -17,7 +17,15 @@ Rules: use tokens through `useAppTheme()`. Don't hardcode colors. Use `surface` 
 
 ## Reacticx primitives (themed)
 
-Copied from Reacticx into `app/src/shared/components/`: `alert`, `avatar`, `dialog`, `list`, `otp-input`, `switch`, `tabs`. Exported from `@/components/ui` (except `otp-input`, imported from `@/shared/components/otp-input`), alongside two wrappers: `ConfirmDialog` (title, description, up to two of our `Button`s) and `Notice` (inline status message built on `Alert`). `Alert`'s root has no shadow/elevation — it is an inline card, and an Android `elevation` on its tinted rounded background drew a stray outer ring and square inner box.
+Copied from Reacticx into `app/src/shared/components/`: `alert`, `avatar`, `dialog`, `list`, `otp-input`, `switch`, `tabs`. Exported from `@/components/ui` (except `otp-input`, imported from `@/shared/components/otp-input`), alongside two wrappers: `ConfirmDialog` (title, description, up to two of our `Button`s) and `Notice` (inline status message built on `Alert`). All of them are flat: no `shadow*`, `boxShadow` or `elevation`. `Alert`'s root had its Android `elevation` removed because it drew a stray outer ring and square inner box; `List`'s card is a 1px-bordered surface (the old elevation 4 was what made Account look shadowed), and `Dialog` / switch thumb / tabs indicator are border- or fill-only too.
+
+## Gradient hero card
+
+`GrainFill` (`@/components/ui`, `src/components/ui/grain-fill.tsx`) is a Skia paper-grain linear gradient that fills its absolutely-positioned parent (`overflow: "hidden"` + `borderRadius` to clip). Pass `colors` as a `[light, deep]` pair and optional `grain` (0–1). Use it for one hero/promo surface per screen only — never inside lists or repeated rows. Current uses: sign-in modal hero (`app/src/app/sign-in.tsx`) and the Account promo card.
+
+## Forms & keyboard
+
+`Screen` (`@/components/ui/screen.tsx`) owns safe areas and scrolling. Pass `keyboard` with `scroll` to render a `KeyboardAwareScrollView` from `react-native-keyboard-controller` (wrapped in `KeyboardProvider` at the root of `app/src/app/_layout.tsx`); it keeps the focused input and submit button above the Android keyboard, which plain `KeyboardAvoidingView` with `behavior={undefined}` on Android does not. Use `<Screen scroll keyboard>` for every form screen (sign-in OTP, onboarding, profile). The profile editor also uses it for its long business form.
 
 Also vendored, used through thin wrappers in specific spots only:
 
