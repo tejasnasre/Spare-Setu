@@ -73,7 +73,7 @@ const ALERT_THEME: Record<TAlertTheme, Record<TAlertVariant, IAlertPalette>> = {
   },
 };
 
-// Icons go through our expo-symbols Icon (SF Symbols / Material Symbols), not @expo/vector-icons.
+// Icons go through our <Icon>, Lucide via @react-native-vector-icons/lucide.
 const ALERT_VARIANT_ICON: Record<TAlertVariant, IconName> = {
   default: "info",
   destructive: "warning",

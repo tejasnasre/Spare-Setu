@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { Lucide } from "@react-native-vector-icons/lucide/static";
 import { BlurView, type BlurViewProps } from "expo-blur";
 import React, {
   createContext,
@@ -73,7 +73,7 @@ const ChevronIcon = ({ isOpen }: { isOpen: boolean }) => {
   return (
     <>
       <Animated.View style={animatedStyle}>
-        <Ionicons name="chevron-down" size={20} color={theme.iconColor} />
+        <Lucide name="chevron-down" size={20} color={theme.iconColor} />
       </Animated.View>
     </>
   );

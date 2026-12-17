@@ -1,8 +1,6 @@
 import type { StyleProp, TextStyle, ViewStyle } from "react-native";
 import type { SharedValue, WithSpringConfig } from "react-native-reanimated";
-import type { Feather } from "@expo/vector-icons";
-
-type FeatherName = React.ComponentProps<typeof Feather>["name"];
+import type { LucideName } from "@/components/ui/icon";
 
 /** Root <QRCode> props — owns the expand/collapse animation + shared config. */
 interface QRCodeProps {
@@ -41,7 +39,7 @@ interface QRCodeExpandableLabelProps {
 
 /** <QRCode.ExpandableLabel.Icon> — leading icon for the action pill. */
 interface QRCodeExpandableLabelIconProps {
-  readonly name?: FeatherName;
+  readonly name?: LucideName;
   readonly size?: number;
   readonly color?: string;
 }

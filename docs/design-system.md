@@ -43,4 +43,4 @@ Copied from Reacticx into `app/src/shared/components/`: `alert`, `avatar`, `dial
   - Use `ItemSeparatorComponent` for spacing, because `gap` in `contentContainerStyle` doesn't apply to its positioned rows.
   - Add `recycleItems` only when rows hold no local state.
   - Use `key={…}` to reset the list when switching between different row types.
-- **Icons:** only `Icon` (expo-symbols: SF Symbols on iOS, Material Symbols on Android). `@expo/vector-icons` is removed, as Expo's recommended replacement.
+- **Icons:** only `Icon` (`src/components/ui/icon.tsx`), which maps app names to [Lucide](https://lucide.dev/icons) glyphs via `@react-native-vector-icons/lucide/static` (font bundled natively by its config plugin in `app.json`; same look on iOS and Android). Add new names to the map instead of importing `Lucide` in screens; vendored Reacticx components may import `Lucide` directly. Don't add `@expo/vector-icons` or `react-native-vector-icons` back: mixing icon-font packages renders icons as "?" boxes ([Expo: moving away from @expo/vector-icons](https://expo.dev/blog/moving-away-from-expo-vector-icons)).

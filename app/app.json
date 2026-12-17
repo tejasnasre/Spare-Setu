@@ -43,7 +43,7 @@
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "package": "app.sparesetu.in",
-      "googleServicesFile" : "./google-services.json"
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "server",
@@ -137,7 +137,8 @@
             ]
           }
         }
-      ]
+      ],
+      "@react-native-vector-icons/lucide"
     ],
     "experiments": {
       "typedRoutes": true,

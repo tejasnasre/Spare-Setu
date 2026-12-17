@@ -7,7 +7,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Lucide } from "@react-native-vector-icons/lucide/static";
 import QRCodeStyled from "react-native-qrcode-styled";
 import { QRCodeContext, useQRCode } from "./context";
 import type {
@@ -134,7 +134,7 @@ const QRCodeLabel = memo<QRCodeLabelProps>(
 
     return (
       <Animated.View style={[styles.labelContainer, labelStyle]}>
-        <Ionicons name="qr-code-outline" size={24} color="black" />
+        <Lucide name="qr-code" size={24} color="black" />
         {children == null || isText ? (
           <Text style={[styles.label, textStyle]}>
             {children ?? "Show QR Code"}
@@ -248,7 +248,7 @@ const QRCodeExpandableLabelBase = memo<QRCodeExpandableLabelProps>(
       >
         {children == null ? (
           <>
-            <Feather name="copy" size={20} color="black" />
+            <Lucide name="copy" size={20} color="black" />
             <Text style={[styles.buttonText, textStyle]}>Copy Link</Text>
           </>
         ) : (
@@ -265,7 +265,7 @@ const QRCodeExpandableLabelIcon = memo<QRCodeExpandableLabelIconProps>(
     size = 20,
     color = "black",
   }: QRCodeExpandableLabelIconProps): React.JSX.Element => (
-    <Feather name={name} size={size} color={color} />
+    <Lucide name={name} size={size} color={color} />
   ),
 );
 
@@ -313,7 +313,7 @@ const QRCodeCopyButton = memo<QRCodeButtonProps>(
       >
         {children ?? (
           <>
-            <Feather name="copy" size={20} color="black" />
+            <Lucide name="copy" size={20} color="black" />
             <Text style={[styles.buttonText, textStyle]}>Copy Link</Text>
           </>
         )}
@@ -358,7 +358,7 @@ const QRCodeCloseButton = memo<QRCodeButtonProps>(
         onPressIn={handleOnPressIn}
         onPressOut={handleOnPressOut}
       >
-        {children ?? <Feather name="x" size={20} color="black" />}
+        {children ?? <Lucide name="x" size={20} color="black" />}
       </AnimatedPressable>
     );
   },
