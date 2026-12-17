@@ -1,4 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
+import * as DocumentPicker from "expo-document-picker";
 import { api } from "./api";
 import type { MediaAsset } from "./types";
 import { translate } from "./i18n";
@@ -6,7 +7,7 @@ import { translate } from "./i18n";
 /** Direct-to-ImageKit upload: signed params from our API, file bytes straight to ImageKit, then register. */
 const IMAGEKIT_UPLOAD_URL = "https://upload.imagekit.io/api/v1/files/upload";
 
-export type MediaPurpose = "part_image" | "request_image" | "request_audio" | "business_logo" | "avatar";
+export type MediaPurpose = "part_image" | "request_image" | "request_audio" | "business_logo" | "avatar" | "verification_doc";
 
 export type PickedFile = {
   uri: string;
@@ -69,6 +70,23 @@ export async function pickImageFromLibrary(): Promise<PickedFile | null> {
     uri: asset.uri,
     name,
     mimeType: asset.mimeType ?? guessMimeType(name),
+  };
+}
+
+/** Pick one image or PDF from the phone's files. Returns null if the user cancels. */
+export async function pickDocumentFromFiles(): Promise<PickedFile | null> {
+  const picked = await DocumentPicker.getDocumentAsync({
+    type: ["image/*", "application/pdf"],
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+  if (picked.canceled) return null;
+  const asset = picked.assets[0];
+  if (!asset) return null;
+  return {
+    uri: asset.uri,
+    name: asset.name,
+    mimeType: asset.mimeType ?? guessMimeType(asset.name),
   };
 }
 

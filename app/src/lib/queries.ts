@@ -39,6 +39,33 @@ export function useUpdateBusinessProfile() {
   });
 }
 
+// ---------------------------------------------------------------- KYB verification
+
+export type VerificationDocument = BusinessProfileResponse["documents"][number];
+
+/** Record a document already uploaded to ImageKit with purpose `verification_doc`. */
+export function useUploadVerificationDocument() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { documentType: string; documentNumber?: string; mediaId: string }) =>
+      api<VerificationDocument>("/v1/businesses/me/documents", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.businessProfile }),
+  });
+}
+
+/** Send the business's uploaded documents for review. */
+export function useSubmitVerification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<{ status: string }>("/v1/businesses/me/verification", { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.businessProfile });
+      qc.invalidateQueries({ queryKey: keys.businesses });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
 // ---------------------------------------------------------------- notifications
 
 export const useMe = (enabled = true) => useQuery({ queryKey: keys.me, queryFn: () => api<Me>("/v1/me"), enabled });

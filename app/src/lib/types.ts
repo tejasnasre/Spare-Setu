@@ -32,6 +32,7 @@ export type BusinessProfile = {
   deliveryRadiusKm: number;
   acceptsRequests: boolean;
   verificationStatus: string;
+  verificationNote?: string | null;
 };
 
 export type BusinessProfileUpdate = {

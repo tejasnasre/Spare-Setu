@@ -86,6 +86,7 @@ function Gate() {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="messages/index" />
           <Stack.Screen name="messages/[id]" />
+          <Stack.Screen name="verification" />
           <Stack.Screen name="profile" />
           <Stack.Screen name="inventory/index" />
           <Stack.Screen name="inventory/new" />
