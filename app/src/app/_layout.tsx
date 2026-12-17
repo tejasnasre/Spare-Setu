@@ -38,7 +38,14 @@ function Gate() {
     <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.colors.accent, zIndex: 9999 }} />
   ) : null;
 
-  if (viewer.pending) {
+  // Only the very first session load may show the spinner. better-auth refetches the session
+  // whenever the app returns to the foreground (permission prompts, camera, switching apps); if
+  // that swapped the Stack for a spinner, the whole navigation tree remounted and dropped the
+  // user back on Home mid-flow. After boot, refetches update in place.
+  const [booted, setBooted] = useState(false);
+  if (!viewer.pending && !booted) setBooted(true);
+
+  if (viewer.pending && !booted) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background }}>
         {statusBar}
