@@ -153,7 +153,7 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 - ✅ KYB: GSTIN checksum validation, PAN derivation, documents, verification workflow, public business profiles
 - ✅ Inventory API: create/list/edit, freshness confirm, CSV import (sync + async jobs), nearby stock search
 - ✅ Orders: handover code, GST invoice attachment, offline payment status, reviews, disputes, 48 h auto-complete
-- ✅ Messaging API: threads and messages with contact-info masking until an order exists
+- ✅ Messaging API: threads and messages with contact-info masking until an order exists — with app screens for the threads list and chat (`app/src/app/messages/`), reachable from request detail and the account menu
 - ✅ Notifications backend: in-app rows, Expo push, email, unread count, push-token pruning
 - ✅ Admin API: verifications, disputes, reports, categories, part/brand verification, metrics, audit log
 - ✅ Media via ImageKit: signed uploads, public/private purposes, access checks
@@ -164,7 +164,7 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 - ✅ App localization — full UI in English, Marathi and Hindi (`en`/`mr`/`hi`): per-app language picker (Account → Language) with *Match device* default, persisted choice, Noto Sans Devanagari fonts (correct weights per platform), and `Intl` money/date/number formatting — `app/src/lib/i18n/`, `app/src/theme/fonts.ts`, `docs/localization.md`. Verified on-device 15 Dec: switching re-translates every screen (whole tree remounts on locale change with a loading overlay), and Devanagari renders at the right weight on Android. Server/user data (part/brand/category/seller names) stays as entered — not translated.
 - ✅ Design system, light/dark theme, MMKV storage, React Query, seed demo accounts/data, backend tests
 
-> Note: some areas are still API-only (admin, messaging, CSV import, KYB document upload, disputes). They work but have no screen yet.
+> Note: some areas are still API-only (admin, CSV import, KYB document upload, disputes). They work but have no screen yet.
 
 ---
 
