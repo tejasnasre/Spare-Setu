@@ -105,6 +105,7 @@ function InventoryScreen() {
           <Button title={tr("inventory.addStock")} size="sm" onPress={() => router.push("/inventory/new")} />
           <Button title={tr("inventory.scanLabels")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/scan", params: { for: "inventory" } })} />
           <Button title={tr("inventory.readRegister")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/ocr", params: { for: "inventory" } })} />
+          <Button title={tr("import.entry")} variant="secondary" size="sm" onPress={() => router.push("/inventory/import")} />
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <View style={{ flex: 1 }}>

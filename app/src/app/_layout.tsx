@@ -92,6 +92,7 @@ function Gate() {
           <Stack.Screen name="inventory/new" />
           <Stack.Screen name="inventory/[id]" />
           <Stack.Screen name="inventory/review" />
+          <Stack.Screen name="inventory/import" />
           <Stack.Screen name="requests/[id]" />
           <Stack.Screen name="requests/edit" />
           <Stack.Screen name="quote/[id]" />

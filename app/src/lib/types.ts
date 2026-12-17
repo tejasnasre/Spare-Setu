@@ -431,3 +431,17 @@ export type ChatMessage = {
   mediaId: string | null;
   createdAt: string;
 };
+
+/** Bulk stock upload from `POST /v1/inventory/import`; poll `GET /v1/inventory/imports/:id` while it runs. */
+export type ImportJob = {
+  id: string;
+  filename: string;
+  status: "pending" | "processing" | "completed" | "failed";
+  totalRows: number;
+  createdRows: number;
+  updatedRows: number;
+  failedRows: number;
+  errors: { row: number; message: string }[];
+  createdAt: string;
+  completedAt: string | null;
+};

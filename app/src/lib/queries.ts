@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -326,6 +326,24 @@ export function useConfirmInventory() {
     },
   });
 }
+
+/** Upload a CSV register. Small sheets finish before the response; big ones return a running job. */
+export function useImportInventory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { filename: string; csv: string }) => api<ImportJob>("/v1/inventory/import", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["inventory"] }),
+  });
+}
+
+/** Polls every 2 s while the import is still running. Pass null to stop. */
+export const useImportJob = (id: string | null) =>
+  useQuery({
+    queryKey: ["inventory", "import", id],
+    queryFn: () => api<ImportJob>(`/v1/inventory/imports/${id}`),
+    enabled: !!id,
+    refetchInterval: (q) => (q.state.data && (q.state.data.status === "processing" || q.state.data.status === "pending") ? 2000 : false),
+  });
 
 export const useOrders = (side: "buyer" | "seller" | "any") =>
   useQuery({ queryKey: keys.orders(side), queryFn: () => api<Page<Order>>("/v1/orders", { query: { side: side === "any" ? undefined : side } }) });
