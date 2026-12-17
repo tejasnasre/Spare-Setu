@@ -67,36 +67,21 @@ export default function Home() {
             )}
           </Pressable>
         </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+        {/* Search + three quick-input boxes (voice, barcode, text scan). Kept at 42pt so all four fit
+            on a 360dp phone and the field still shows a full hint. */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Pressable
             accessibilityRole="search"
             accessibilityLabel={tr("home.searchHint")}
             onPress={() => router.push("/search")}
-            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: 48, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
+            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: QUICK_BOX, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
           >
-            <Icon name="search" color="muted" size={20} />
+            <Icon name="search" color="muted" size={18} />
             <SearchHint />
-            {/* Voice straight from Home: shop-floor users often have busy hands and speak Hindi/Marathi faster than they type. */}
-            <Pressable accessibilityRole="button" accessibilityLabel={tr("search.voiceSearchA11y")} hitSlop={10} onPress={() => router.push("/voice-search")} style={{ paddingLeft: t.spacing.xs }}>
-              <Icon name="mic" color="muted" size={20} />
-            </Pressable>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr("home.scanBarcodeA11y")}
-            onPress={() => router.push("/scan")}
-            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
-          >
-            <Icon name="qr" size={22} color="muted" />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr("home.scanTextA11y")}
-            onPress={() => router.push("/ocr")}
-            style={{ width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
-          >
-            <Icon name="scan" size={22} color="muted" />
-          </Pressable>
+          <QuickBox icon="mic" label={tr("search.voiceSearchA11y")} onPress={() => router.push("/voice-search")} />
+          <QuickBox icon="qr" label={tr("home.scanBarcodeA11y")} onPress={() => router.push("/scan")} />
+          <QuickBox icon="scan" label={tr("home.scanTextA11y")} onPress={() => router.push("/ocr")} />
         </View>
         <LocationRow />
       </View>
@@ -350,6 +335,22 @@ function LocationRow() {
         {place ? tr("home.showingDistanceFrom", { place: place.label.toLowerCase() }) : denied ? tr("home.locationOffTapToRetry") : tr("home.useMyLocation")}
       </Text>
       {busy ? <ActivityIndicator size="small" color={t.colors.accent} /> : <Icon name="chevron" size={14} color="muted" />}
+    </Pressable>
+  );
+}
+
+const QUICK_BOX = 42;
+
+function QuickBox({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const t = useAppTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({ width: QUICK_BOX, height: QUICK_BOX, alignItems: "center", justifyContent: "center", borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Icon name={icon} size={20} color="muted" />
     </Pressable>
   );
 }
