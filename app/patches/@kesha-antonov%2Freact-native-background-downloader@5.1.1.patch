@@ -1,0 +1,32 @@
+diff --git a/lib/index.js b/lib/index.js
+index cc132300f007b2219297da8a052784cfdaf6d3f7..bb282c1324d7b69a76a5d7ca49fdb988b665fbcb 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -198,7 +198,10 @@ function initializeEventListeners() {
+         // RCTEventEmitter on native side requires NativeEventEmitter on JS side
+         // RNBackgroundDownloader is guaranteed to be non-null here since initializeEventListeners
+         // is only called after ensureNativeModuleInitialized() succeeds
+-        const eventEmitter = new react_native_1.NativeEventEmitter(RNBackgroundDownloader);
++        // Android (incl. New Arch interop) delivers events through RCTDeviceEventEmitter and this
++        // module's TurboModule spec has no addListener/removeListeners, so passing it here only
++        // produces "new NativeEventEmitter() was called with a non-null argument" warnings.
++        const eventEmitter = new react_native_1.NativeEventEmitter(react_native_1.Platform.OS === 'android' ? undefined : RNBackgroundDownloader);
+         eventSubscriptions.push(eventEmitter.addListener('downloadBegin', (data) => {
+             const { id, ...rest } = data;
+             (0, logger_1.log)('downloadBegin', id, loggableBegin(rest));
+diff --git a/src/index.ts b/src/index.ts
+index 15d5758bd24042b6873e0ec7b0c6276a2351bb2d..5606a84e78a693557b9660b53e35e7b194fdc855 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -288,7 +288,10 @@ function initializeEventListeners () {
+     // RCTEventEmitter on native side requires NativeEventEmitter on JS side
+     // RNBackgroundDownloader is guaranteed to be non-null here since initializeEventListeners
+     // is only called after ensureNativeModuleInitialized() succeeds
+-    const eventEmitter: EventEmitterWithPayloads = new NativeEventEmitter(RNBackgroundDownloader!)
++    // Android (incl. New Arch interop) delivers events through RCTDeviceEventEmitter and this
++    // module's TurboModule spec has no addListener/removeListeners, so passing it here only
++    // produces "new NativeEventEmitter() was called with a non-null argument" warnings.
++    const eventEmitter: EventEmitterWithPayloads = new NativeEventEmitter(Platform.OS === 'android' ? undefined : RNBackgroundDownloader!)
+ 
+     eventSubscriptions.push(
+       eventEmitter.addListener('downloadBegin', (data: DownloadBeginEvent) => {
