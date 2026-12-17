@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Pressable, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import * as Haptics from "expo-haptics";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 import { Icon, Text, type IconName } from "@/components/ui";
 import { useAppTheme } from "@/theme";
 import { fontFamilyForWeight } from "@/theme/fonts";
@@ -17,25 +18,53 @@ type Props = {
 };
 
 const INK = "#000000"; // accentForeground: black reads on amber in both schemes.
-const PILL_W = 56;
-const PILL_H = 32;
+const PAD_TOP = 6;
+const ICON_BOX = 28; // icon row height; the pill fills it
+const PILL_W = 52;
+const CORNER = 22; // bar's top corner radius
+
+// Request disc + the notch carved around it.
+const DISC = 50;
+const DISC_CENTER_Y = 2; // disc centre, measured down from the bar's top edge
+const NOTCH_GAP = 5; // amber-free gap between disc and notch wall
+const NOTCH_R = DISC / 2 + NOTCH_GAP;
+const NOTCH_DEPTH = DISC_CENTER_Y + NOTCH_R;
+const NOTCH_EASE = 16; // how far the curve eases into the flat top edge on each side
+
 /** How far the raised Request disc rises above the bar. Sticky bottom bars in tab screens pad by this. */
-export const TAB_BAR_OVERHANG = 62 - PILL_H;
+export const TAB_BAR_OVERHANG = DISC / 2 - DISC_CENTER_Y;
 const SPRING = { damping: 18, stiffness: 220, mass: 0.6 };
 
 /**
- * Amber bottom bar. A black pill slides under the active tab; the primary tab (Request) is a
- * raised black disc sitting in a notch cut from the screen background. No ripples or shadows:
- * feedback is a small scale bounce plus a selection haptic. Colors don't change with the scheme
- * because the bar is always amber.
+ * Bar outline: rounded top corners and a smooth notch under the primary tab. Each half of the
+ * notch is one cubic curve that leaves the top edge flat and arrives flat at the bottom, so
+ * there are no corners where the notch meets the bar.
+ */
+function barPath(w: number, h: number, cx: number | null) {
+  const top = cx == null
+    ? `L ${w - CORNER} 0`
+    : [
+        `L ${cx - NOTCH_R - NOTCH_EASE} 0`,
+        `C ${cx - NOTCH_R + 4} 0, ${cx - NOTCH_R + 2} ${NOTCH_DEPTH}, ${cx} ${NOTCH_DEPTH}`,
+        `C ${cx + NOTCH_R - 2} ${NOTCH_DEPTH}, ${cx + NOTCH_R - 4} 0, ${cx + NOTCH_R + NOTCH_EASE} 0`,
+        `L ${w - CORNER} 0`,
+      ].join(" ");
+  return `M 0 ${CORNER} Q 0 0 ${CORNER} 0 ${top} Q ${w} 0 ${w} ${CORNER} L ${w} ${h} L 0 ${h} Z`;
+}
+
+/**
+ * Amber bottom bar. A soft light pill slides under the active tab; the primary tab (Request) is
+ * a raised black disc resting in a curved notch. No ripples or shadows: feedback is a small
+ * scale bounce plus a selection haptic. The bar stays amber in both schemes.
  */
 export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
   const t = useAppTheme();
   const insets = useSafeAreaInsets();
-  const [width, setWidth] = useState(0);
-  const slot = tabs.length ? width / tabs.length : 0;
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const slot = tabs.length ? size.w / tabs.length : 0;
   const activeIndex = Math.max(0, tabs.findIndex((tab) => tab.name === activeName));
-  const primaryActive = tabs[activeIndex]?.primary ?? false;
+  const primaryIndex = tabs.findIndex((tab) => tab.primary);
+  const primaryActive = activeIndex === primaryIndex;
 
   const x = useSharedValue(0);
   const pillOpacity = useSharedValue(0);
@@ -49,36 +78,34 @@ export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: pillOpacity.value }));
 
   return (
-    // Wrapper paints the screen background so the bar's rounded corners and the notch read as cut-outs.
-    <View style={{ backgroundColor: t.colors.background }}>
-      <View
-        onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-        style={{
-          flexDirection: "row",
-          backgroundColor: t.colors.accent,
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
-          paddingTop: 10,
-          paddingBottom: Math.max(insets.bottom, 8) + 4,
-        }}
-      >
-        <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 10, left: 0, width: PILL_W, height: PILL_H, borderRadius: PILL_H / 2, backgroundColor: INK }, pillStyle]} />
-        {tabs.map((tab, i) => (
-          <TabItem key={tab.name} tab={tab} focused={i === activeIndex} devanagari={devanagari} notchColor={t.colors.background} accent={t.colors.accent} onPress={() => onPress(tab.name, i === activeIndex)} />
-        ))}
-      </View>
+    <View
+      onLayout={(e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      style={{ flexDirection: "row", paddingTop: PAD_TOP, paddingBottom: insets.bottom > 0 ? insets.bottom : 8, backgroundColor: t.colors.background }}
+    >
+      {size.w > 0 && (
+        <Svg width={size.w} height={size.h} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Path d={barPath(size.w, size.h, primaryIndex >= 0 ? (primaryIndex + 0.5) * slot : null)} fill={t.colors.accent} />
+        </Svg>
+      )}
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: "absolute", top: PAD_TOP, left: 0, width: PILL_W, height: ICON_BOX, borderRadius: ICON_BOX / 2, backgroundColor: "rgba(255,255,255,0.45)" }, pillStyle]}
+      />
+      {tabs.map((tab, i) => (
+        <TabItem key={tab.name} tab={tab} focused={i === activeIndex} devanagari={devanagari} accent={t.colors.accent} onPress={() => onPress(tab.name, i === activeIndex)} />
+      ))}
     </View>
   );
 }
 
-function TabItem({ tab, focused, devanagari, notchColor, accent, onPress }: { tab: TabSpec; focused: boolean; devanagari: boolean; notchColor: string; accent: string; onPress: () => void }) {
+function TabItem({ tab, focused, devanagari, accent, onPress }: { tab: TabSpec; focused: boolean; devanagari: boolean; accent: string; onPress: () => void }) {
   const scale = useSharedValue(1);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const label = (
     <Text
       numberOfLines={1}
-      style={{ color: INK, fontSize: 11, marginTop: 4, opacity: focused ? 1 : 0.72, fontFamily: fontFamilyForWeight(focused ? "700" : "500", devanagari) }}
+      style={{ color: INK, fontSize: 11, lineHeight: 14, marginTop: 2, opacity: focused ? 1 : 0.7, fontFamily: fontFamilyForWeight(focused ? "700" : "500", devanagari) }}
     >
       {tab.title}
     </Text>
@@ -89,7 +116,7 @@ function TabItem({ tab, focused, devanagari, notchColor, accent, onPress }: { ta
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
       accessibilityLabel={tab.badge ? `${tab.title}, ${tab.badge}` : tab.title}
-      onPressIn={() => scale.set(withTiming(0.86, { duration: 90 }))}
+      onPressIn={() => scale.set(withTiming(0.88, { duration: 90 }))}
       onPressOut={() => scale.set(withSpring(1, { damping: 9, stiffness: 320 }))}
       onPress={() => {
         if (!focused) void Haptics.selectionAsync();
@@ -99,24 +126,26 @@ function TabItem({ tab, focused, devanagari, notchColor, accent, onPress }: { ta
     >
       {tab.primary ? (
         <>
-          {/* Raised disc; the thick ring in the screen background colour reads as a notch in the bar. */}
-          <Animated.View
-            style={[
-              { marginTop: -TAB_BAR_OVERHANG, width: 62, height: 62, borderRadius: 31, borderWidth: 5, borderColor: notchColor, backgroundColor: INK, alignItems: "center", justifyContent: "center" },
-              iconStyle,
-            ]}
-          >
-            <Icon name="plus" size={28} tint={accent} />
-          </Animated.View>
+          {/* Same footprint as an icon row so its label lines up with the others. */}
+          <View style={{ height: ICON_BOX, width: DISC, alignItems: "center" }}>
+            <Animated.View
+              style={[
+                { position: "absolute", top: DISC_CENTER_Y - PAD_TOP - DISC / 2, width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: INK, alignItems: "center", justifyContent: "center" },
+                iconStyle,
+              ]}
+            >
+              <Icon name="plus" size={26} tint={accent} />
+            </Animated.View>
+          </View>
           {label}
         </>
       ) : (
         <>
-          <Animated.View style={[{ height: PILL_H, width: PILL_W, alignItems: "center", justifyContent: "center" }, iconStyle]}>
-            <Icon name={tab.icon} size={22} tint={focused ? accent : INK} />
+          <Animated.View style={[{ height: ICON_BOX, width: PILL_W, alignItems: "center", justifyContent: "center" }, iconStyle]}>
+            <Icon name={tab.icon} size={21} tint={INK} />
             {!!tab.badge && (
-              <View style={{ position: "absolute", top: -3, right: 6, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: "#FFFFFF", borderWidth: 1.5, borderColor: INK, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: INK, fontSize: 10, lineHeight: 12, fontFamily: fontFamilyForWeight("700", devanagari) }}>{tab.badge > 99 ? "99+" : tab.badge}</Text>
+              <View style={{ position: "absolute", top: -4, right: 8, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: "#FFFFFF", fontSize: 10, lineHeight: 12, fontFamily: fontFamilyForWeight("700", devanagari) }}>{tab.badge > 99 ? "99+" : tab.badge}</Text>
               </View>
             )}
           </Animated.View>
