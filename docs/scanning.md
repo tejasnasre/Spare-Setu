@@ -30,10 +30,10 @@ Installed: `react-native-executorch` 1.0.0 + peers, `expo-image-manipulator`. Mo
 
 1. **QR on part packing** — a custom full-screen scanner captioned "Scan the QR Code Printed on the TGP Part Packing", with a Photos fallback to decode an existing picture.
 2. **Photo search** — camera button in the search bar, "Tap the search icon to see related products".
-3. **Voice search** — mic beside search (not implemented in Spare-Setu yet).
+3. **Voice search** — mic beside search, on `/voice-search` (on-device Whisper + FSMN-VAD).
 4. **Part-number text** — the search field itself.
 
-Spare-Setu mirrors 1 + 2 and adds the ingestion angle 4 misses: OCR a paper register/invoice/label and push the text into search or a clipboard/export.
+Spare-Setu mirrors 1–3 and adds the ingestion angle 4 misses: OCR a paper register/invoice/label and push the text into search or a clipboard/export.
 
 ## Not built yet
 
