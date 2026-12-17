@@ -133,7 +133,7 @@ export default function Onboarding() {
         <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "center" }}>
           <Icon name="pin" color={coords ? "success" : "muted"} />
           <Text style={{ flex: 1 }} color={coords ? "foreground" : "muted"}>
-            {coords ? tr("onboarding.locationSet") : loc.status === "denied" ? tr("onboarding.locationNeeded") : tr("onboarding.gettingLocation")}
+            {coords ? (loc.area ? tr("onboarding.locationSetAt", { place: loc.area }) : tr("onboarding.locationSet")) : loc.status === "denied" ? tr("onboarding.locationNeeded") : tr("onboarding.gettingLocation")}
           </Text>
         </View>
         {(loc.status === "denied" || loc.status === "error") && <Button title={tr("onboarding.allowLocation")} size="sm" variant="secondary" onPress={loc.request} />}

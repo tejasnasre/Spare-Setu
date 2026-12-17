@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,7 +9,7 @@ import { SearchHint } from "@/components/shop/search-hint";
 import { CategoryTile, ProductCard, ProductRail, RailScroll } from "@/components/shop/catalog";
 import { useBrowseCategories, useDashboard, useFeatured, useUnreadNotifications } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
-import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
+import { getAreaLabel, getCurrentLocation, requestLocationPermission } from "@/lib/location";
 import { initials, num } from "@/lib/format";
 import { translate, useTranslation } from "@/lib/i18n";
 import { useBrowseStore } from "@/stores";
@@ -305,7 +305,7 @@ function BuyerStrip({ openRequests, offers, orders }: { openRequests: number; of
   );
 }
 
-/** "Near: current location" — sets lat/lng used for distance and nearest-first sorting. */
+/** "Showing distance from Hingna, Nagpur" — sets lat/lng for distance and nearest-first sorting. */
 function LocationRow() {
   const t = useAppTheme();
   const tr = useTranslation();
@@ -314,13 +314,29 @@ function LocationRow() {
   const [busy, setBusy] = useState(false);
   const [denied, setDenied] = useState(false);
 
+  // Places saved before we resolved area names show the generic "Current location"; upgrade them silently.
+  useEffect(() => {
+    if (!place || place.label !== translate("common.currentLocation")) return;
+    let active = true;
+    getAreaLabel(place.lat, place.lng).then((area) => {
+      if (active && area) setPlace({ ...place, label: area });
+    });
+    return () => {
+      active = false;
+    };
+  }, [place, setPlace]);
+
   async function locate() {
     setBusy(true);
     try {
       if (!(await requestLocationPermission())) return setDenied(true);
       const loc = await getCurrentLocation();
+      const { latitude: lat, longitude: lng } = loc.coords;
       setDenied(false);
-      setPlace({ lat: loc.coords.latitude, lng: loc.coords.longitude, label: translate("common.currentLocation") });
+      // Show the distance straight away, then swap in the area name when geocoding resolves.
+      setPlace({ lat, lng, label: translate("common.currentLocation") });
+      const area = await getAreaLabel(lat, lng);
+      if (area) setPlace({ lat, lng, label: area });
     } catch {
       setDenied(true);
     } finally {
@@ -328,11 +344,19 @@ function LocationRow() {
     }
   }
 
+  const text = busy
+    ? tr("home.locating")
+    : place
+      ? tr("home.showingDistanceFrom", { place: place.label })
+      : denied
+        ? tr("home.locationOffTapToRetry")
+        : tr("home.useMyLocation");
+
   return (
     <Pressable accessibilityRole="button" onPress={locate} disabled={busy} style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
       <Icon name="pin" size={16} color="accent" />
       <Text variant="label" color={place ? "foreground" : "accent"} style={{ flex: 1 }} numberOfLines={1}>
-        {place ? tr("home.showingDistanceFrom", { place: place.label.toLowerCase() }) : denied ? tr("home.locationOffTapToRetry") : tr("home.useMyLocation")}
+        {text}
       </Text>
       {busy ? <ActivityIndicator size="small" color={t.colors.accent} /> : <Icon name="chevron" size={14} color="muted" />}
     </Pressable>
