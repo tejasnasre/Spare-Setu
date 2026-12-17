@@ -83,11 +83,11 @@ const QRCodeRoot = memo<QRCodeProps>(
 
     const handleOnPressIn = useCallback(() => {
       press.value = withSpring(1, PRESSABLE_SPRING_CONFIG);
-    }, []);
+    }, [press]);
 
     const handleOnPressOut = useCallback(() => {
       press.value = withSpring(0, PRESSABLE_SPRING_CONFIG);
-    }, []);
+    }, [press]);
     const animatedPressableStylez = useAnimatedStyle<
       Pick<ViewStyle, "transform">
     >(() => {
@@ -207,7 +207,6 @@ const QRCodeExpandableLabelBase = memo<QRCodeExpandableLabelProps>(
     style,
     children,
   }: QRCodeExpandableLabelProps): React.JSX.Element => {
-    const { value } = useQRCode();
     const progress = useSharedValue<number>(0);
 
     const content = React.Children.map(children, (child) =>
@@ -222,11 +221,11 @@ const QRCodeExpandableLabelBase = memo<QRCodeExpandableLabelProps>(
 
     const handleOnPressIn = useCallback(() => {
       progress.value = withSpring(1);
-    }, []);
+    }, [progress]);
     const handleOnPressOut = useCallback(() => {
       progress.value = withSpring(0);
       onPress?.();
-    }, []);
+    }, [onPress, progress]);
 
     const animatedPressableStylez = useAnimatedStyle<
       Pick<ViewStyle, "transform">
@@ -334,10 +333,10 @@ const QRCodeCloseButton = memo<QRCodeButtonProps>(
 
     const handleOnPressIn = useCallback(() => {
       progress.value = withSpring(1);
-    }, []);
+    }, [progress]);
     const handleOnPressOut = useCallback(() => {
       progress.value = withSpring(0);
-    }, []);
+    }, [progress]);
 
     const animatedPressableStylez = useAnimatedStyle<
       Pick<ViewStyle, "transform">

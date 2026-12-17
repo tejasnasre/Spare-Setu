@@ -89,13 +89,13 @@ const OtpItem: FC<IOtpItem> & FunctionComponent<IOtpItem> = ({
         withSpring(1, { damping: 50, stiffness: 120, mass: 0.5 }),
       );
     }
-  }, [focus]);
+  }, [focus, index, borderWidth, focusProgress, inputScale]);
 
   useEffect(() => {
     errorProgress.value = withTiming<number>(error ? 1 : 0, {
       duration: 200,
     });
-  }, [error]);
+  }, [error, errorProgress]);
 
   useEffect(() => {
     if (otpValue) {
@@ -107,7 +107,7 @@ const OtpItem: FC<IOtpItem> & FunctionComponent<IOtpItem> = ({
         Keyboard.dismiss();
       }
     }
-  }, [otpValue]);
+  }, [otpValue, index, otpCount, setFocus, setOtpValue]);
 
   const animatedInputStyle = useAnimatedStyle<
     Pick<
@@ -355,6 +355,9 @@ export const OtpInput: FC<IOtpInput> & FunctionComponent<IOtpInput> =
           }
           onInputFinished(otpValue.join(""));
         }
+      // Fire only when the code changes. Callbacks are usually inline props, and re-running on
+      // them would call onInputFinished again on every parent render.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [otpValue]);
 
       useEffect(() => {
@@ -368,6 +371,8 @@ export const OtpInput: FC<IOtpInput> & FunctionComponent<IOtpInput> =
           }, 1000);
           return () => clearTimeout(timeout);
         }
+      // Shake + reset once per error transition, not on every keystroke.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       }, [error]);
 
       return (

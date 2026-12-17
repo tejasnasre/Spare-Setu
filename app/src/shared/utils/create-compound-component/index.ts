@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 
 function createCompoundComponent<
   T extends ComponentType<any>,
-  TCompound extends Record<string, unknown> = {},
+  TCompound extends Record<string, unknown> = Record<string, never>,
 >(
   name: string,
   component: T,

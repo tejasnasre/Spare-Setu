@@ -64,6 +64,8 @@ const AvatarImage: React.FC<IAvatarImage> = ({
   useEffect(() => {
     setStatus("loading");
     onLoadingStatusChange?.("loading");
+    // Reset only when the image source changes; the callback is often an inline prop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
 
   const handleLoad = useCallback(() => {

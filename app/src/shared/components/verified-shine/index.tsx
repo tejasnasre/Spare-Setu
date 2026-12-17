@@ -1,5 +1,5 @@
 import React, { memo, useEffect } from "react";
-import { StyleSheet, View, ViewStyle } from "react-native";
+import { StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
 import Animated, {
   cancelAnimation,
   interpolate,
@@ -11,12 +11,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import RNMaskedView from "@react-native-masked-view/masked-view";
-import type { ViewProps } from "react-native";
-
-// masked-view 0.3.2 typings don't satisfy RN 0.88's JSX class check.
-const MaskedView = RNMaskedView as unknown as React.ComponentType<
-  ViewProps & { maskElement: React.ReactElement }
->;
 import Svg, { Path } from "react-native-svg";
 
 import type { IVerifiedShine } from "./types";
@@ -34,6 +28,11 @@ import {
   DEFAULT_SIZE,
   VERIFIED_SHINE_VIEW_BOX,
 } from "./conf";
+
+// masked-view 0.3.2 typings don't satisfy RN 0.88's JSX class check.
+const MaskedView = RNMaskedView as unknown as React.ComponentType<
+  ViewProps & { maskElement: React.ReactElement }
+>;
 
 export const VerifiedShine: React.FC<IVerifiedShine> = ({
   size = DEFAULT_SIZE,

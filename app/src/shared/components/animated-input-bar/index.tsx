@@ -18,7 +18,7 @@ import Animated, {
   interpolate,
   withSequence,
 } from "react-native-reanimated";
-import { BlurView, type BlurViewProps } from "expo-blur";
+import { BlurView } from "expo-blur";
 import type { ICharacter, IAnimatedInput } from "./types";
 
 const AnimatedBlurView =
@@ -195,7 +195,7 @@ const AnimatedInput: React.FC<IAnimatedInput> &
           easing: Easing.bezier(0.25, 0.1, 0.25, 1),
         }),
       );
-    }, [currentIndex, blurAnimationDuration]);
+    }, [currentIndex, blurAnimationDuration, isFocused, inputValue, blurProgress]);
 
     useEffect(() => {
       if (isFocused || inputValue) return;

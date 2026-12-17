@@ -21,7 +21,9 @@ const GradientAvatar: React.FC<IGradientAvatar> &
     const { fill, backgroundImage } = useMemo(() => {
       const mesh = buildMesh(token, size, { palette, sheen });
       return { fill: mesh.fill, backgroundImage: mesh.layers.join(", ") };
-    }, [token, size, sheen, paletteKey, palette]);
+      // Keyed on palette contents (paletteKey) so an inline array prop doesn't rebuild the mesh every render.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, size, sheen, paletteKey]);
 
     const meshStyle = {
       width: size,

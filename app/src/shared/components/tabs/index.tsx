@@ -8,7 +8,6 @@ import React, {
 import {
   Pressable,
   StyleSheet,
-  Text,
   View,
   type LayoutChangeEvent,
   type LayoutRectangle,
