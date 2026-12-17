@@ -9,7 +9,6 @@ import React, {
   type FunctionComponent,
 } from "react";
 import {
-  Dimensions,
   Keyboard,
   Pressable,
   StyleSheet,
@@ -31,7 +30,6 @@ import Animated, {
 import type { IOtpInput, IOtpContext, IOtpItem } from "./types";
 import { ANIMATION_VARIATIONS } from "./const";
 
-const { width: WIDTH } = Dimensions.get("window");
 const OtpContext = createContext<IOtpContext>({} as IOtpContext);
 
 const OtpItem: FC<IOtpItem> & FunctionComponent<IOtpItem> = ({
@@ -215,6 +213,7 @@ export const OtpInput: FC<IOtpInput> & FunctionComponent<IOtpInput> =
       textStyle = {},
       focusedColor = "#f8fafc",
       editable = true,
+      enableAutoFocus = false,
       enteringAnimated = FadeInDown,
       exitingAnimated = FadeOutDown,
       onInputFinished,
@@ -327,6 +326,7 @@ export const OtpInput: FC<IOtpInput> & FunctionComponent<IOtpInput> =
         focusedColor,
         otpCount,
         editable,
+        autoFocus: enableAutoFocus,
         enteringAnimated,
         exitingAnimated,
         error,
@@ -402,8 +402,7 @@ export default memo<FC<IOtpInput> & FunctionComponent<IOtpInput>>(OtpInput);
 
 const styles = StyleSheet.create({
   container: {
-    width: WIDTH,
-    height: 120,
+    width: "100%",
   },
   row: {
     flexDirection: "row",
