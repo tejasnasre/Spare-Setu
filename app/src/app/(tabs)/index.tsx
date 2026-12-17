@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
 import { Avatar, GrainFill, Icon, Text, type IconName } from "@/components/ui";
 import { SectionHeader } from "@/components/shop";
+import { SearchHint } from "@/components/shop/search-hint";
 import { CategoryTile, ProductCard, ProductRail, RailScroll } from "@/components/shop/catalog";
 import { useBrowseCategories, useDashboard, useFeatured, useUnreadNotifications } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
@@ -69,13 +70,12 @@ export default function Home() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <Pressable
             accessibilityRole="search"
+            accessibilityLabel={tr("home.searchHint")}
             onPress={() => router.push("/search")}
             style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: t.spacing.sm, height: 48, paddingHorizontal: t.spacing.md, borderRadius: t.radius.md, backgroundColor: t.colors.fieldBackground }}
           >
             <Icon name="search" color="muted" size={20} />
-            <Text color="muted" style={{ flex: 1 }}>
-              {tr("home.searchHint")}
-            </Text>
+            <SearchHint />
           </Pressable>
           <Pressable
             accessibilityRole="button"

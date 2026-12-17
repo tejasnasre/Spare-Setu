@@ -603,6 +603,8 @@ export const en = {
     addStock: "Add stock",
     scanLabels: "Scan labels",
     readRegister: "Read register",
+    showPartQr: "Show part QR",
+    sharePartNumber: "Share",
     needsCheck: "Needs check",
     checkStock: "Check stock",
     statusAll: "All",

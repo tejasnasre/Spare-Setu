@@ -16,3 +16,5 @@ export { List } from "@/shared/components/list";
 export { Switch } from "@/shared/components/switch";
 export { Tabs } from "@/shared/components/tabs";
 export * from "./sheet";
+export * from "./verified-badge";
+export * from "./part-qr";

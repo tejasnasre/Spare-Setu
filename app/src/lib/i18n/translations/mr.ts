@@ -599,6 +599,8 @@ export const mr: Translations = {
     addStock: "साठा जोडा",
     scanLabels: "लेबल स्कॅन करा",
     readRegister: "रजिस्टर वाचा",
+    showPartQr: "पार्ट QR दाखवा",
+    sharePartNumber: "शेअर करा",
     needsCheck: "तपासणी आवश्यक",
     checkStock: "स्टॉक तपासा",
     statusAll: "सर्व",

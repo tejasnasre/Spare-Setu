@@ -2,7 +2,7 @@ import { useState } from "react";
 import { RefreshControl, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
-import { Badge, Button, Card, ConfirmDialog, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
+import { Badge, Button, Card, ConfirmDialog, Notice, PartQr, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading } from "@/components/shop";
 import { InventoryItemForm } from "@/components/inventory/item-form";
 import { useConfirmInventory, useDeleteInventory, useInventoryItem, useUpdateInventory } from "@/lib/queries";
@@ -137,6 +137,8 @@ export default function InventoryItemScreen() {
           />
         </View>
       </Card>
+
+      {item.rawPartNumber ? <PartQr partNumber={item.rawPartNumber} /> : null}
 
       {actionNote && (
         <Notice tone="success" title={tr("inventory.updated")}>

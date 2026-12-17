@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
-import { Badge, Button, Icon, Screen, Text } from "@/components/ui";
+import { Badge, Button, Icon, Screen, Text, VerifiedBadge } from "@/components/ui";
 import { ErrorBox, Loading, SectionHeader } from "@/components/shop";
 import { AddToCart, PartImage, ProductRail, openListing } from "@/components/shop/catalog";
 import { useItem } from "@/lib/queries";
@@ -153,7 +153,7 @@ export default function Product() {
                     <Text variant="label" numberOfLines={1} style={{ flexShrink: 1, fontWeight: "600" }}>
                       {seller.name}
                     </Text>
-                    {seller.verificationStatus === "verified" && <Icon name="verified" size={14} color="accent" />}
+                    {seller.verificationStatus === "verified" && <VerifiedBadge size={16} />}
                   </View>
                   <Text variant="caption" color="muted">
                     {sellerTypeLabel(seller.businessType)} · {seller.city}

@@ -94,7 +94,7 @@ const QRCodeRoot = memo<QRCodeProps>(
       return {
         transform: [
           {
-            scale: interpolate(press.value, [0, 1], [1, 1.5]),
+            scale: interpolate(press.value, [0, 1], [1, 0.97]),
           },
         ],
       };

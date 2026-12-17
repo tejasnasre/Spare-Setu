@@ -125,7 +125,11 @@ const StaggeredPlaceholder: React.FC<{
   delayIncrement: number;
   style?: StyleProp<TextStyle>;
 }> = ({ text, enterDuration, exitDuration, delayIncrement, style }) => {
-  const characters = Array.from(text);
+  // Array.from splits by code point, which tears Devanagari matras/conjuncts apart.
+  // Animate whole words (keeping their trailing space) for non-Latin scripts.
+  const characters = /[^\u0000-\u024F]/.test(text)
+    ? (text.match(/\S+\s*/g) ?? [text])
+    : Array.from(text);
 
   return (
     <Animated.View
@@ -278,7 +282,6 @@ const styles = StyleSheet.create({
   },
   placeholderWrapper: {
     position: "absolute",
-    left: 18,
     flexDirection: "row",
     flexWrap: "wrap",
     pointerEvents: "none",

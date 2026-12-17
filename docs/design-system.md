@@ -19,6 +19,13 @@ Rules: use tokens through `useAppTheme()`. Don't hardcode colors. Use `surface` 
 
 Copied from Reacticx into `app/src/shared/components/`: `alert`, `avatar`, `dialog`, `list`, `switch`, `tabs`. Exported from `@/components/ui`, alongside two wrappers: `ConfirmDialog` (title, description, up to two of our `Button`s) and `Notice` (inline status message built on `Alert`).
 
+Also vendored, used through thin wrappers in specific spots only:
+
+- `verified-shine` → `VerifiedBadge` (`@/components/ui`): seller row on product detail. Static `<Icon name="verified" />` everywhere else, especially lists, because a looping shine per row costs frames on low-end Android. Pauses under Reduce Motion.
+- `qr-code` → `PartQr` (`@/components/ui`): inventory item detail. It encodes the raw part number, so the in-app scanner (`/scan`) resolves it straight to a part search. Stays light in dark mode so it scans. The root press scale was toned down from 1.5× to 0.97×.
+- `animated-input-bar` → `SearchHint` (`@/components/shop/search-hint`): display-only placeholder in Home's tap-to-search bar that cycles example queries. Not usable as a real search input, because it keeps its own text state and ignores `value` updates (which breaks clear and suggestions) and only animates while unfocused. Patched to animate Devanagari by word, not code point. Static when Home isn't focused or Reduce Motion is on.
+- `accordion`, `otp-input`: vendored but unused. No screen needs them yet: product specs should stay visible, and sign-in is email + password with link verification, not OTP.
+
 - **Colors:** every palette comes from `app/src/theme/reacticx.ts`, which maps our tokens onto each component (switch on = `accent`, tabs = `segment` pill on `fieldBackground`, alerts = tinted `danger`/`success`/`accent`). The `theme` prop is optional and defaults to the app scheme. Don't edit the hex values in the components' `const.ts`; they are no longer used.
 - **Fonts:** all text styles use Geist families (`fontFamilies[...]`).
 - **Performance changes vs upstream:**
