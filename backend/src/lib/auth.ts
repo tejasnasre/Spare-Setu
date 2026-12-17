@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin, organization } from "better-auth/plugins";
+import { admin, emailOTP, organization } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
 import { db } from "../db";
 import * as schema from "../db/schema";
@@ -91,6 +91,8 @@ export const auth = betterAuth({
       "/sign-up/email": { window: 60 * 10, max: 5 },
       "/request-password-reset": { window: 60 * 10, max: 3 },
       "/send-verification-email": { window: 60 * 5, max: 3 },
+      "/email-otp/send-verification-otp": { window: 60 * 10, max: 5 },
+      "/sign-in/email-otp": { window: 60, max: 10 },
       "/organization/invite-member": { window: 60, max: 10 },
     },
   },
@@ -125,6 +127,31 @@ export const auth = betterAuth({
 
   plugins: [
     expo(),
+    // App sign-in / sign-up: a 6-digit code emailed to the address. Verifying a
+    // code for a new email creates the account automatically (name is optional).
+    // The role/security email is verified by possession of the code.
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 60 * 10,
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        const action =
+          type === "sign-in"
+            ? "sign in or create your account"
+            : type === "forget-password"
+              ? "reset your password"
+              : "verify your email";
+        queueEmail({
+          to: email,
+          subject: "Your Spare Setu code",
+          html: layout(
+            "Your Spare Setu code",
+            `<p>Use this code to ${action}:</p><p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:16px 0">${otp}</p><p>It expires in 10 minutes. If you didn't request this, you can ignore this email.</p>`,
+          ),
+          text: `Your Spare Setu code is ${otp}. Use it to ${action}. It expires in 10 minutes.`,
+          tags: ["auth", "otp", type],
+        });
+      },
+    }),
     admin({
       ac: platformAc,
       roles: platformRoles,
