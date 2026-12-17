@@ -1,8 +1,8 @@
-import { useState } from "react";
-import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import { useEffect, useState } from "react";
+import Animated, { interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
@@ -51,12 +51,27 @@ export default function Product() {
   const inCart = useCartQuantity(id);
   const { width } = useWindowDimensions();
   // The gallery is a square stage; fade the bar in over the last 48pt before it scrolls under the bar.
+  const navigation = useNavigation();
   const scrollY = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
   const barEnd = width - insets.top - 56;
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [barEnd - 48, barEnd], [0, 1], "clamp") }));
+  // The gallery runs under the status bar. Over the square photo stage (usually a white
+  // image backdrop) dark icons stay legible; once the themed bar covers it, icons follow
+  // the colour scheme again.
+  const [barShown, setBarShown] = useState(false);
+  useAnimatedReaction(
+    () => scrollY.value >= barEnd - 48,
+    (shown, prev) => {
+      if (shown !== prev) runOnJS(setBarShown)(shown);
+    },
+  );
+  const statusBarStyle = barShown ? (t.scheme === "dark" ? "light" : "dark") : "dark";
+  useEffect(() => {
+    navigation.setOptions({ statusBarStyle });
+  }, [navigation, statusBarStyle]);
 
   if (q.isPending)
     return (
@@ -87,11 +102,7 @@ export default function Product() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }}>
-      {/* The gallery runs under the status bar, so this screen carries its own accent strip. */}
-      {insets.top > 0 ? (
-        <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.colors.accent, zIndex: 20 }} />
-      ) : null}
-      {/* Dark icons over the accent strip are set per-screen in _layout.tsx. */}
+      {/* Status bar stays transparent over the screen background; icons follow the colour scheme. */}
       {/* In-app floating bar over the gallery, inset below the status bar (no native header). */}
       <View
         pointerEvents="box-none"
