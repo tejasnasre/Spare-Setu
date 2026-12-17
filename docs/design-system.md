@@ -17,14 +17,15 @@ Rules: use tokens through `useAppTheme()`. Don't hardcode colors. Use `surface` 
 
 ## Reacticx primitives (themed)
 
-Copied from Reacticx into `app/src/shared/components/`: `alert`, `avatar`, `dialog`, `list`, `switch`, `tabs`. Exported from `@/components/ui`, alongside two wrappers: `ConfirmDialog` (title, description, up to two of our `Button`s) and `Notice` (inline status message built on `Alert`).
+Copied from Reacticx into `app/src/shared/components/`: `alert`, `avatar`, `dialog`, `list`, `otp-input`, `switch`, `tabs`. Exported from `@/components/ui` (except `otp-input`, imported from `@/shared/components/otp-input`), alongside two wrappers: `ConfirmDialog` (title, description, up to two of our `Button`s) and `Notice` (inline status message built on `Alert`). `Alert`'s root has no shadow/elevation — it is an inline card, and an Android `elevation` on its tinted rounded background drew a stray outer ring and square inner box.
 
 Also vendored, used through thin wrappers in specific spots only:
 
 - `verified-shine` → `VerifiedBadge` (`@/components/ui`): seller row on product detail. Static `<Icon name="verified" />` everywhere else, especially lists, because a looping shine per row costs frames on low-end Android. Pauses under Reduce Motion.
 - `qr-code` → `PartQr` (`@/components/ui`): inventory item detail. It encodes the raw part number, so the in-app scanner (`/scan`) resolves it straight to a part search. Stays light in dark mode so it scans. The root press scale was toned down from 1.5× to 0.97×.
 - `animated-input-bar` → `SearchHint` (`@/components/shop/search-hint`): display-only placeholder in Home's tap-to-search bar that cycles example queries (examples only; the longer "Part number, name or brand" hint is the static fallback and a11y label, since it wraps on narrow phones). Home's search row is the field plus three 42pt quick-input boxes: voice, barcode scan, text scan. Not usable as a real search input, because it keeps its own text state and ignores `value` updates (which breaks clear and suggestions) and only animates while unfocused. Patched to animate Devanagari by word, not code point. Static when Home isn't focused or Reduce Motion is on.
-- `accordion`, `otp-input`: vendored but unused. No screen needs them yet: product specs should stay visible, and sign-in is email + password with link verification, not OTP.
+- `otp-input` → sign-in modal (`app/src/app/sign-in.tsx`): 6-digit email-OTP entry in the sign-in/sign-up flow. Use `otpCount={6}`, `enableAutoFocus`, compact boxes (`inputWidth` 42, `inputHeight` 52) to fit 360dp screens, themed colors passed explicitly (`fieldBackground`, `fieldForeground`, `accent`, `danger`, `border`), `errorMessage=""` (show the error copy in a `Notice` below, because the vendored shake-and-clear effect resets the code after 1 s).
+- Not vendored on purpose (kept out after audit): `accordion` (product specs should stay visible), `gradient-avatar` (flat accent initials instead of gradient mesh, for low-end Android performance) and `squircle-view` (lists/cards use plain `View` + `borderCurve`).
 
 - **Colors:** every palette comes from `app/src/theme/reacticx.ts`, which maps our tokens onto each component (switch on = `accent`, tabs = `segment` pill on `fieldBackground`, alerts = tinted `danger`/`success`/`accent`). The `theme` prop is optional and defaults to the app scheme. Don't edit the hex values in the components' `const.ts`; they are no longer used.
 - **Fonts:** all text styles use Geist families (`fontFamilies[...]`).
@@ -35,7 +36,7 @@ Also vendored, used through thin wrappers in specific spots only:
   - Shared values are written with `.set()` (React Compiler safe).
 - Where they are used:
   - **Dialog:** accept an offer, the handover code after a quick-buy, sign out.
-  - **Alert:** the unverified notice, form errors, "Order placed".
+  - **Notice (on Alert):** unverified/status notices and form errors (sign-in OTP errors, onboarding errors, wrong OTP). Inline only — no shadows.
   - **Switch:** "Equivalent part OK" (`acceptEquivalents`).
   - **Tabs:** My Orders, appearance.
   - **List:** Account.

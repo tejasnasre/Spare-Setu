@@ -93,8 +93,8 @@ The acting business comes from the `X-Organization-Id` header, or else the sessi
 
 - **Runtime:** Bun + Elysia (typed routes, schema validation on every input).
 - **DB:** Neon Postgres through `@neondatabase/serverless` **Pool** (WebSocket), which gives real transactions with `SELECT … FOR UPDATE` for stock and order safety. Drizzle ORM with snake_case columns. Extension: `pg_trgm`.
-- **Auth:** Better Auth with email+password, required email verification, the organization plugin (businesses), the admin plugin (staff) and the Expo plugin.
-- **Email:** Brevo transactional API (verification, password reset, invites, line-down alerts, order and KYB updates).
+- **Auth:** Better Auth with email OTP for app sign-in/sign-up (6-digit code, 10 min expiry), email+password kept for compatibility, required email verification, the emailOTP, organization (businesses), admin (staff) and Expo plugins.
+- **Email:** Brevo transactional API (sign-in OTP, verification, password reset, invites, line-down alerts, order and KYB updates); Mailpit locally.
 - **Storage:** ImageKit with direct uploads from the app using short-lived signed params. The server then verifies folder, MIME type and size before recording the file. KYB documents, invoices and dispute evidence are **private** and served through signed URLs that expire in 10–15 minutes, only to authorised viewers.
 - **Push:** Expo Push API. Dead tokens are pruned automatically. Line-down requests use a high-priority channel.
 - **Jobs:** an in-process sweeper every minute (expire requests and quotes, auto-complete delivered orders after 48 h, recompute supplier response time). It is guarded by a Postgres advisory lock, so it is safe with many instances.

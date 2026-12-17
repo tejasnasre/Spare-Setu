@@ -13,7 +13,7 @@ Design rationale: [Solution.md](./Solution.md). Auth and roles: [auth.md](./auth
 Legend: 🔓 public · 👤 signed in · 🏭 acting as a business (role permission in brackets) · ✅ business must be verified · 🛡 staff
 
 ## Auth (Better Auth) — `/api/auth/*`
-`POST sign-up/email`, `POST sign-in/email`, `POST sign-out`, `GET get-session`, `POST request-password-reset`, `POST reset-password`, `GET verify-email`, `POST send-verification-email`, `POST delete-user`.
+`POST email-otp/send-verification-otp`, `POST sign-in/email-otp` (app sign-in / sign-up), `POST sign-up/email`, `POST sign-in/email`, `POST sign-out`, `GET get-session`, `POST request-password-reset`, `POST reset-password`, `GET verify-email`, `POST send-verification-email`, `POST delete-user`.
 Team: `POST organization/set-active`, `POST organization/invite-member` (roles: owner, admin, procurement, maintenance, store_keeper, sales, viewer), `POST organization/accept-invitation`, `POST organization/update-member-role`, `POST organization/remove-member`.
 
 ## Meta and catalog
