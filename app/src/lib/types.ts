@@ -281,6 +281,22 @@ export type AppNotification = {
   createdAt: string;
 };
 
+/** A problem raised on an order by either party; Spare Setu staff resolve it. */
+export type Dispute = {
+  id: string;
+  orderId: string;
+  raisedByOrganizationId: string;
+  raisedByUserId: string | null;
+  reason: string;
+  description: string;
+  evidenceMediaIds: string[];
+  status: "open" | "under_review" | "resolved" | "rejected";
+  resolution: string | null;
+  resolvedByUserId: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+};
+
 export type Me = {
   user?: { id: string; name?: string | null; email?: string | null };
   activeBusinessId?: string | null;

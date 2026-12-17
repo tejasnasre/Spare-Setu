@@ -1,20 +1,36 @@
+import { useState } from "react";
 import { RefreshControl, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
-import { Badge, Card, Divider, Icon, Screen, ScreenHeader, Text } from "@/components/ui";
+import { Badge, Button, Card, Chip, ConfirmDialog, Divider, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
-import { useOrder } from "@/lib/queries";
-import { conditionLabel, num, orderStatusLabel, rupees } from "@/lib/format";
-import { useTranslation } from "@/lib/i18n";
+import { useOrder, useRaiseDispute } from "@/lib/queries";
+import { pickDocumentFromFiles, uploadMedia, type PickedFile } from "@/lib/media";
+import { conditionLabel, num, orderStatusLabel, rupees, shortDate } from "@/lib/format";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
+import type { Dispute } from "@/lib/types";
 
 const pickupSteps = ["placed", "confirmed", "ready_for_pickup", "delivered", "completed"];
 const deliverySteps = ["placed", "confirmed", "out_for_delivery", "delivered", "completed"];
+
+const disputeReasons = ["wrong_part", "damaged", "not_delivered", "counterfeit", "quantity_mismatch", "price_mismatch", "other"] as const;
+type DisputeReason = (typeof disputeReasons)[number];
+
+const disputeTone = (status: Dispute["status"]) => (status === "resolved" ? "success" : status === "rejected" ? "danger" : status === "under_review" ? "warning" : "accent") as "success" | "danger" | "warning" | "accent";
 
 export default function OrderDetail() {
   const t = useAppTheme();
   const tr = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
+  const raise = useRaiseDispute(id);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [reason, setReason] = useState<DisputeReason>("wrong_part");
+  const [description, setDescription] = useState("");
+  const [evidence, setEvidence] = useState<PickedFile[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [disputeError, setDisputeError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ tone: "success"; title: string } | null>(null);
 
   if (q.isPending)
     return (
@@ -30,9 +46,42 @@ export default function OrderDetail() {
     );
 
   const { order: o, counterparty } = q.data;
+  const disputes = q.data.disputes ?? [];
+  const hasOpenDispute = disputes.some((d) => d.status === "open" || d.status === "under_review");
+  const canDispute = (o.status === "delivered" || o.status === "completed") && !hasOpenDispute;
   const steps = o.fulfilmentMode === "pickup" ? pickupSteps : deliverySteps;
   const at = steps.indexOf(o.status);
   const gst = o.cgstPaise + o.sgstPaise + o.igstPaise;
+
+  async function addEvidence() {
+    setDisputeError(null);
+    try {
+      const picked = await pickDocumentFromFiles();
+      if (picked) setEvidence((prev) => [...prev, picked]);
+    } catch (e) {
+      setDisputeError(e instanceof Error ? e.message : tr("common.somethingWentWrong"));
+    }
+  }
+
+  async function submitDispute() {
+    if (!description.trim()) return;
+    setSubmitting(true);
+    setDisputeError(null);
+    try {
+      const mediaIds: string[] = [];
+      for (const f of evidence) mediaIds.push((await uploadMedia(f, "dispute_evidence")).id);
+      await raise.mutateAsync({ reason, description: description.trim(), evidenceMediaIds: mediaIds.length ? mediaIds : undefined });
+      setDialogOpen(false);
+      setReason("wrong_part");
+      setDescription("");
+      setEvidence([]);
+      setNotice({ tone: "success", title: tr("dispute.submitted") });
+    } catch (e) {
+      setDisputeError(e instanceof Error ? e.message : tr("common.somethingWentWrong"));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <Screen
@@ -48,6 +97,8 @@ export default function OrderDetail() {
         </Text>
         <Text color="muted">{[o.partSnapshot.partNumber, o.partSnapshot.brand, conditionLabel(o.partSnapshot.condition), o.code].filter(Boolean).join(" · ")}</Text>
       </View>
+
+      {notice ? <Notice tone={notice.tone} title={notice.title} /> : null}
 
       {at >= 0 && (
         <Card>
@@ -81,6 +132,87 @@ export default function OrderDetail() {
           {tr("orderDetail.paymentLine", { status: o.paymentStatus, mode: o.fulfilmentMode === "pickup" ? tr("orderDetail.pickup") : tr("orderDetail.deliveryMode") })}
         </Text>
       </Card>
+
+      {disputes.length > 0 && (
+        <View style={{ gap: t.spacing.sm }}>
+          <Text variant="heading">{tr("dispute.title")}</Text>
+          {disputes.map((d) => (
+            <Card key={d.id} style={{ gap: t.spacing.xs }}>
+              <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: t.spacing.sm }}>
+                <Badge label={tr(`dispute.reason_${d.reason}` as TranslationKey)} />
+                <Badge label={tr(`dispute.status_${d.status}` as TranslationKey)} tone={disputeTone(d.status)} />
+                <Text variant="caption" color="muted" style={{ marginLeft: "auto" }}>
+                  {shortDate(d.createdAt)}
+                </Text>
+              </View>
+              <Text>{d.description}</Text>
+              {d.resolution ? (
+                <Text variant="caption" color="muted">
+                  {tr("dispute.resolution")}: {d.resolution}
+                </Text>
+              ) : null}
+            </Card>
+          ))}
+        </View>
+      )}
+
+      {canDispute && (
+        <Button
+          title={tr("dispute.raise")}
+          variant="secondary"
+          onPress={() => {
+            raise.reset();
+            setDisputeError(null);
+            setDialogOpen(true);
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title={tr("dispute.dialogTitle")}
+        description={tr("dispute.dialogDescription")}
+        confirmLabel={tr("dispute.submit")}
+        tone="danger"
+        loading={submitting}
+        onConfirm={() => void submitDispute()}
+      >
+        <View style={{ gap: t.spacing.sm }}>
+          <Text variant="label">{tr("dispute.reasonLabel")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
+            {disputeReasons.map((r) => (
+              <Chip key={r} label={tr(`dispute.reason_${r}` as TranslationKey)} selected={reason === r} onPress={() => setReason(r)} />
+            ))}
+          </View>
+          <Input
+            label={tr("dispute.descriptionLabel")}
+            value={description}
+            onChangeText={setDescription}
+            multiline
+            placeholder={tr("dispute.descriptionPlaceholder")}
+            style={{ minHeight: 88, textAlignVertical: "top" }}
+          />
+          <Button title={tr("dispute.addEvidence")} variant="secondary" size="sm" onPress={() => void addEvidence()} />
+          {evidence.map((f, i) => (
+            <View key={`${f.uri}-${i}`} style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+              <Icon name="info" size={14} color="muted" />
+              <Text variant="caption" color="muted" numberOfLines={1} style={{ flex: 1 }}>
+                {f.name}
+              </Text>
+              <Button title={tr("common.remove")} variant="ghost" size="sm" onPress={() => setEvidence((prev) => prev.filter((_, j) => j !== i))} />
+            </View>
+          ))}
+          <Text variant="caption" color="muted">
+            {tr("dispute.evidenceNote")}
+          </Text>
+          {disputeError ? (
+            <Notice tone="destructive" title={tr("dispute.couldntRaise")}>
+              {disputeError}
+            </Notice>
+          ) : null}
+        </View>
+      </ConfirmDialog>
     </Screen>
   );
 }

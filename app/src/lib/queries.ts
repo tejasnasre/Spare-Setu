@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -330,7 +330,27 @@ export function useConfirmInventory() {
 export const useOrders = (side: "buyer" | "seller" | "any") =>
   useQuery({ queryKey: keys.orders(side), queryFn: () => api<Page<Order>>("/v1/orders", { query: { side: side === "any" ? undefined : side } }) });
 
-export const useOrder = (id: string) => useQuery({ queryKey: keys.order(id), queryFn: () => api<{ order: Order; counterparty: Order["sellerSnapshot"]; events?: { id: string; status: string; note: string | null; createdAt: string }[] }>(`/v1/orders/${id}`) });
+export const useOrder = (id: string) =>
+  useQuery({
+    queryKey: keys.order(id),
+    queryFn: () =>
+      api<{ order: Order; counterparty: Order["sellerSnapshot"]; events?: { id: string; status: string; note: string | null; createdAt: string }[]; disputes?: Dispute[] }>(
+        `/v1/orders/${id}`,
+      ),
+  });
+
+export function useRaiseDispute(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { reason: string; description: string; evidenceMediaIds?: string[] }) =>
+      api<Dispute>(`/v1/orders/${orderId}/disputes`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
 
 export type NewRequest = {
   title: string;

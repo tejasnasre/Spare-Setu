@@ -7,7 +7,7 @@ import { translate } from "./i18n";
 /** Direct-to-ImageKit upload: signed params from our API, file bytes straight to ImageKit, then register. */
 const IMAGEKIT_UPLOAD_URL = "https://upload.imagekit.io/api/v1/files/upload";
 
-export type MediaPurpose = "part_image" | "request_image" | "request_audio" | "business_logo" | "avatar" | "verification_doc";
+export type MediaPurpose = "part_image" | "request_image" | "request_audio" | "business_logo" | "avatar" | "verification_doc" | "dispute_evidence";
 
 export type PickedFile = {
   uri: string;
