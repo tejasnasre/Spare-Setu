@@ -1,11 +1,10 @@
 import { Tabs } from "expo-router/js-tabs";
-import { useAppTheme } from "@/theme";
-import { Icon, type IconName } from "@/components/ui";
+import { type IconName } from "@/components/ui";
+import { AmberTabBar } from "@/components/tab-bar";
 import { useDashboard } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { useCartCount } from "@/stores";
 import { isDevanagariLocale, useEffectiveLocale, useTranslation } from "@/lib/i18n";
-import { fontFamilyForWeight } from "@/theme/fonts";
 
 /**
  * Role-wise bottom tabs.
@@ -18,7 +17,6 @@ import { fontFamilyForWeight } from "@/theme/fonts";
  * programmatic navigation (Home hero, "Go to cart", deep links).
  */
 export default function TabsLayout() {
-  const t = useAppTheme();
   const viewer = useViewer();
   const cartCount = useCartCount();
   const dash = useDashboard(viewer.ready);
@@ -41,14 +39,20 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: t.colors.accent,
-        tabBarInactiveTintColor: t.colors.muted,
-        tabBarStyle: { backgroundColor: t.colors.background, borderTopColor: t.colors.border },
-        tabBarLabelStyle: { fontFamily: fontFamilyForWeight("500", devanagari), fontSize: 11 },
-        tabBarBadgeStyle: { backgroundColor: t.colors.accent, color: t.colors.accentForeground, fontFamily: fontFamilyForWeight("600", devanagari), fontSize: 11 },
-      }}
+      screenOptions={{ headerShown: false }}
+      tabBar={({ state, emitter, navigateToTab }) => (
+        <AmberTabBar
+          tabs={tabs.filter((tab) => tab.visible).map((tab) => ({ ...tab, primary: tab.name === "request" }))}
+          activeName={state.routes[state.index].name}
+          devanagari={devanagari}
+          onPress={(name, focused) => {
+            const route = state.routes.find((r) => r.name === name);
+            if (!route) return;
+            const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+            if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+          }}
+        />
+      )}
     >
       {tabs.map((tab) => (
         <Tabs.Screen
@@ -57,8 +61,6 @@ export default function TabsLayout() {
           options={{
             title: tab.title,
             href: show(tab.visible),
-            tabBarBadge: tab.badge,
-            tabBarIcon: ({ color }) => <Icon name={tab.icon} tint={color as string} size={tab.name === "request" ? 30 : 24} />,
           }}
         />
       ))}

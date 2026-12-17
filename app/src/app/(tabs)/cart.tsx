@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { TAB_BAR_OVERHANG } from "@/components/tab-bar";
 import * as Haptics from "expo-haptics";
 import { useAppTheme } from "@/theme";
 import { Button, Chip, ConfirmDialog, Icon, Input, Notice, Sheet, Text } from "@/components/ui";
@@ -141,7 +142,8 @@ export default function Cart() {
             )}
           </ScrollView>
 
-          <SafeAreaView edges={["bottom"]} style={{ position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>
+          {/* Tab bar owns the bottom inset; pad by the Request disc's overhang so it never covers the button. */}
+          <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingBottom: TAB_BAR_OVERHANG, backgroundColor: t.colors.background, borderTopWidth: 1, borderTopColor: t.colors.border }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, paddingHorizontal: t.spacing.lg, paddingVertical: t.spacing.md }}>
               <View style={{ flex: 1 }}>
                 <Text variant="caption" color="muted">
@@ -151,7 +153,7 @@ export default function Cart() {
               </View>
               <Button title={viewer.signedIn ? tr("cart.proceed") : tr("cart.signInToOrder")} size="lg" disabled={!okLines.length || priced.isFetching} onPress={proceed} style={{ minWidth: 160 }} />
             </View>
-          </SafeAreaView>
+          </View>
         </>
       )}
 
