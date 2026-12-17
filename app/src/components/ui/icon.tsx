@@ -53,6 +53,11 @@ const icons = {
   question: "message-circle-question-mark",
   globe: "globe",
   copy: "copy",
+  mail: "mail",
+  edit: "pencil",
+  user: "user-round",
+  building: "building-2",
+  phone: "phone",
   // Category glyphs
   "cat-bearings": "circle-dot",
   "cat-belts": "refresh-cw",

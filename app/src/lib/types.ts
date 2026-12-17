@@ -3,6 +3,68 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean; acceptsRequests?: boolean | null };
 
+/** Private business profile returned by `GET /v1/businesses/me`. */
+export type BusinessProfile = {
+  organizationId: string;
+  businessType: string;
+  legalName: string;
+  tradeName: string | null;
+  constitution: string;
+  gstin: string | null;
+  pan: string | null;
+  udyamNumber: string | null;
+  addressLine1: string;
+  addressLine2: string | null;
+  landmark: string | null;
+  city: string;
+  district: string;
+  state: string;
+  stateCode: string;
+  pincode: string;
+  lat: number;
+  lng: number;
+  contactPhone: string;
+  contactEmail: string;
+  website: string | null;
+  description: string | null;
+  offersPickup: boolean;
+  offersDelivery: boolean;
+  deliveryRadiusKm: number;
+  acceptsRequests: boolean;
+  verificationStatus: string;
+};
+
+export type BusinessProfileUpdate = {
+  businessType?: string;
+  legalName?: string;
+  tradeName?: string | null;
+  constitution?: string;
+  gstin?: string;
+  addressLine1?: string;
+  addressLine2?: string | null;
+  landmark?: string | null;
+  city?: string;
+  district?: string;
+  pincode?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  website?: string | null;
+  description?: string | null;
+  offersPickup?: boolean;
+  offersDelivery?: boolean;
+  deliveryRadiusKm?: number;
+  acceptsRequests?: boolean;
+};
+
+export type BusinessProfileResponse = {
+  profile: BusinessProfile;
+  role: string;
+  permissions: Record<string, unknown>;
+  categories: { id: string; name: string }[];
+  brands: unknown[];
+  documents: { id: string; documentType: string; status: string; reviewerNote: string | null; createdAt: string }[];
+};
+
 export type Category = { id: string; name: string; slug: string; parentId: string | null; children: Category[] };
 
 export type StockHit = {

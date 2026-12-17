@@ -1,10 +1,11 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
   businesses: ["businesses"] as const,
+  businessProfile: ["businessProfile"] as const,
   dashboard: ["dashboard"] as const,
   categories: ["categories"] as const,
   search: (q: string) => ["search", q] as const,
@@ -21,11 +22,15 @@ export const keys = {
 
 export const useMyBusinesses = (enabled: boolean) => useQuery({ queryKey: keys.businesses, queryFn: () => api<MyBusiness[]>("/v1/businesses/mine"), enabled });
 
+export const useBusinessProfile = (enabled: boolean) =>
+  useQuery({ queryKey: keys.businessProfile, queryFn: () => api<BusinessProfileResponse>("/v1/businesses/me"), enabled });
+
 export function useUpdateBusinessProfile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { acceptsRequests?: boolean }) => api<{ acceptsRequests?: boolean }>("/v1/businesses/me", { method: "PATCH", body }),
-    onSuccess: () => {
+    mutationFn: (body: BusinessProfileUpdate) => api<BusinessProfile>("/v1/businesses/me", { method: "PATCH", body }),
+    onSuccess: (profile) => {
+      qc.setQueryData<BusinessProfileResponse>(keys.businessProfile, (old) => (old ? { ...old, profile } : old));
       qc.invalidateQueries({ queryKey: keys.businesses });
       qc.invalidateQueries({ queryKey: keys.dashboard });
     },

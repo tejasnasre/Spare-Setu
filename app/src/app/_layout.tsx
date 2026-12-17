@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppThemeProvider, useAppTheme } from "@/theme";
 import { useEffectiveLocale } from "@/lib/i18n";
@@ -88,6 +89,7 @@ function Gate() {
         <Stack.Protected guard={viewer.ready}>
           <Stack.Screen name="incoming" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="profile" />
           <Stack.Screen name="inventory/index" />
           <Stack.Screen name="inventory/new" />
           <Stack.Screen name="inventory/[id]" />
@@ -153,11 +155,14 @@ export default function RootLayout() {
   );
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={client}>
-        <AppThemeProvider>
-          <LocaleGate />
-        </AppThemeProvider>
-      </QueryClientProvider>
+      {/* Native keyboard tracking for KeyboardAwareScrollView (Screen `keyboard` prop). */}
+      <KeyboardProvider>
+        <QueryClientProvider client={client}>
+          <AppThemeProvider>
+            <LocaleGate />
+          </AppThemeProvider>
+        </QueryClientProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

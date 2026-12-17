@@ -165,32 +165,72 @@ export default function Account() {
   return (
     <>
       <Screen scroll header={<ScreenHeader title={tr("account.title")} />} style={{ gap: t.spacing.lg }}>
-        {/* Profile card */}
-        <List>
-          <List.Section>
-            <List.Section.Content>
-              <List.Item style={{ paddingVertical: t.spacing.md }}>
-                <Avatar size={50}>
-                  <Avatar.Fallback>
-                    <Text variant="heading">{initials(me?.name)}</Text>
-                  </Avatar.Fallback>
-                </Avatar>
-                <View style={{ flex: 1, minWidth: 0, marginLeft: t.spacing.md, gap: t.spacing.xxs }}>
-                  <Text variant="heading" numberOfLines={1}>
-                    {me?.name}
-                  </Text>
-                  <Text variant="caption" color="muted" numberOfLines={1}>
-                    {session.user.name} · {me ? roleLabel(me.role) : ""}
-                  </Text>
-                  <Text variant="caption" color="muted" numberOfLines={1}>
-                    {session.user.email}
-                  </Text>
-                </View>
-                <Badge label={verificationStatusLabel(status)} tone={status === "verified" ? "success" : status === "rejected" ? "danger" : "warning"} />
-              </List.Item>
-            </List.Section.Content>
-          </List.Section>
-        </List>
+        {/* Profile card: flat bordered surface, no shadow */}
+        <View
+          style={{
+            borderRadius: t.radius.xl,
+            borderWidth: 1,
+            borderColor: t.colors.border,
+            backgroundColor: t.colors.surface,
+            overflow: "hidden",
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.md, padding: t.spacing.lg }}>
+            <Avatar size={52}>
+              <Avatar.Fallback>
+                <Text variant="heading">{initials(me?.name ?? session.user.name)}</Text>
+              </Avatar.Fallback>
+            </Avatar>
+            <View style={{ flex: 1, minWidth: 0, gap: t.spacing.xxs }}>
+              <Text variant="heading" numberOfLines={1}>
+                {me?.name ?? session.user.name}
+              </Text>
+              <Text variant="caption" color="muted" numberOfLines={1}>
+                {session.user.name}
+                {me ? ` · ${roleLabel(me.role)}` : ""}
+              </Text>
+              <Text variant="caption" color="muted" numberOfLines={1}>
+                {session.user.email}
+              </Text>
+            </View>
+          </View>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: t.spacing.sm,
+              paddingHorizontal: t.spacing.lg,
+              paddingBottom: t.spacing.md,
+              flexWrap: "wrap",
+            }}
+          >
+            <Badge
+              label={verificationStatusLabel(status)}
+              tone={status === "verified" ? "success" : status === "rejected" ? "danger" : "warning"}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tr("account.editProfile")}
+            onPress={() => router.push("/profile")}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: t.spacing.sm,
+              minHeight: 48,
+              paddingHorizontal: t.spacing.lg,
+              borderTopWidth: 1,
+              borderTopColor: t.colors.border,
+              backgroundColor: pressed ? t.colors.default : "transparent",
+            })}
+          >
+            <Icon name="edit" size={18} color="accent" />
+            <Text variant="label" color="link" style={{ flex: 1 }}>
+              {tr("account.editProfile")}
+            </Text>
+            <Icon name="chevron" size={16} color="muted" />
+          </Pressable>
+        </View>
 
         <PromoCard icon="tag" title={tr("account.promoSellTitle")} body={tr("account.promoSellBody")} action={tr("account.promoSellAction")} onPress={() => router.push("/inventory/new")} />
 
