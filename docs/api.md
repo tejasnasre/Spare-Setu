@@ -5,7 +5,7 @@ Design rationale: [Solution.md](./Solution.md). Auth and roles: [auth.md](./auth
 
 ## Conventions
 
-- **Auth:** Better Auth session (cookie or Expo bearer). The user's email must be verified, otherwise `403 EMAIL_NOT_VERIFIED`.
+- **Auth:** Better Auth session (cookie or Expo bearer). The user must be email-verified or mobile-verified, otherwise `403 EMAIL_NOT_VERIFIED`.
 - **Acting business:** send `X-Organization-Id: <orgId>`. If missing, the session's active organization is used; if there is none, `400 NO_ACTIVE_BUSINESS`.
 - **Errors:** `{ "error": { "code", "message", "details?", "requestId" } }`. Codes: `UNAUTHORIZED` 401, `FORBIDDEN` 403, `BUSINESS_NOT_VERIFIED` 403, `PROFILE_INCOMPLETE` 412, `NOT_FOUND` 404, `CONFLICT` 409, `VALIDATION`/`UNPROCESSABLE` 422, `HANDOVER_LOCKED` 423, `RATE_LIMITED` 429 (with `Retry-After`).
 - **Pagination:** `?limit=20&cursor=<id>` returns `{ items, nextCursor }`.
@@ -13,7 +13,7 @@ Design rationale: [Solution.md](./Solution.md). Auth and roles: [auth.md](./auth
 Legend: 🔓 public · 👤 signed in · 🏭 acting as a business (role permission in brackets) · ✅ business must be verified · 🛡 staff
 
 ## Auth (Better Auth) — `/api/auth/*`
-`POST email-otp/send-verification-otp`, `POST sign-in/email-otp` (app sign-in / sign-up), `POST sign-up/email`, `POST sign-in/email`, `POST sign-out`, `GET get-session`, `POST request-password-reset`, `POST reset-password`, `GET verify-email`, `POST send-verification-email`, `POST delete-user`.
+`POST email-otp/send-verification-otp`, `POST sign-in/email-otp` (app email sign-in / sign-up), `POST phone-number/send-otp`, `POST phone-number/verify` (app Indian-mobile sign-in / sign-up), `POST sign-up/email`, `POST sign-in/email`, `POST sign-out`, `GET get-session`, `POST request-password-reset`, `POST reset-password`, `GET verify-email`, `POST send-verification-email`, `POST delete-user`.
 Team: `POST organization/set-active`, `POST organization/invite-member` (roles: owner, admin, procurement, maintenance, store_keeper, sales, viewer), `POST organization/accept-invitation`, `POST organization/update-member-role`, `POST organization/remove-member`.
 
 ## Meta and catalog
