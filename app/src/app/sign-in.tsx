@@ -1,15 +1,24 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { authClient } from "@/lib/auth-client";
 import { useAppTheme } from "@/theme";
-import { Button, Icon, Input, Notice, Screen, Text } from "@/components/ui";
+import { Button, GrainFill, Icon, Input, Notice, Screen, Text, type IconName } from "@/components/ui";
 import { OtpInput } from "@/shared/components/otp-input";
-import { useTranslation } from "@/lib/i18n";
+import { useTranslation, type TranslationKey } from "@/lib/i18n";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
+/** Dark ink that stays readable on the warm gradient hero in both light and dark themes. */
+const INK = "#1F1206";
+const HERO_COLORS: [string, string] = ["#F8C078", "#D9651B"];
+
+const trustBadges: { icon: IconName; key: TranslationKey }[] = [
+  { icon: "pin", key: "signIn.badgeNearby" },
+  { icon: "receipt", key: "signIn.badgeGst" },
+  { icon: "shield", key: "signIn.badgeSecure" },
+];
 
 /**
  * Modal email-OTP sign in / sign up. Enter an email, get a 6-digit code, verify.
@@ -31,6 +40,7 @@ export default function SignIn() {
 
   const cleanEmail = email.trim().toLowerCase();
   const emailValid = EMAIL_RE.test(cleanEmail);
+  const isOtp = step === "otp";
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -75,113 +85,184 @@ export default function SignIn() {
     // Signed in: the root auth guard swaps this modal for the app or onboarding.
   }
 
+  function backToEmail() {
+    setStep("email");
+    setError(null);
+    setOtpError(false);
+    setCode("");
+  }
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Screen scroll style={{ flexGrow: 1, justifyContent: "center", gap: t.spacing.xl }}>
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-          {step === "otp" ? (
+    <Screen scroll keyboard padded={false} style={{ flexGrow: 1, padding: 0 }}>
+      {/* Gradient hero */}
+      <View
+        style={{
+          overflow: "hidden",
+          borderBottomLeftRadius: 32,
+          borderBottomRightRadius: 32,
+          backgroundColor: t.colors.accent,
+          paddingHorizontal: t.spacing.lg,
+          paddingTop: t.spacing.sm,
+          paddingBottom: 58,
+        }}
+      >
+        <GrainFill colors={HERO_COLORS} />
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 40 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+            <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
+              <Icon name="box" size={18} tint="#FFFFFF" />
+            </View>
+            <Text variant="heading" style={{ color: INK }}>
+              {tr("signIn.brand")}
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {isOtp ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={tr("common.back")}
+                hitSlop={8}
+                onPress={backToEmail}
+                style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.35)" }}
+              >
+                <Icon name="back" size={20} tint={INK} />
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={tr("common.back")}
-              hitSlop={12}
-              onPress={() => {
-                setStep("email");
-                setError(null);
-                setOtpError(false);
-              }}
-              style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
+              accessibilityLabel={tr("signIn.closeA11y")}
+              hitSlop={8}
+              onPress={() => router.back()}
+              style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.35)" }}
             >
-              <Icon name="back" size={22} />
+              <Icon name="close" size={20} tint={INK} />
             </Pressable>
-          ) : (
-            <View style={{ width: 36 }} />
-          )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tr("signIn.closeA11y")}
-            hitSlop={12}
-            onPress={() => router.back()}
-            style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
-          >
-            <Icon name="close" size={22} />
-          </Pressable>
-        </View>
-
-        <View style={{ gap: t.spacing.md }}>
-          <View
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: t.radius.lg,
-              backgroundColor: t.colors.accent,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Icon name={step === "otp" ? "shield" : "box"} size={26} color="accentForeground" />
-          </View>
-          <View style={{ gap: t.spacing.xs }}>
-            <Text variant="title">{step === "email" ? tr("signIn.title") : tr("signIn.otpTitle")}</Text>
-            <Text color="muted">
-              {step === "email" ? tr("signIn.tagline") : tr("signIn.otpSentTo", { email: cleanEmail })}
-            </Text>
           </View>
         </View>
 
-        {step === "email" ? (
-          <View style={{ gap: t.spacing.lg }}>
-            <Input
-              label={tr("signIn.workEmail")}
-              value={email}
-              onChangeText={(v) => {
-                setEmail(v);
-                if (error) setError(null);
+        {/* 2-step progress */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 20 }}>
+          <StepPill label={tr("signIn.stepEmail")} active={!isOtp} done={isOtp} />
+          <View style={{ width: 16, height: 2, borderRadius: 1, backgroundColor: "rgba(31,18,6,0.22)" }} />
+          <StepPill label={tr("signIn.stepVerify")} active={isOtp} done={false} />
+        </View>
+
+        <View style={{ marginTop: 16, gap: 8 }}>
+          <Text variant="display" style={{ color: INK }}>
+            {isOtp ? tr("signIn.otpTitle") : tr("signIn.title")}
+          </Text>
+          <Text style={{ color: INK, opacity: 0.78, fontSize: 15, lineHeight: 21 }}>
+            {isOtp ? tr("signIn.otpSentTo", { email: cleanEmail }) : tr("signIn.tagline")}
+          </Text>
+        </View>
+
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 18 }}>
+          {trustBadges.map((b) => (
+            <View
+              key={b.key}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: 10,
+                height: 30,
+                borderRadius: 15,
+                backgroundColor: "rgba(255,255,255,0.38)",
               }}
-              placeholder={tr("signIn.emailPlaceholder")}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="send"
-              onSubmitEditing={() => {
-                if (emailValid) void sendCode();
+            >
+              <Icon name={b.icon} size={14} tint={INK} />
+              <Text variant="caption" style={{ color: INK, fontWeight: "600" }}>
+                {tr(b.key)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Overlapping flat form card */}
+      <View
+        style={{
+          marginTop: -34,
+          marginHorizontal: t.spacing.lg,
+          marginBottom: t.spacing.xl,
+          borderRadius: 26,
+          borderWidth: 1,
+          borderColor: t.colors.border,
+          backgroundColor: t.colors.surface,
+          padding: t.spacing.lg,
+          gap: t.spacing.lg,
+        }}
+      >
+        {!isOtp ? (
+          <>
+            <View style={{ gap: t.spacing.md }}>
+              <Input
+                label={tr("signIn.workEmail")}
+                value={email}
+                onChangeText={(v) => {
+                  setEmail(v);
+                  if (error) setError(null);
+                }}
+                placeholder={tr("signIn.emailPlaceholder")}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="send"
+                onSubmitEditing={() => {
+                  if (emailValid) void sendCode();
+                }}
+              />
+              {error ? (
+                <Notice tone="destructive" title={tr("signIn.couldNotSend")}>
+                  {error}
+                </Notice>
+              ) : null}
+              <Button title={tr("signIn.sendCode")} size="lg" loading={busy} disabled={!emailValid} onPress={() => void sendCode()} />
+            </View>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: 10,
+                borderRadius: 14,
+                backgroundColor: t.colors.default,
+                padding: t.spacing.md,
               }}
-            />
-            {error ? (
-              <Notice tone="destructive" title={tr("signIn.couldNotSend")}>
-                {error}
-              </Notice>
-            ) : null}
-            <Button title={tr("signIn.sendCode")} size="lg" loading={busy} disabled={!emailValid} onPress={() => void sendCode()} />
-            <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
-              {tr("signIn.newHereNote")}
-            </Text>
-          </View>
+            >
+              <Icon name="shield" size={18} color="accent" />
+              <Text variant="caption" color="muted" style={{ flex: 1 }}>
+                {tr("signIn.newHereNote")}
+              </Text>
+            </View>
+          </>
         ) : (
           <View style={{ gap: t.spacing.lg }}>
-            <OtpInput
-              key={otpKey}
-              otpCount={OTP_LENGTH}
-              enableAutoFocus
-              inputWidth={42}
-              inputHeight={52}
-              inputBorderRadius={t.radius.md}
-              focusedBackgroundColor={t.colors.fieldBackground}
-              unfocusedBackgroundColor={t.colors.fieldBackground}
-              focusedBorderColor={t.colors.accent}
-              unfocusedBorderColor={t.colors.border}
-              errorBackgroundColor={t.colors.fieldBackground}
-              errorBorderColor={t.colors.danger}
-              textStyle={{ ...t.typography.heading, color: t.colors.fieldForeground }}
-              error={otpError}
-              errorMessage=""
-              onInputChange={(v) => {
-                setCode(v);
-                if (otpError && v.length > 0) setOtpError(false);
-              }}
-              onInputFinished={(v) => void verify(v)}
-            />
+            <View style={{ alignItems: "center" }}>
+              <OtpInput
+                key={otpKey}
+                otpCount={OTP_LENGTH}
+                enableAutoFocus
+                inputWidth={40}
+                inputHeight={52}
+                inputBorderRadius={t.radius.md}
+                focusedBackgroundColor={t.colors.fieldBackground}
+                unfocusedBackgroundColor={t.colors.fieldBackground}
+                focusedBorderColor={t.colors.accent}
+                unfocusedBorderColor={t.colors.border}
+                errorBackgroundColor={t.colors.fieldBackground}
+                errorBorderColor={t.colors.danger}
+                textStyle={{ ...t.typography.heading, color: t.colors.fieldForeground }}
+                error={otpError}
+                errorMessage=""
+                onInputChange={(v) => {
+                  setCode(v);
+                  if (otpError && v.length > 0) setOtpError(false);
+                }}
+                onInputFinished={(v) => void verify(v)}
+              />
+            </View>
             {error ? (
               <Notice tone="destructive" title={tr("signIn.couldntSignIn")}>
                 {error}
@@ -194,7 +275,7 @@ export default function SignIn() {
               disabled={code.length !== OTP_LENGTH}
               onPress={() => void verify(code)}
             />
-            <View style={{ alignItems: "center", justifyContent: "center", minHeight: 28 }}>
+            <View style={{ alignItems: "center", gap: t.spacing.sm }}>
               {cooldown > 0 ? (
                 <Text variant="label" color="muted">
                   {tr("signIn.resendIn", { seconds: cooldown })}
@@ -206,10 +287,37 @@ export default function SignIn() {
                   </Text>
                 </Pressable>
               )}
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={backToEmail}>
+                <Text variant="caption" color="muted">
+                  {tr("signIn.changeEmail")}
+                </Text>
+              </Pressable>
             </View>
           </View>
         )}
-      </Screen>
-    </KeyboardAvoidingView>
+      </View>
+    </Screen>
+  );
+}
+
+function StepPill({ label, active, done }: { label: string; active: boolean; done: boolean }) {
+  const t = useAppTheme();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 5,
+        height: 28,
+        paddingHorizontal: 10,
+        borderRadius: t.radius.full,
+        backgroundColor: active ? INK : "rgba(255,255,255,0.38)",
+      }}
+    >
+      {done ? <Icon name="check" size={14} tint={INK} /> : null}
+      <Text variant="caption" style={{ color: active ? "#FFFFFF" : INK, fontWeight: "600" }}>
+        {label}
+      </Text>
+    </View>
   );
 }

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { useViewer } from "@/lib/session";
 import { SignInPrompt } from "@/components/shop/catalog";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
@@ -125,8 +125,7 @@ function NewRequestScreen() {
   const error = attachError ?? create.error?.message;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <Screen scroll style={{ gap: t.spacing.lg }}>
+      <Screen scroll keyboard style={{ gap: t.spacing.lg }}>
         <View style={{ gap: t.spacing.xs }}>
           <Text variant="title">{tr("requestTab.title")}</Text>
           <Text color="muted">{tr("requestTab.subtitle")}</Text>
@@ -227,7 +226,6 @@ function NewRequestScreen() {
         )}
         <Button title={urgency === "line_down" ? tr("requestTab.alertSellersNow") : tr("requestTab.sendRequest")} size="lg" loading={busy} disabled={title.trim().length < 2} onPress={submit} />
       </Screen>
-    </KeyboardAvoidingView>
   );
 }
 

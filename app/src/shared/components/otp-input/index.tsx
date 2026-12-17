@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   inputSize: {
-    marginHorizontal: 6,
+    marginHorizontal: 4,
   },
   input: {
     alignItems: "center",

@@ -134,6 +134,7 @@ export default function Onboarding() {
       <Screen
         key={step}
         scroll
+        keyboard
         header={
           <ScreenHeader
             title={tr("onboarding.title")}
