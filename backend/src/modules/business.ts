@@ -299,15 +299,31 @@ export const businessModule = new Elysia({ prefix: "/v1/businesses", tags: ["Bus
         patch.verificationNote = "Legal details changed — re-verification required";
       }
       const [updated] = await db.update(businessProfile).set(patch).where(eq(businessProfile.organizationId, biz.id)).returning();
-      if (body.tradeName || body.legalName) {
-        await db.update(organization).set({ name: body.tradeName ?? body.legalName ?? biz.profile.legalName }).where(eq(organization.id, biz.id));
+      const nextName =
+        body.tradeName !== undefined
+          ? (body.tradeName ?? body.legalName ?? biz.profile.legalName)
+          : body.legalName !== undefined
+            ? body.legalName
+            : undefined;
+      if (nextName) {
+        await db.update(organization).set({ name: nextName }).where(eq(organization.id, biz.id));
       }
       await audit({ actorUserId: user.id, organizationId: biz.id, action: "business.updated", entityType: "business", entityId: biz.id, ip, meta: { fields: Object.keys(body), legalChanged } });
       return updated;
     },
     {
       business: { can: { business: ["update"] } },
-      body: t.Partial(t.Object(ProfileFields)),
+      // Optional text fields may be cleared with null (e.g. remove a website or description).
+      body: t.Partial(
+        t.Object({
+          ...ProfileFields,
+          tradeName: t.Optional(t.Union([ShortText(200), t.Null()])),
+          addressLine2: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+          landmark: t.Optional(t.Union([t.String({ maxLength: 120 }), t.Null()])),
+          website: t.Optional(t.Union([t.String({ format: "uri", maxLength: 200 }), t.Null()])),
+          description: t.Optional(t.Union([t.String({ maxLength: 2000 }), t.Null()])),
+        }),
+      ),
     },
   )
 
