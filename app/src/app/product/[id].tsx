@@ -148,9 +148,13 @@ export default function Product() {
 
         <View style={{ padding: t.spacing.lg, gap: t.spacing.md }}>
           <View style={{ gap: t.spacing.xs }}>
-            <View style={{ flexDirection: "row", gap: t.spacing.sm, flexWrap: "wrap" }}>
-              <Badge label={conditionLabel(item.condition)} tone={item.condition === "new" ? "success" : "warning"} />
-              {item.brandName && <Badge label={item.brandName} />}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+              <View style={{ flex: 1, flexDirection: "row", gap: t.spacing.sm, flexWrap: "wrap" }}>
+                <Badge label={conditionLabel(item.condition)} tone={item.condition === "new" ? "success" : "warning"} />
+                {item.brandName && <Badge label={item.brandName} />}
+              </View>
+              {/* Anyone, signed in or not, can show the product QR and let someone scan it open here. */}
+              <PartQr compact value={link} label={tr("product.showQr")} shareMessage={shareMessage} />
             </View>
             {item.rawPartNumber && (
               <Text variant="heading" selectable style={{ fontVariant: ["tabular-nums"] }}>
@@ -178,11 +182,6 @@ export default function Product() {
           <Text variant="caption" color="muted">
             {tr("product.stockConfirmed", { ago: ago(item.lastConfirmedAt) })}
           </Text>
-        </View>
-
-        {/* Anyone, signed in or not, can show the product QR and let someone scan it open here. */}
-        <View style={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.sm }}>
-          <PartQr value={link} label={tr("product.showQr")} shareMessage={shareMessage} />
         </View>
 
         {seller && (

@@ -7,6 +7,8 @@ interface QRCodeProps {
   readonly springConfig?: WithSpringConfig;
   readonly backgroundColorFocused?: string;
   readonly defaultExpanded?: boolean;
+  /** Fired when the QR crosses between collapsed and expanded. */
+  readonly onExpandedChange?: (expanded: boolean) => void;
   readonly style?: StyleProp<ViewStyle>;
   readonly children: React.ReactNode;
 }

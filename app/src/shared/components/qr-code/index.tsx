@@ -35,12 +35,25 @@ const QRCodeRoot = memo<QRCodeProps>(
     springConfig = SPRING_CONFIG,
     backgroundColorFocused = BACKGROUND_COLOR,
     defaultExpanded = false,
+    onExpandedChange,
     style,
     children,
   }: QRCodeProps): React.JSX.Element => {
     const progress = useSharedValue<number>(defaultExpanded ? 1 : 0);
     const press = useSharedValue(0);
     const [value, setValue] = useState<string | undefined>(undefined);
+    const notifyExpanded = useCallback(
+      (open: boolean) => {
+        onExpandedChange?.(open);
+      },
+      [onExpandedChange],
+    );
+    useAnimatedReaction(
+      () => progress.value > 0.5,
+      (open, prev) => {
+        if (prev !== null && open !== prev) runOnJS(notifyExpanded)(open);
+      },
+    );
 
     const expand = useCallback(() => {
       progress.value = withSpring<number>(1, springConfig);
