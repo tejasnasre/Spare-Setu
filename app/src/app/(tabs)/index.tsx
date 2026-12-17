@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
-import { Avatar, Icon, Text, type IconName } from "@/components/ui";
+import { Avatar, GrainFill, Icon, Text, type IconName } from "@/components/ui";
 import { SectionHeader } from "@/components/shop";
 import { CategoryTile, ProductCard, ProductRail, RailScroll } from "@/components/shop/catalog";
 import { useBrowseCategories, useDashboard, useFeatured, useUnreadNotifications } from "@/lib/queries";
@@ -113,7 +113,8 @@ export default function Home() {
         <View style={{ paddingHorizontal: t.spacing.lg, gap: t.spacing.xl }}>
           {/* Our "banner": the urgent-request promise, not an ad */}
           <Pressable onPress={() => router.push({ pathname: "/request", params: { urgency: "line_down" } })}>
-            <View style={{ backgroundColor: t.colors.accent, borderRadius: t.radius.lg, padding: t.spacing.lg, gap: t.spacing.xs }}>
+            <View style={{ backgroundColor: t.colors.accent, borderRadius: t.radius.lg, overflow: "hidden", padding: t.spacing.lg, gap: t.spacing.xs }}>
+              <GrainFill />
               <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
                 <Icon name="bolt" color="accentForeground" size={18} />
                 <Text variant="label" color="accentForeground">

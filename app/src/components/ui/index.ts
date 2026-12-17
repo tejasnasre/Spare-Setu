@@ -10,6 +10,7 @@ export * from "./icon";
 export * from "./chip";
 export * from "./confirm-dialog";
 export * from "./notice";
+export * from "./grain-fill";
 export { Avatar } from "@/shared/components/avatar";
 export { List } from "@/shared/components/list";
 export { Switch } from "@/shared/components/switch";
