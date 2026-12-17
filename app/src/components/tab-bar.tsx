@@ -58,9 +58,10 @@ function barPath(w: number, h: number, cx: number | null) {
 }
 
 /**
- * Amber bottom bar. A short black tab slides along the top edge to the active tab; the primary tab (Request) is
- * a raised black disc resting in a curved notch. No ripples or shadows: feedback is a small
- * scale bounce plus a selection haptic. The bar stays amber in both schemes.
+ * Amber bottom bar in light mode; a dark surface with amber accents in dark mode. A short
+ * marker slides along the top edge to the active tab; the primary tab (Request) is a raised
+ * disc resting in a curved notch. No ripples or shadows: feedback is a small scale bounce
+ * plus a selection haptic.
  */
 export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
   const t = useAppTheme();
@@ -81,6 +82,15 @@ export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
     markOpacity.value = withTiming(primaryActive ? 0 : 1, { duration: 150 });
   }, [activeIndex, slot, primaryActive, x, markOpacity]);
   const markStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: markOpacity.value }));
+  const dark = t.scheme === "dark";
+  const barFill = dark ? t.colors.surface : t.colors.accent;
+  const markColor = dark ? t.colors.accent : INK;
+  const activeColor = dark ? t.colors.accent : INK;
+  const inactiveColor = dark ? t.colors.muted : INK;
+  const discColor = dark ? t.colors.accent : INK;
+  const discIconColor = dark ? t.colors.accentForeground : t.colors.accent;
+  const badgeBg = dark ? t.colors.accent : INK;
+  const badgeText = dark ? t.colors.accentForeground : "#FFFFFF";
 
   return (
     <View
@@ -89,28 +99,45 @@ export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
     >
       {size.w > 0 && (
         <Svg width={size.w} height={size.h} style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Path d={barPath(size.w, size.h, primaryIndex >= 0 ? (primaryIndex + 0.5) * slot : null)} fill={t.colors.accent} />
+          <Path d={barPath(size.w, size.h, primaryIndex >= 0 ? (primaryIndex + 0.5) * slot : null)} fill={barFill} />
         </Svg>
       )}
       <Animated.View
         pointerEvents="none"
-        style={[{ position: "absolute", top: 0, left: 0, width: MARK.w, height: MARK.h, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: INK }, markStyle]}
+        style={[{ position: "absolute", top: 0, left: 0, width: MARK.w, height: MARK.h, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: markColor }, markStyle]}
       />
       {tabs.map((tab, i) => (
-        <TabItem key={tab.name} tab={tab} focused={i === activeIndex} devanagari={devanagari} accent={t.colors.accent} onPress={() => onPress(tab.name, i === activeIndex)} />
+        <TabItem
+          key={tab.name}
+          tab={tab}
+          focused={i === activeIndex}
+          devanagari={devanagari}
+          colors={{ active: activeColor, inactive: inactiveColor, inactiveOpacity: dark ? 1 : 0.7, disc: discColor, discIcon: discIconColor, badgeBg, badgeText }}
+          onPress={() => onPress(tab.name, i === activeIndex)}
+        />
       ))}
     </View>
   );
 }
 
-function TabItem({ tab, focused, devanagari, accent, onPress }: { tab: TabSpec; focused: boolean; devanagari: boolean; accent: string; onPress: () => void }) {
+type TabColors = { active: string; inactive: string; inactiveOpacity: number; disc: string; discIcon: string; badgeBg: string; badgeText: string };
+
+function TabItem({ tab, focused, devanagari, colors, onPress }: { tab: TabSpec; focused: boolean; devanagari: boolean; colors: TabColors; onPress: () => void }) {
   const scale = useSharedValue(1);
   const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const tint = focused ? colors.active : colors.inactive;
 
   const label = (
     <Text
       numberOfLines={1}
-      style={{ color: INK, fontSize: 11, lineHeight: 14, marginTop: 2, opacity: focused ? 1 : 0.7, fontFamily: fontFamilyForWeight(focused ? "700" : "500", devanagari) }}
+      style={{
+        color: tint,
+        fontSize: 11,
+        lineHeight: 14,
+        marginTop: 2,
+        opacity: focused ? 1 : colors.inactiveOpacity,
+        fontFamily: fontFamilyForWeight(focused ? "700" : "500", devanagari),
+      }}
     >
       {tab.title}
     </Text>
@@ -135,11 +162,11 @@ function TabItem({ tab, focused, devanagari, accent, onPress }: { tab: TabSpec; 
           <View style={{ height: ICON_BOX, width: DISC, alignItems: "center" }}>
             <Animated.View
               style={[
-                { position: "absolute", top: DISC_CENTER_Y - PAD_TOP - DISC / 2, width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: INK, alignItems: "center", justifyContent: "center" },
+                { position: "absolute", top: DISC_CENTER_Y - PAD_TOP - DISC / 2, width: DISC, height: DISC, borderRadius: DISC / 2, backgroundColor: colors.disc, alignItems: "center", justifyContent: "center" },
                 iconStyle,
               ]}
             >
-              <Icon name="plus" size={26} tint={accent} />
+              <Icon name="plus" size={26} tint={colors.discIcon} />
             </Animated.View>
           </View>
           {label}
@@ -147,10 +174,10 @@ function TabItem({ tab, focused, devanagari, accent, onPress }: { tab: TabSpec; 
       ) : (
         <>
           <Animated.View style={[{ height: ICON_BOX, width: 52, alignItems: "center", justifyContent: "center" }, iconStyle]}>
-            <Icon name={tab.icon} size={21} tint={INK} />
+            <Icon name={tab.icon} size={21} tint={tint} />
             {!!tab.badge && (
-              <View style={{ position: "absolute", top: -4, right: 8, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: "#FFFFFF", fontSize: 10, lineHeight: 12, fontFamily: fontFamilyForWeight("700", devanagari) }}>{tab.badge > 99 ? "99+" : tab.badge}</Text>
+              <View style={{ position: "absolute", top: -4, right: 8, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.badgeBg, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: colors.badgeText, fontSize: 10, lineHeight: 12, fontFamily: fontFamilyForWeight("700", devanagari) }}>{tab.badge > 99 ? "99+" : tab.badge}</Text>
               </View>
             )}
           </Animated.View>
