@@ -771,6 +771,7 @@ export const en = {
   voiceSearch: {
     title: "Search by voice",
     tapToSpeak: "Tap the mic and say what you need",
+    idleBody: "Say the part name, number or brand, like \"SKF bearing 6205\".",
     speak: "Listening…",
     hearing: "Hearing you…",
     listeningBody: "Say the part name, number or what it does. It stops on its own when you pause.",

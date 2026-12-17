@@ -767,6 +767,7 @@ export const mr: Translations = {
   voiceSearch: {
     title: "आवाजाने शोधा",
     tapToSpeak: "माइक दाबा आणि काय हवे ते सांगा",
+    idleBody: "पार्टचे नाव, नंबर किंवा ब्रँड सांगा, उदा. \"SKF bearing 6205\".",
     speak: "ऐकत आहोत…",
     hearing: "तुमचा आवाज येत आहे…",
     listeningBody: "पार्टचे नाव, नंबर किंवा तो काय करतो ते सांगा. थांबल्यावर आपोआप बंद होईल.",
