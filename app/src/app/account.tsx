@@ -11,6 +11,7 @@ import { localeLabels, supportedLocales, useTranslation } from "@/lib/i18n";
 import { useAppTheme } from "@/theme";
 import { Avatar, Badge, ConfirmDialog, GrainFill, Icon, List, Notice, Screen, ScreenHeader, Sheet, Switch, Text, type IconName } from "@/components/ui";
 import { initials, num, roleLabel, verificationStatusLabel } from "@/lib/format";
+import { signInContact } from "@/lib/identity";
 
 export default function Account() {
   const t = useAppTheme();
@@ -190,7 +191,7 @@ export default function Account() {
                 {me ? ` · ${roleLabel(me.role)}` : ""}
               </Text>
               <Text variant="caption" color="muted" numberOfLines={1}>
-                {session.user.email}
+                {signInContact(session.user)}
               </Text>
             </View>
           </View>

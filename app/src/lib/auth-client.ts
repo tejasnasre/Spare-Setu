@@ -1,6 +1,6 @@
 import { createAuthClient } from "better-auth/react";
 import { expoClient } from "@better-auth/expo/client";
-import { adminClient, emailOTPClient, organizationClient } from "better-auth/client/plugins";
+import { adminClient, emailOTPClient, organizationClient, phoneNumberClient } from "better-auth/client/plugins";
 import * as SecureStore from "expo-secure-store";
 
 // Backend base URL. On a physical device use your machine's LAN IP, not localhost.
@@ -19,6 +19,8 @@ export const authClient = createAuthClient({
     organizationClient(),
     // Email OTP sign-in / sign-up: authClient.emailOtp.sendVerificationOtp + authClient.signIn.emailOtp
     emailOTPClient(),
+    // Mobile OTP sign-in / sign-up: authClient.phoneNumber.sendOtp + authClient.phoneNumber.verify
+    phoneNumberClient(),
     adminClient(),
   ],
 });

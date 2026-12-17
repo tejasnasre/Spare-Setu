@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 import { authClient } from "@/lib/auth-client";
 import { useBusinessProfile, useUpdateBusinessProfile } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
+import { signInContact } from "@/lib/identity";
 import { useAppTheme } from "@/theme";
 import { Button, Card, Chip, Icon, Input, Notice, Screen, ScreenHeader, Switch, Text, type IconName } from "@/components/ui";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
@@ -130,7 +131,7 @@ export default function ProfileScreen() {
           key={profile.organizationId}
           profile={profile}
           initialName={viewer.user?.name ?? ""}
-          signInEmail={viewer.user?.email ?? ""}
+          signInContactValue={signInContact(viewer.user)}
         />
       )}
     </Screen>
@@ -140,11 +141,11 @@ export default function ProfileScreen() {
 function ProfileForm({
   profile,
   initialName,
-  signInEmail,
+  signInContactValue,
 }: {
   profile: BusinessProfile;
   initialName: string;
-  signInEmail: string;
+  signInContactValue: string;
 }) {
   const t = useAppTheme();
   const tr = useTranslation();
@@ -260,7 +261,7 @@ function ProfileForm({
           error={errors.name}
         />
         <View style={{ gap: t.spacing.xs }}>
-          <Text variant="label">{tr("profile.signInEmail")}</Text>
+          <Text variant="label">{tr("profile.signInContact")}</Text>
           <View
             style={{
               flexDirection: "row",
@@ -272,13 +273,13 @@ function ProfileForm({
               backgroundColor: t.colors.fieldBackground,
             }}
           >
-            <Icon name="mail" size={18} color="muted" />
+            <Icon name={signInContactValue.includes("@") ? "mail" : "phone"} size={18} color="muted" />
             <Text color="muted" numberOfLines={1} style={{ flex: 1 }}>
-              {signInEmail}
+              {signInContactValue}
             </Text>
           </View>
           <Text variant="caption" color="muted">
-            {tr("profile.signInEmailNote")}
+            {tr("profile.signInContactNote")}
           </Text>
         </View>
       </SectionCard>

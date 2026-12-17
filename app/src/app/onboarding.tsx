@@ -5,6 +5,7 @@ import { authClient, signOut, useSession } from "@/lib/auth-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/queries";
 import { useLocation } from "@/lib/location";
+import { isPlaceholderEmail, realEmail, userMobile } from "@/lib/identity";
 import { useAppTheme } from "@/theme";
 import { Button, Card, Chip, ConfirmDialog, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
@@ -51,8 +52,9 @@ export default function Onboarding() {
   const { data: session } = useSession();
   const loc = useLocation();
   const [step, setStep] = useState(0);
+  const phoneAccount = isPlaceholderEmail(session?.user.email);
   const [f, setF] = useState({
-    name: session?.user.name ?? "",
+    name: phoneAccount ? "" : (session?.user.name ?? ""),
     businessType: "manufacturer" as string,
     constitution: "proprietorship" as string,
     legalName: "",
@@ -60,8 +62,8 @@ export default function Onboarding() {
     addressLine1: "",
     city: "Nagpur",
     pincode: "",
-    contactPhone: "",
-    contactEmail: session?.user.email ?? "",
+    contactPhone: userMobile(session?.user),
+    contactEmail: realEmail(session?.user.email),
   });
   const [intent, setIntent] = useState<"buy" | "sell" | "both">("both");
   const [busy, setBusy] = useState(false);

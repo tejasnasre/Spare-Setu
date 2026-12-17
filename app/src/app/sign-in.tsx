@@ -9,11 +9,14 @@ import { OtpInput } from "@/shared/components/otp-input";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE_RE = /^[6-9]\d{9}$/;
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
 /** Dark ink that stays readable on the warm gradient hero in both light and dark themes. */
 const INK = "#1F1206";
 const HERO_COLORS: [string, string] = ["#F8C078", "#D9651B"];
+
+type Method = "email" | "phone";
 
 const trustBadges: { icon: IconName; key: TranslationKey }[] = [
   { icon: "pin", key: "signIn.badgeNearby" },
@@ -22,16 +25,19 @@ const trustBadges: { icon: IconName; key: TranslationKey }[] = [
 ];
 
 /**
- * Modal email-OTP sign in / sign up. Enter an email, get a 6-digit code, verify.
- * A new email creates the account on verify; the auth guard then sends the user
- * to onboarding (no business yet) or back to where they were.
+ * Modal email / mobile OTP sign in / sign up. Enter an email or Indian mobile
+ * number, get a 6-digit code, verify. A new email or number creates the account
+ * on verify; the auth guard then sends the user to onboarding (no business yet)
+ * or back to where they were.
  */
 export default function SignIn() {
   const t = useAppTheme();
   const tr = useTranslation();
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<"email" | "otp">("email");
+  const [method, setMethod] = useState<Method>("email");
+  const [step, setStep] = useState<"enter" | "otp">("enter");
   const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
   const [code, setCode] = useState("");
   const [otpError, setOtpError] = useState(false);
   const [otpKey, setOtpKey] = useState(0);
@@ -42,7 +48,11 @@ export default function SignIn() {
 
   const cleanEmail = email.trim().toLowerCase();
   const emailValid = EMAIL_RE.test(cleanEmail);
+  const mobileValid = MOBILE_RE.test(mobile);
+  const phoneNumber = `+91${mobile}`;
+  const canSend = method === "email" ? emailValid : mobileValid;
   const isOtp = step === "otp";
+  const targetLabel = method === "email" ? cleanEmail : `+91 ${mobile}`;
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -51,10 +61,15 @@ export default function SignIn() {
   }, [cooldown]);
 
   async function sendCode() {
-    if (!emailValid) return setError(tr("signIn.invalidEmail"));
+    if (!canSend) {
+      return setError(tr(method === "email" ? "signIn.invalidEmail" : "signIn.invalidPhone"));
+    }
     setError(null);
     setBusy(true);
-    const res = await authClient.emailOtp.sendVerificationOtp({ email: cleanEmail, type: "sign-in" });
+    const res =
+      method === "email"
+        ? await authClient.emailOtp.sendVerificationOtp({ email: cleanEmail, type: "sign-in" })
+        : await authClient.phoneNumber.sendOtp({ phoneNumber });
     setBusy(false);
     if (res.error) return setError(res.error.message ?? tr("signIn.couldNotSend"));
     setCode("");
@@ -68,17 +83,20 @@ export default function SignIn() {
     if (verifying || value.length !== OTP_LENGTH) return;
     setError(null);
     setVerifying(true);
-    const res = await authClient.signIn.emailOtp({ email: cleanEmail, otp: value });
+    const res =
+      method === "email"
+        ? await authClient.signIn.emailOtp({ email: cleanEmail, otp: value })
+        : await authClient.phoneNumber.verify({ phoneNumber, code: value });
     setVerifying(false);
     if (res.error) {
-      const code = (res.error as { code?: string }).code;
+      const codeName = (res.error as { code?: string }).code;
       setOtpError(true);
       setError(
-        code === "OTP_EXPIRED"
+        codeName === "OTP_EXPIRED" || codeName === "OTP_NOT_FOUND"
           ? tr("signIn.codeExpired")
-          : code === "TOO_MANY_ATTEMPTS"
+          : codeName === "TOO_MANY_ATTEMPTS"
             ? tr("signIn.tooManyAttempts")
-            : code === "INVALID_OTP"
+            : codeName === "INVALID_OTP"
               ? tr("signIn.invalidCode")
               : (res.error.message ?? tr("signIn.couldntSignIn")),
       );
@@ -87,8 +105,16 @@ export default function SignIn() {
     // Signed in: the root auth guard swaps this modal for the app or onboarding.
   }
 
-  function backToEmail() {
-    setStep("email");
+  function chooseMethod(next: Method) {
+    if (next === method) return;
+    setMethod(next);
+    setError(null);
+    setOtpError(false);
+    setCode("");
+  }
+
+  function backToEnter() {
+    setStep("enter");
     setError(null);
     setOtpError(false);
     setCode("");
@@ -106,26 +132,22 @@ export default function SignIn() {
           backgroundColor: t.colors.accent,
           paddingHorizontal: t.spacing.lg,
           paddingTop: insets.top + t.spacing.sm,
-          paddingBottom: 58,
+          paddingBottom: 54,
         }}
       >
         <GrainFill colors={HERO_COLORS} />
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 40 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
-            <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
-              <Icon name="box" size={18} tint="#FFFFFF" />
-            </View>
-            <Text variant="heading" style={{ color: INK }}>
-              {tr("signIn.brand")}
-            </Text>
-          </View>
+          {/* Same wordmark treatment as the Home header: plain title text, no icon box. */}
+          <Text variant="title" style={{ color: INK, flex: 1 }}>
+            {tr("signIn.brand")}
+          </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             {isOtp ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={tr("common.back")}
                 hitSlop={8}
-                onPress={backToEmail}
+                onPress={backToEnter}
                 style={{ width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.35)" }}
               >
                 <Icon name="back" size={20} tint={INK} />
@@ -143,19 +165,12 @@ export default function SignIn() {
           </View>
         </View>
 
-        {/* 2-step progress */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 20 }}>
-          <StepPill label={tr("signIn.stepEmail")} active={!isOtp} done={isOtp} />
-          <View style={{ width: 16, height: 2, borderRadius: 1, backgroundColor: "rgba(31,18,6,0.22)" }} />
-          <StepPill label={tr("signIn.stepVerify")} active={isOtp} done={false} />
-        </View>
-
-        <View style={{ marginTop: 16, gap: 8 }}>
-          <Text variant="display" style={{ color: INK }}>
+        <View style={{ marginTop: 22, gap: 6 }}>
+          <Text variant="heading" style={{ color: INK }}>
             {isOtp ? tr("signIn.otpTitle") : tr("signIn.title")}
           </Text>
           <Text style={{ color: INK, opacity: 0.78, fontSize: 15, lineHeight: 21 }}>
-            {isOtp ? tr("signIn.otpSentTo", { email: cleanEmail }) : tr("signIn.tagline")}
+            {isOtp ? tr("signIn.otpSentTo", { target: targetLabel }) : tr("signIn.tagline")}
           </Text>
         </View>
 
@@ -198,31 +213,52 @@ export default function SignIn() {
       >
         {!isOtp ? (
           <>
+            <MethodToggle method={method} onChange={chooseMethod} />
             <View style={{ gap: t.spacing.md }}>
-              <Input
-                label={tr("signIn.workEmail")}
-                value={email}
-                onChangeText={(v) => {
-                  setEmail(v);
-                  if (error) setError(null);
-                }}
-                placeholder={tr("signIn.emailPlaceholder")}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                textContentType="emailAddress"
-                returnKeyType="send"
-                onSubmitEditing={() => {
-                  if (emailValid) void sendCode();
-                }}
-              />
+              {method === "email" ? (
+                <Input
+                  label={tr("signIn.workEmail")}
+                  value={email}
+                  onChangeText={(v) => {
+                    setEmail(v);
+                    if (error) setError(null);
+                  }}
+                  placeholder={tr("signIn.emailPlaceholder")}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  returnKeyType="send"
+                  onSubmitEditing={() => {
+                    if (emailValid) void sendCode();
+                  }}
+                />
+              ) : (
+                <Input
+                  label={tr("signIn.mobileNumber")}
+                  value={mobile}
+                  onChangeText={(v) => {
+                    setMobile(v.replace(/\D/g, "").slice(0, 10));
+                    if (error) setError(null);
+                  }}
+                  placeholder={tr("signIn.mobilePlaceholder")}
+                  keyboardType="phone-pad"
+                  autoComplete="tel"
+                  textContentType="telephoneNumber"
+                  maxLength={10}
+                  returnKeyType="send"
+                  onSubmitEditing={() => {
+                    if (mobileValid) void sendCode();
+                  }}
+                />
+              )}
               {error ? (
                 <Notice tone="destructive" title={tr("signIn.couldNotSend")}>
                   {error}
                 </Notice>
               ) : null}
-              <Button title={tr("signIn.sendCode")} size="lg" loading={busy} disabled={!emailValid} onPress={() => void sendCode()} />
+              <Button title={tr("signIn.sendCode")} size="lg" loading={busy} disabled={!canSend} onPress={() => void sendCode()} />
             </View>
             <View
               style={{
@@ -290,9 +326,9 @@ export default function SignIn() {
                   </Text>
                 </Pressable>
               )}
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={backToEmail}>
+              <Pressable accessibilityRole="button" hitSlop={8} onPress={backToEnter}>
                 <Text variant="caption" color="muted">
-                  {tr("signIn.changeEmail")}
+                  {tr("signIn.useDifferent")}
                 </Text>
               </Pressable>
             </View>
@@ -303,24 +339,48 @@ export default function SignIn() {
   );
 }
 
-function StepPill({ label, active, done }: { label: string; active: boolean; done: boolean }) {
+function MethodToggle({ method, onChange }: { method: Method; onChange: (m: Method) => void }) {
   const t = useAppTheme();
+  const tr = useTranslation();
+  const options: { value: Method; label: TranslationKey }[] = [
+    { value: "email", label: "signIn.methodEmail" },
+    { value: "phone", label: "signIn.methodMobile" },
+  ];
   return (
     <View
       style={{
         flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-        height: 28,
-        paddingHorizontal: 10,
-        borderRadius: t.radius.full,
-        backgroundColor: active ? INK : "rgba(255,255,255,0.38)",
+        gap: 4,
+        padding: 4,
+        borderRadius: t.radius.lg,
+        backgroundColor: t.colors.default,
+        borderWidth: 1,
+        borderColor: t.colors.border,
       }}
     >
-      {done ? <Icon name="check" size={14} tint={INK} /> : null}
-      <Text variant="caption" style={{ color: active ? "#FFFFFF" : INK, fontWeight: "600" }}>
-        {label}
-      </Text>
+      {options.map((o) => {
+        const active = o.value === method;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(o.value)}
+            style={{
+              flex: 1,
+              height: 38,
+              borderRadius: t.radius.md,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: active ? t.colors.accent : "transparent",
+            }}
+          >
+            <Text variant="label" color={active ? "accentForeground" : "muted"} style={{ fontWeight: "600" }}>
+              {tr(o.label)}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
