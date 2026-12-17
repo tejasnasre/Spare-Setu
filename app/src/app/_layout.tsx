@@ -84,6 +84,8 @@ function Gate() {
         <Stack.Protected guard={viewer.ready}>
           <Stack.Screen name="incoming" />
           <Stack.Screen name="notifications" />
+          <Stack.Screen name="messages/index" />
+          <Stack.Screen name="messages/[id]" />
           <Stack.Screen name="profile" />
           <Stack.Screen name="inventory/index" />
           <Stack.Screen name="inventory/new" />

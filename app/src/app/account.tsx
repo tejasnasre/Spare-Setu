@@ -238,6 +238,15 @@ export default function Account() {
         <List>
           <List.Section>
             <List.Section.Content>
+              <List.Item onPress={() => router.push("/messages")}>
+                <List.Item.Icon>
+                  <Icon name="message" size={20} color="muted" />
+                </List.Item.Icon>
+                <List.Item.Content>
+                  <List.Item.Title>{tr("messages.title")}</List.Item.Title>
+                </List.Item.Content>
+                <List.Item.Chevron />
+              </List.Item>
               <List.Item onPress={() => router.push("/notifications")}>
                 <List.Item.Icon>
                   <Icon name="bell" size={20} color="muted" />

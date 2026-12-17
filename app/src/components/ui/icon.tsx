@@ -51,6 +51,8 @@ const icons = {
   star: "star",
   location: "locate-fixed",
   question: "message-circle-question-mark",
+  message: "message-circle",
+  send: "send",
   globe: "globe",
   copy: "copy",
   mail: "mail",

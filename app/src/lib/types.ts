@@ -222,6 +222,8 @@ export type InventoryItem = {
 export type Quote = {
   id: string;
   requestId?: string;
+  /** Seller's organization id (present on the buyer's quote list; used to start a chat). */
+  organizationId?: string;
   partDescription: string;
   partNumber?: string | null;
   brandText?: string | null;
@@ -386,4 +388,29 @@ export type CartPrice = {
 export type CheckoutResult = {
   placed: { inventoryItemId: string; order: Order; handoverCode: string }[];
   failed: { inventoryItemId: string; error: string }[];
+};
+
+// ---------------------------------------------------------------- messaging (/v1/threads)
+
+/** A buyer ↔ supplier conversation about one request, from `GET /v1/threads`. */
+export type Thread = {
+  id: string;
+  requestId: string | null;
+  orderId: string | null;
+  requestTitle: string | null;
+  counterpartyId: string;
+  counterpartyName: string;
+  lastMessageAt: string;
+  lastMessage: string | null;
+  unread: number;
+};
+
+export type ChatMessage = {
+  id: string;
+  threadId: string;
+  senderUserId: string | null;
+  senderOrganizationId: string;
+  body: string | null;
+  mediaId: string | null;
+  createdAt: string;
 };

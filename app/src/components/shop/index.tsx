@@ -222,6 +222,8 @@ export function QuoteCard({
   accepting,
   onReject,
   rejecting,
+  onMessage,
+  messaging,
 }: {
   q: Quote;
   best?: boolean;
@@ -229,6 +231,8 @@ export function QuoteCard({
   accepting?: boolean;
   onReject?: () => void;
   rejecting?: boolean;
+  onMessage?: () => void;
+  messaging?: boolean;
 }) {
   const t = useAppTheme();
   const tr = useTranslation();
@@ -269,6 +273,7 @@ export function QuoteCard({
           {onAccept && <Button title={tr("shop.acceptLine", { quantity: num(q.quantity), total: rupees(q.unitPricePaise * q.quantity) })} loading={accepting} onPress={onAccept} style={{ flex: 1 }} />}
         </View>
       )}
+      {onMessage && <Button title={tr("messages.messageSeller")} variant="ghost" size="sm" loading={messaging} onPress={onMessage} style={{ alignSelf: "flex-start" }} />}
       {q.status !== "submitted" && <Badge label={q.status === "accepted" ? tr("shop.quoteStatusAccepted") : q.status === "rejected" ? tr("shop.quoteStatusRejected") : q.status === "withdrawn" ? tr("shop.quoteStatusWithdrawn") : q.status === "expired" ? tr("shop.quoteStatusExpired") : q.status} tone={q.status === "accepted" ? "success" : "default"} />}
     </Card>
   );

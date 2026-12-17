@@ -11,6 +11,7 @@ import {
   useDeclineRequest,
   useRejectQuote,
   useRequest,
+  useStartThread,
   useWidenRequest,
   useWithdrawQuote,
   type DeclineReason,
@@ -74,6 +75,7 @@ function BuyerRequestDetail({
   const reject = useRejectQuote(id);
   const widen = useWidenRequest(id);
   const cancel = useCancelRequest(id);
+  const startThread = useStartThread();
   const [code, setCode] = useState<{ code: string; orderId: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [pendingReject, setPendingReject] = useState<string | null>(null);
@@ -131,6 +133,15 @@ function BuyerRequestDetail({
       setCancelOpen(false);
     } catch {
       // Shown in the dialog via cancel.error
+    }
+  }
+
+  async function messageSeller(sellerOrganizationId: string) {
+    try {
+      const th = await startThread.mutateAsync({ requestId: id, sellerOrganizationId });
+      router.push(`/messages/${th.id}`);
+    } catch {
+      // Shown as a Notice under the offers
     }
   }
 
@@ -225,6 +236,8 @@ function BuyerRequestDetail({
             accepting={accept.isPending && accept.variables === qt.id}
             onAccept={open ? () => (accept.reset(), setPending(qt.id)) : undefined}
             rejecting={reject.isPending && reject.variables?.quoteId === qt.id}
+            onMessage={qt.organizationId ? () => void messageSeller(qt.organizationId!) : undefined}
+            messaging={startThread.isPending}
             onReject={
               open
                 ? () => {
@@ -237,6 +250,12 @@ function BuyerRequestDetail({
           />
         ))
       )}
+
+      {startThread.error ? (
+        <Notice tone="destructive" title={tr("messages.couldntOpen")}>
+          {startThread.error.message}
+        </Notice>
+      ) : null}
 
       <ConfirmDialog
         open={!!pendingReject}
@@ -325,6 +344,7 @@ function SupplierRequestDetail({
   const tr = useTranslation();
   const decline = useDeclineRequest(id);
   const withdraw = useWithdrawQuote();
+  const startThread = useStartThread();
   const [declineOpen, setDeclineOpen] = useState(false);
   const [declineReason, setDeclineReason] = useState<DeclineReason>("not_in_stock");
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -355,6 +375,15 @@ function SupplierRequestDetail({
       setWithdrawOpen(false);
     } catch {
       // Shown in dialog.
+    }
+  }
+
+  async function messageBuyer() {
+    try {
+      const th = await startThread.mutateAsync({ requestId: id });
+      router.push(`/messages/${th.id}`);
+    } catch {
+      // Shown in the buyer card.
     }
   }
 
@@ -407,6 +436,12 @@ function SupplierRequestDetail({
           <Text variant="caption" color="muted">
             {tr("requestDetail.budgetLocationPrivate")}
           </Text>
+          <Button title={tr("messages.messageBuyer")} variant="secondary" size="sm" loading={startThread.isPending} onPress={() => void messageBuyer()} style={{ alignSelf: "flex-start" }} />
+          {startThread.error ? (
+            <Notice tone="destructive" title={tr("messages.couldntOpen")}>
+              {startThread.error.message}
+            </Notice>
+          ) : null}
         </Card>
       )}
 

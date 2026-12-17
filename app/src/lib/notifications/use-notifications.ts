@@ -13,7 +13,7 @@ export function notificationRoute(n: { type?: string; data?: Record<string, unkn
   if (typeof data.orderId === "string") return `/orders/${data.orderId}`;
   if (typeof data.requestId === "string") return `/requests/${data.requestId}`;
   if (n.type === "verification.result" || typeof data.status === "string") return "/account";
-  if (typeof data.threadId === "string") return "/orders";
+  if (typeof data.threadId === "string") return `/messages/${data.threadId}`;
   return null;
 }
 

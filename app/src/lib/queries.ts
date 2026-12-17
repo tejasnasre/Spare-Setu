@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Featured, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -18,6 +18,8 @@ export const keys = {
   inventoryItem: (id: string) => ["inventory", "item", id] as const,
   notifications: ["notifications"] as const,
   me: ["me"] as const,
+  threads: ["threads"] as const,
+  threadMessages: (id: string) => ["threads", id, "messages"] as const,
 };
 
 export const useMyBusinesses = (enabled: boolean) => useQuery({ queryKey: keys.businesses, queryFn: () => api<MyBusiness[]>("/v1/businesses/mine"), enabled });
@@ -413,6 +415,41 @@ export function useCheckout() {
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["browse"] });
       qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+// ---------------------------------------------------------------- messaging (/v1/threads)
+
+export const useThreads = (enabled = true) => useQuery({ queryKey: keys.threads, queryFn: () => api<Thread[]>("/v1/threads"), enabled });
+
+/** Messages for one thread, newest first (the API orders by id desc; perfect for an inverted list). */
+export function useThreadMessages(threadId: string) {
+  return useInfiniteQuery({
+    queryKey: keys.threadMessages(threadId),
+    queryFn: ({ pageParam }) => api<Page<ChatMessage>>(`/v1/threads/${threadId}/messages`, { query: { cursor: pageParam ?? undefined, limit: 50 } }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: !!threadId,
+  });
+}
+
+/** Get-or-create the conversation for a request. Buyer passes the seller; supplier passes nothing. */
+export function useStartThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { requestId: string; sellerOrganizationId?: string }) => api<Thread>("/v1/threads", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.threads }),
+  });
+}
+
+export function useSendMessage(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { body: string }) => api<ChatMessage>(`/v1/threads/${threadId}/messages`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.threadMessages(threadId) });
+      qc.invalidateQueries({ queryKey: keys.threads });
     },
   });
 }
