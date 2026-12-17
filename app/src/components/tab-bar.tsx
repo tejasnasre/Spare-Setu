@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import * as Haptics from "expo-haptics";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { Icon, Text, type IconName } from "@/components/ui";
@@ -19,8 +19,7 @@ type Props = {
 
 const INK = "#000000"; // accentForeground: black reads on amber in both schemes.
 const PAD_TOP = 6;
-const ICON_BOX = 28; // icon row height; the pill fills it
-const PILL_W = 52;
+const ICON_BOX = 28; // icon row height
 const CORNER = 22; // bar's top corner radius
 
 // Request disc + the notch carved around it.
@@ -33,7 +32,13 @@ const NOTCH_EASE = 16; // how far the curve eases into the flat top edge on each
 
 /** How far the raised Request disc rises above the bar. Sticky bottom bars in tab screens pad by this. */
 export const TAB_BAR_OVERHANG = DISC / 2 - DISC_CENTER_Y;
-const SPRING = { damping: 18, stiffness: 220, mass: 0.6 };
+// Calm, no-overshoot motion: a quick ease-out slide, and a small press dip that settles without bouncing.
+const SLIDE = { duration: 240, easing: Easing.out(Easing.cubic) };
+const PRESS_IN = { duration: 80, easing: Easing.out(Easing.quad) };
+const PRESS_OUT = { duration: 160, easing: Easing.out(Easing.quad) };
+
+/** Active-tab marker: a short black tab hanging from the bar's top edge above the icon. */
+const MARK = { w: 26, h: 4 };
 
 /**
  * Bar outline: rounded top corners and a smooth notch under the primary tab. Each half of the
@@ -53,7 +58,7 @@ function barPath(w: number, h: number, cx: number | null) {
 }
 
 /**
- * Amber bottom bar. A soft light pill slides under the active tab; the primary tab (Request) is
+ * Amber bottom bar. A short black tab slides along the top edge to the active tab; the primary tab (Request) is
  * a raised black disc resting in a curved notch. No ripples or shadows: feedback is a small
  * scale bounce plus a selection haptic. The bar stays amber in both schemes.
  */
@@ -67,15 +72,15 @@ export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
   const primaryActive = activeIndex === primaryIndex;
 
   const x = useSharedValue(0);
-  const pillOpacity = useSharedValue(0);
+  const markOpacity = useSharedValue(0);
   useEffect(() => {
     if (!slot) return;
-    const target = activeIndex * slot + (slot - PILL_W) / 2;
+    const target = activeIndex * slot + (slot - MARK.w) / 2;
     // First layout: jump into place instead of sliding in from the left edge.
-    x.value = pillOpacity.value === 0 ? target : withSpring(target, SPRING);
-    pillOpacity.value = withTiming(primaryActive ? 0 : 1, { duration: 150 });
-  }, [activeIndex, slot, primaryActive, x, pillOpacity]);
-  const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: pillOpacity.value }));
+    x.value = markOpacity.value === 0 ? target : withTiming(target, SLIDE);
+    markOpacity.value = withTiming(primaryActive ? 0 : 1, { duration: 150 });
+  }, [activeIndex, slot, primaryActive, x, markOpacity]);
+  const markStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }], opacity: markOpacity.value }));
 
   return (
     <View
@@ -89,7 +94,7 @@ export function AmberTabBar({ tabs, activeName, onPress, devanagari }: Props) {
       )}
       <Animated.View
         pointerEvents="none"
-        style={[{ position: "absolute", top: PAD_TOP, left: 0, width: PILL_W, height: ICON_BOX, borderRadius: ICON_BOX / 2, backgroundColor: "rgba(255,255,255,0.45)" }, pillStyle]}
+        style={[{ position: "absolute", top: 0, left: 0, width: MARK.w, height: MARK.h, borderBottomLeftRadius: 3, borderBottomRightRadius: 3, backgroundColor: INK }, markStyle]}
       />
       {tabs.map((tab, i) => (
         <TabItem key={tab.name} tab={tab} focused={i === activeIndex} devanagari={devanagari} accent={t.colors.accent} onPress={() => onPress(tab.name, i === activeIndex)} />
@@ -116,8 +121,8 @@ function TabItem({ tab, focused, devanagari, accent, onPress }: { tab: TabSpec; 
       accessibilityRole="tab"
       accessibilityState={{ selected: focused }}
       accessibilityLabel={tab.badge ? `${tab.title}, ${tab.badge}` : tab.title}
-      onPressIn={() => scale.set(withTiming(0.88, { duration: 90 }))}
-      onPressOut={() => scale.set(withSpring(1, { damping: 9, stiffness: 320 }))}
+      onPressIn={() => scale.set(withTiming(0.92, PRESS_IN))}
+      onPressOut={() => scale.set(withTiming(1, PRESS_OUT))}
       onPress={() => {
         if (!focused) void Haptics.selectionAsync();
         onPress();
@@ -141,7 +146,7 @@ function TabItem({ tab, focused, devanagari, accent, onPress }: { tab: TabSpec; 
         </>
       ) : (
         <>
-          <Animated.View style={[{ height: ICON_BOX, width: PILL_W, alignItems: "center", justifyContent: "center" }, iconStyle]}>
+          <Animated.View style={[{ height: ICON_BOX, width: 52, alignItems: "center", justifyContent: "center" }, iconStyle]}>
             <Icon name={tab.icon} size={21} tint={INK} />
             {!!tab.badge && (
               <View style={{ position: "absolute", top: -4, right: 8, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: INK, alignItems: "center", justifyContent: "center" }}>
