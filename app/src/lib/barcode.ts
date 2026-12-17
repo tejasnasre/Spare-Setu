@@ -23,3 +23,17 @@ export function partCodeFromScan(raw: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Deep link shared on product pages and encoded in a product's QR. */
+export function productDeepLink(id: string): string {
+  return `sparesetu://product/${id}`;
+}
+
+/**
+ * Our product QR/Share link back to the listing id. Scanned product QRs open the
+ * product directly instead of searching for the raw URL as a part number.
+ */
+export function productIdFromScan(raw: string): string | null {
+  const match = raw.trim().match(/^sparesetu:\/{0,3}product\/([A-Za-z0-9-]+)(?:[/?#].*)?$/i);
+  return match ? match[1] : null;
+}

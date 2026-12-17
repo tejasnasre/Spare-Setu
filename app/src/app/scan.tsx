@@ -6,7 +6,7 @@ import { router, Stack, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Camera, useCameraDevice, useCameraPermission, type CameraRef } from "react-native-vision-camera";
 import { useBarcodeScannerOutput, type Barcode } from "react-native-vision-camera-barcode-scanner";
 import { Button, Icon, Text } from "@/components/ui";
-import { PART_LABEL_FORMATS, partCodeFromScan } from "@/lib/barcode";
+import { PART_LABEL_FORMATS, partCodeFromScan, productIdFromScan } from "@/lib/barcode";
 import { useAppActive } from "@/lib/use-app-active";
 import { useInventoryDraftStore } from "@/stores/inventory-draft";
 import { useAppTheme } from "@/theme";
@@ -53,6 +53,15 @@ export default function ScanScreen() {
     if (handled.current) return;
     const raw = barcodes.map((b) => b.rawValue ?? b.displayValue ?? "").find((value) => value.trim().length > 0);
     if (!raw) return;
+    // A product QR carries our deep link; open that listing straight away (stock scanning ignores it).
+    const productId = productIdFromScan(raw);
+    if (productId) {
+      if (inventoryMode) return;
+      handled.current = true;
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace(`/product/${productId}`);
+      return;
+    }
     const code = partCodeFromScan(raw);
     if (!code) return;
     handled.current = true;

@@ -482,6 +482,7 @@ export const mr: Translations = {
     backA11y: "मागे",
     shareA11y: "शेअर करा",
     shareMessage: "%{title} (%{partNumber}) — %{price} Spare Setu वर",
+    showQr: "उत्पाद QR दाखवा",
     perUnitGst: "प्रति %{unit} · + %{rate}% GST (%{gst})",
     hsn: "HSN",
     gst: "GST",

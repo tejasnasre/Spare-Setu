@@ -3,6 +3,8 @@ import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import Animated, {
   interpolate,
   interpolateColor,
+  runOnJS,
+  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -275,6 +277,13 @@ const QRCodeExpandableLabel = Object.assign(QRCodeExpandableLabelBase, {
 const QRCodeActions = memo<QRCodeActionsProps>(
   ({ style, children }: QRCodeActionsProps): React.JSX.Element => {
     const { progress } = useQRCode();
+    // Hidden actions stay mounted for the fade animation; disable touches until the
+    // QR is expanded so tapping the collapsed pill expands it instead of firing Share.
+    const [expanded, setExpanded] = useState<boolean>(progress.value > 0.5);
+    useAnimatedReaction(
+      () => progress.value > 0.5,
+      (open) => runOnJS(setExpanded)(open),
+    );
 
     const actionsStyle = useAnimatedStyle<
       Pick<ViewStyle, "opacity" | "transform">
@@ -284,7 +293,10 @@ const QRCodeActions = memo<QRCodeActionsProps>(
     }));
 
     return (
-      <Animated.View style={[styles.actionsContainer, actionsStyle, style]}>
+      <Animated.View
+        pointerEvents={expanded ? "auto" : "none"}
+        style={[styles.actionsContainer, actionsStyle, style]}
+      >
         {children ?? (
           <>
             <QRCodeExpandableLabel />

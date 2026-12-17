@@ -6,9 +6,10 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
-import { Badge, Button, Icon, Screen, Text, VerifiedBadge } from "@/components/ui";
+import { Badge, Button, Icon, PartQr, Screen, Text, VerifiedBadge } from "@/components/ui";
 import { ErrorBox, Loading, SectionHeader } from "@/components/shop";
 import { AddToCart, PartImage, ProductRail, openListing } from "@/components/shop/catalog";
+import { productDeepLink } from "@/lib/barcode";
 import { useItem } from "@/lib/queries";
 import { ago, conditionLabel, km, label, num, rupees, sellerTypeLabel, qty, unitLabel } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
@@ -99,6 +100,8 @@ export default function Product() {
     borderWidth: 1,
     borderColor: t.colors.border,
   };
+  const link = productDeepLink(item.id);
+  const shareMessage = `${tr("product.shareMessage", { title: item.title, partNumber: item.rawPartNumber ?? "", price: rupees(item.unitPricePaise) })}\n${link}`;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }}>
@@ -134,7 +137,7 @@ export default function Product() {
         <Pressable
           accessibilityLabel={tr("product.shareA11y")}
           hitSlop={10}
-          onPress={() => void Share.share({ message: `${tr("product.shareMessage", { title: item.title, partNumber: item.rawPartNumber ?? "", price: rupees(item.unitPricePaise) })}\nsparesetu://product/${item.id}` })}
+          onPress={() => void Share.share({ message: shareMessage })}
           style={circleButton}
         >
           <Icon name="share" size={20} />
@@ -175,6 +178,11 @@ export default function Product() {
           <Text variant="caption" color="muted">
             {tr("product.stockConfirmed", { ago: ago(item.lastConfirmedAt) })}
           </Text>
+        </View>
+
+        {/* Anyone, signed in or not, can show the product QR and let someone scan it open here. */}
+        <View style={{ paddingHorizontal: t.spacing.lg, paddingBottom: t.spacing.sm }}>
+          <PartQr value={link} label={tr("product.showQr")} shareMessage={shareMessage} />
         </View>
 
         {seller && (

@@ -486,6 +486,7 @@ export const en = {
     backA11y: "Back",
     shareA11y: "Share",
     shareMessage: "%{title} (%{partNumber}) — %{price} on Spare Setu",
+    showQr: "Show product QR",
     perUnitGst: "per %{unit} · + %{rate}% GST (%{gst})",
     hsn: "HSN",
     gst: "GST",
