@@ -76,6 +76,10 @@ export default function Home() {
           >
             <Icon name="search" color="muted" size={20} />
             <SearchHint />
+            {/* Voice straight from Home: shop-floor users often have busy hands and speak Hindi/Marathi faster than they type. */}
+            <Pressable accessibilityRole="button" accessibilityLabel={tr("search.voiceSearchA11y")} hitSlop={10} onPress={() => router.push("/voice-search")} style={{ paddingLeft: t.spacing.xs }}>
+              <Icon name="mic" color="muted" size={20} />
+            </Pressable>
           </Pressable>
           <Pressable
             accessibilityRole="button"
