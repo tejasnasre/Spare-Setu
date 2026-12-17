@@ -3,6 +3,7 @@ import Animated, { interpolate, useAnimatedScrollHandler, useAnimatedStyle, useS
 import { Modal, Pressable, ScrollView, Share, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Icon, Screen, Text, VerifiedBadge } from "@/components/ui";
@@ -86,6 +87,11 @@ export default function Product() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+      {/* The gallery runs under the status bar, so this screen carries its own accent strip. */}
+      {insets.top > 0 ? (
+        <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.colors.accent, zIndex: 20 }} />
+      ) : null}
+      {/* Dark icons over the accent strip are set per-screen in _layout.tsx. */}
       {/* In-app floating bar over the gallery, inset below the status bar (no native header). */}
       <View
         pointerEvents="box-none"
@@ -334,6 +340,7 @@ function Gallery({ media }: { media: ItemDetail["item"]["media"] }) {
       )}
       <Modal visible={viewerOpen} animationType="fade" statusBarTranslucent onRequestClose={() => setViewerOpen(false)}>
         <View style={{ flex: 1, backgroundColor: t.colors.background }}>
+          {viewerOpen ? <StatusBar style={t.scheme === "dark" ? "light" : "dark"} animated /> : null}
           <View style={{ paddingTop: insets.top + t.spacing.sm, paddingHorizontal: t.spacing.lg, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text variant="label" color="muted" style={{ fontVariant: ["tabular-nums"] }}>
               {slides.length > 1 ? tr("product.photoCounter", { current: num(current + 1), total: num(slides.length) }) : ""}

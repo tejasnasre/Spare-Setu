@@ -5,7 +5,6 @@ import { StatusBar } from "expo-status-bar";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppThemeProvider, useAppTheme } from "@/theme";
 import { useEffectiveLocale } from "@/lib/i18n";
 import { configureNotificationHandler } from "@/lib/notifications";
@@ -27,17 +26,14 @@ LogBox.ignoreLogs(["[Reanimated] Dependencies should only be used on the web"]);
 function Gate() {
   const t = useAppTheme();
   const viewer = useViewer();
-  const insets = useSafeAreaInsets();
   useNotifications();
   usePushRegistration(viewer.signedIn);
-  // Coloured status bar: SDK 58 expo-status-bar has no background-color prop
-  // and Android edge-to-edge ignores the native bar colour, so paint the top
-  // safe-area strip in accent amber and keep dark icons readable on it in
-  // both colour schemes.
-  const statusBar = <StatusBar style="dark" animated />;
-  const statusBarStrip = insets.top > 0 ? (
-    <View pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.colors.accent, zIndex: 9999 }} />
-  ) : null;
+  // Edge-to-edge: the status bar has no background of its own, so each screen's
+  // top background (white/dark `background`, sign-in's gradient hero, or the
+  // product screen's accent strip) shows through behind it. Icons follow the
+  // colour scheme; sign-in and product override them to dark in both schemes.
+  const statusBarStyle = t.scheme === "dark" ? "light" : "dark";
+  const statusBar = <StatusBar style={statusBarStyle} animated />;
 
   // Only the very first session load may show the spinner. better-auth refetches the session
   // whenever the app returns to the foreground (permission prompts, camera, switching apps); if
@@ -51,7 +47,6 @@ function Gate() {
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: t.colors.background }}>
         {statusBar}
         <ActivityIndicator color={t.colors.accent} />
-        {statusBarStrip}
       </View>
     );
   }
@@ -67,7 +62,7 @@ function Gate() {
       <Stack
         screenOptions={{
           headerShown: false,
-          statusBarStyle: "dark",
+          statusBarStyle,
         }}
       >
         <Stack.Protected guard={needsBusiness}>
@@ -77,14 +72,14 @@ function Gate() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="search" options={{ animation: "fade" }} />
           <Stack.Screen name="category/[id]" />
-          <Stack.Screen name="product/[id]" />
+          <Stack.Screen name="product/[id]" options={{ statusBarStyle: "dark" }} />
           <Stack.Screen name="account" />
           <Stack.Screen name="scan" options={{ animation: "fade" }} />
           <Stack.Screen name="ocr" />
           <Stack.Screen name="photo-search" />
         </Stack.Protected>
         <Stack.Protected guard={!viewer.signedIn}>
-          <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
+          <Stack.Screen name="sign-in" options={{ presentation: "modal", statusBarStyle: "dark" }} />
         </Stack.Protected>
         <Stack.Protected guard={viewer.ready}>
           <Stack.Screen name="incoming" />
@@ -102,7 +97,6 @@ function Gate() {
           <Stack.Screen name="audio" />
         </Stack.Protected>
       </Stack>
-      {statusBarStrip}
     </>
   );
 }

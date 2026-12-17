@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { authClient } from "@/lib/auth-client";
 import { useAppTheme } from "@/theme";
 import { Button, GrainFill, Icon, Input, Notice, Screen, Text, type IconName } from "@/components/ui";
@@ -28,6 +29,7 @@ const trustBadges: { icon: IconName; key: TranslationKey }[] = [
 export default function SignIn() {
   const t = useAppTheme();
   const tr = useTranslation();
+  const insets = useSafeAreaInsets();
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -93,8 +95,9 @@ export default function SignIn() {
   }
 
   return (
-    <Screen scroll keyboard padded={false} style={{ flexGrow: 1, padding: 0 }}>
-      {/* Gradient hero */}
+    <Screen scroll keyboard padded={false} edges={["bottom"]} style={{ flexGrow: 1, padding: 0 }}>
+      {/* Gradient hero — starts at y=0 so the status bar sits on the same gradient.
+          Dark icons on this warm background are set per-screen in _layout.tsx. */}
       <View
         style={{
           overflow: "hidden",
@@ -102,7 +105,7 @@ export default function SignIn() {
           borderBottomRightRadius: 32,
           backgroundColor: t.colors.accent,
           paddingHorizontal: t.spacing.lg,
-          paddingTop: t.spacing.sm,
+          paddingTop: insets.top + t.spacing.sm,
           paddingBottom: 58,
         }}
       >
