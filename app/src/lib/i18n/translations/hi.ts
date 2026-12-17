@@ -139,6 +139,11 @@ export const hi: Translations = {
     signOut: "साइन आउट",
     signOutConfirmTitle: "साइन आउट करें?",
     signOutConfirmDescription: "वापस साइन इन करने के लिए आपको ईमेल और पासवर्ड चाहिए होगा।",
+    preferences: "प्राथमिकताएँ",
+    signIn: "साइन इन करें",
+    promoSellTitle: "पड़े हुए स्पेयर्स को पैसे में बदलें",
+    promoSellBody: "अपने स्टोर में पड़े पार्ट्स लिस्ट करें। मशीन रुकते ही पास की फ़ैक्टरियाँ उन्हें ढूँढ लेंगी।",
+    promoSellAction: "पार्ट लिस्ट करें",
   },
   home: {
     buyingAs: "%{name} के रूप में ख़रीद रहे हैं",

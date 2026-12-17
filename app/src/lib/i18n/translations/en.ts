@@ -143,6 +143,11 @@ export const en = {
     signOut: "Sign out",
     signOutConfirmTitle: "Sign out?",
     signOutConfirmDescription: "You'll need your email and password to sign back in.",
+    preferences: "Preferences",
+    signIn: "Sign in",
+    promoSellTitle: "Turn idle spares into cash",
+    promoSellBody: "List parts lying in your store. Nearby factories find them the moment a machine goes down.",
+    promoSellAction: "List a part",
   },
   home: {
     buyingAs: "Buying as %{name}",
