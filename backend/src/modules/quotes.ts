@@ -12,6 +12,7 @@ import { supplierCanSee } from "./requests";
 import { acceptQuote } from "../lib/orders";
 import { evaluateQuoteSubstitute } from "../lib/bearings";
 import { notifyOrg } from "../lib/notify";
+import { orderPlacedSms } from "../lib/sms";
 import { audit } from "../lib/audit";
 import { haversineKm } from "../lib/geo";
 import { env } from "../config/env";
@@ -239,6 +240,16 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
         body: `${order.quantity} × ${order.partSnapshot.description} — confirm it now`,
         data: { orderId: order.id },
         email: { subject: `New order ${order.code} on Spare Setu`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/orders/${order.id}`, ctaLabel: "Confirm order" },
+        sms: {
+          text: orderPlacedSms({
+            code: order.code,
+            quantity: order.quantity,
+            description: order.partSnapshot.description,
+            orderId: order.id,
+            appUrl: env.appUrl,
+          }),
+          tag: "order_placed",
+        },
       });
       await audit({ actorUserId: user.id, organizationId: biz.id, action: "order.placed", entityType: "order", entityId: order.id, ip, meta: { quoteId: params.id, totalPaise: order.totalPaise } });
       set.status = 201;

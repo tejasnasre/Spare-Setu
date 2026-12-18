@@ -7,6 +7,7 @@ import { http } from "../plugins/http";
 import { buyListing, regenerateHandoverCode, sideOf, transition } from "../lib/orders";
 import { roleAllows } from "../lib/permissions";
 import { notifyOrg } from "../lib/notify";
+import { orderPlacedSms } from "../lib/sms";
 import { audit } from "../lib/audit";
 import { env } from "../config/env";
 import { conflict, forbidden, notFound, unprocessable } from "../lib/errors";
@@ -43,6 +44,16 @@ function notifySellerOfOrder(o: OrderRow) {
     body: `${o.quantity} × ${o.partSnapshot.description} — confirm it now`,
     data: { orderId: o.id },
     email: { subject: `New order ${o.code} on Spare Setu`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/orders/${o.id}`, ctaLabel: "Confirm order" },
+    sms: {
+      text: orderPlacedSms({
+        code: o.code,
+        quantity: o.quantity,
+        description: o.partSnapshot.description,
+        orderId: o.id,
+        appUrl: env.appUrl,
+      }),
+      tag: "order_placed",
+    },
   });
 }
 

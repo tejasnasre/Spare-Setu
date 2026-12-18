@@ -12,8 +12,8 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 | V2 — Snap and Speak AI | 11 | 0 | 0 | 11 |
 | V3 — Inventory and Smart Match | 12 | 0 | 0 | 12 |
 | V4 — Substitute Finder | 9 | 0 | 0 | 9 |
-| Later (pitch slide) | 1 | 1 | 3 | 5 |
-| **Total** | **51** | **8** | **12** | **71** |
+| Later (pitch slide) | 2 | 1 | 2 | 5 |
+| **Total** | **52** | **8** | **11** | **71** |
 
 **Bottom line:** the V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, and V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done. What remains is the Later items.
 
@@ -135,7 +135,7 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 
 ## Later (pitch slide only)
 
-- [ ] ⬜ WhatsApp or SMS alerts for suppliers without the app
+- [x] ✅ WhatsApp or SMS alerts for suppliers without the app — `notifyOrg()` sends a Brevo transactional SMS to the business contact phone when no member has a registered push token; wired to request alert waves (new/line-down) and orders placed (`backend/src/lib/sms.ts`, `docs/notifications.md`)
 - [ ] ⬜ Delivery rider booking and live tracking — only an `out_for_delivery` order status exists
 - [x] ✅ Verified businesses and ratings — built early: KYB verification workflow + order reviews and rating averages
 - [ ] 🟡 Payments — offline payment status is recorded on orders; no payment gateway
@@ -172,7 +172,6 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 
 All V1–V4 features are complete. Remaining are the Later pitch-slide items:
 
-1. **WhatsApp or SMS alerts for suppliers without the app** — SMS helper (`backend/src/lib/sms.ts`, Brevo) is ready to use as fallback when a supplier has no push token.
-2. **Delivery rider booking and live tracking** — tokenized public tracking page and app booking flow.
-3. **Online payment gateway** — env-gated provider with signature verification.
-4. **Stock recommendations** — predict which spares a factory should keep based on requests/orders.
+1. **Delivery rider booking and live tracking** — tokenized public tracking page and app booking flow.
+2. **Online payment gateway** — env-gated provider with signature verification.
+3. **Stock recommendations** — predict which spares a factory should keep based on requests/orders.

@@ -29,6 +29,7 @@ import { evaluateQuoteSubstitute } from "../lib/bearings";
 import { distanceKmSql, haversineKm } from "../lib/geo";
 import { shortCode } from "../lib/ids";
 import { notifyOrg } from "../lib/notify";
+import { requestAlertSms } from "../lib/sms";
 import { signedUrl } from "../lib/imagekit";
 import { audit } from "../lib/audit";
 import { env } from "../config/env";
@@ -120,6 +121,19 @@ function notifyWave(req: Req, inserted: { organizationId: string; reason: string
         email: lineDown
           ? { subject: `Line-down request near you: ${req.title}`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/incoming/${req.id}`, ctaLabel: "Send a quote" }
           : undefined,
+        sms: {
+          text: requestAlertSms({
+            code: req.code,
+            title: req.title,
+            quantity: req.quantity,
+            unit: req.unit,
+            urgency: req.urgency,
+            stockMatch: r.reason === "stock_match",
+            requestId: req.id,
+            appUrl: env.appUrl,
+          }),
+          tag: lineDown ? "request_line_down" : "request_new",
+        },
       }),
     ),
   ).then((rs) => rs.forEach((r) => r.status === "rejected" && log.warn("notify.failed", { err: String(r.reason) })));
