@@ -2,7 +2,8 @@
  * End-to-end marketplace flow against a real Postgres (docker-compose.dev.yml).
  * Skipped unless E2E=1. Run: E2E=1 bun test tests/e2e.test.ts
  */
-import { beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { createHmac } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { makeGstin } from "./unit.test";
 
@@ -10,22 +11,54 @@ const enabled = process.env.E2E === "1";
 const d = enabled ? describe : describe.skip;
 
 d("buyer finds a part, supplier quotes, order completes", async () => {
+  // Local mock Razorpay API so the online-payment flow runs without live keys.
+  let mockOrderSeq = 0;
+  const mockRazorpay = enabled
+    ? Bun.serve({
+        port: 0,
+        async fetch(req) {
+          const url = new URL(req.url);
+          if (req.method === "POST" && url.pathname === "/v1/orders") {
+            const body = (await req.json()) as { amount: number; currency: string; receipt: string };
+            return Response.json({
+              id: `order_e2e${++mockOrderSeq}`,
+              amount: body.amount,
+              currency: body.currency || "INR",
+              receipt: body.receipt,
+              status: "created",
+            });
+          }
+          return new Response("not found", { status: 404 });
+        },
+      })
+    : null;
+  if (mockRazorpay) {
+    process.env.RAZORPAY_KEY_ID = "rzp_test_e2e_key";
+    process.env.RAZORPAY_KEY_SECRET = "e2e_razorpay_key_secret";
+    process.env.RAZORPAY_WEBHOOK_SECRET = "e2e_razorpay_webhook_secret";
+    process.env.RAZORPAY_API_BASE_URL = `http://127.0.0.1:${mockRazorpay.port}`;
+  }
+  afterAll(() => {
+    mockRazorpay?.stop(true);
+  });
+
   const { app } = await import("../src/index");
   const { db } = await import("../src/db");
   const S = await import("../src/db/schema");
   const run = Date.now().toString(36);
 
-  const call = async (method: string, path: string, opts: { cookie?: string; org?: string; body?: unknown } = {}) => {
+  const call = async (method: string, path: string, opts: { cookie?: string; org?: string; body?: unknown; raw?: string; headers?: Record<string, string> } = {}) => {
     const res = await app.handle(
       new Request(`http://localhost${path}`, {
         method,
         headers: {
-          "content-type": "application/json",
+          ...(opts.raw === undefined ? { "content-type": "application/json" } : {}),
           origin: "http://localhost:3000",
           ...(opts.cookie ? { cookie: opts.cookie } : {}),
           ...(opts.org ? { "x-organization-id": opts.org } : {}),
+          ...(opts.headers ?? {}),
         },
-        body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        body: opts.raw !== undefined ? opts.raw : opts.body === undefined ? undefined : JSON.stringify(opts.body),
       }),
     );
     const text = await res.text();
@@ -326,6 +359,98 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     expect(det.json.counterparty.phone).toBe("+919876543210");
     const [req] = await db.select().from(S.partRequest).where(eq(S.partRequest.id, requestId));
     expect(req!.status).toBe("fulfilled");
+  });
+
+  test("online payment: env-gated Razorpay order, signature verification and signed webhook", async () => {
+    const buyerDet = await call("GET", `/v1/orders/${orderId}`, { cookie: buyer.cookie, org: buyerOrg });
+    expect(buyerDet.json.order.paymentStatus).toBe("unpaid");
+    expect(buyerDet.json.onlinePaymentsEnabled).toBe(true);
+
+    // Only the buyer side can start a payment.
+    const sellerPay = await call("POST", `/v1/orders/${orderId}/payments`, { cookie: dealer.cookie, org: dealerOrg, body: {} });
+    expect(sellerPay.status).toBe(403);
+
+    const pay1 = await call("POST", `/v1/orders/${orderId}/payments`, { cookie: buyer.cookie, org: buyerOrg, body: {} });
+    expect(pay1.status).toBe(201);
+    expect(pay1.json.amountPaise).toBe(118000);
+    expect(pay1.json.currency).toBe("INR");
+    expect(pay1.json.status).toBe("created");
+    expect(pay1.json.providerOrderId).toMatch(/^order_e2e/);
+    expect(pay1.json.checkoutUrl).toContain("/pay/");
+    expect(pay1.json.payToken).toBeUndefined();
+    const token1 = String(pay1.json.checkoutUrl).split("/pay/")[1]!;
+    expect(token1).toHaveLength(32);
+
+    // Hosted checkout page renders without auth; repeated create reuses the open attempt.
+    const page1 = await call("GET", `/pay/${token1}`);
+    expect(page1.status).toBe(200);
+    expect(page1.headers.get("content-type")).toContain("text/html");
+    expect(String(page1.json)).toContain(buyerDet.json.order.code);
+    expect(String(page1.json)).toContain("Razorpay");
+    const pay1Again = await call("POST", `/v1/orders/${orderId}/payments`, { cookie: buyer.cookie, org: buyerOrg, body: {} });
+    expect(pay1Again.status).toBe(200);
+    expect(pay1Again.json.providerOrderId).toBe(pay1.json.providerOrderId);
+    expect((await call("GET", "/pay/not-a-real-token-000000000000")).status).toBe(404);
+
+    // Failed attempt via signed webhook; bad webhook signature is rejected.
+    const failedRaw = JSON.stringify({
+      event: "payment.failed",
+      payload: { payment: { entity: { id: "pay_failed1", order_id: pay1.json.providerOrderId, error_description: "Insufficient funds" } } },
+    });
+    const failedSig = createHmac("sha256", "e2e_razorpay_webhook_secret").update(failedRaw).digest("hex");
+    const badHook = await call("POST", "/v1/payments/webhook/razorpay", { raw: failedRaw, headers: { "x-razorpay-signature": "0".repeat(64) } });
+    expect(badHook.status).toBe(422);
+    const failedHook = await call("POST", "/v1/payments/webhook/razorpay", { raw: failedRaw, headers: { "x-razorpay-signature": failedSig } });
+    expect(failedHook.status).toBe(200);
+    expect(failedHook.json).toMatchObject({ ok: true, event: "payment.failed", status: "failed" });
+
+    // A failed attempt is not reused: a new payment creates a fresh Razorpay order.
+    const pay2 = await call("POST", `/v1/orders/${orderId}/payments`, { cookie: buyer.cookie, org: buyerOrg, body: {} });
+    expect(pay2.status).toBe(201);
+    expect(pay2.json.providerOrderId).not.toBe(pay1.json.providerOrderId);
+    const token2 = String(pay2.json.checkoutUrl).split("/pay/")[1]!;
+
+    // Checkout callback: wrong signature rejected, valid HMAC marks the order paid.
+    const badVerify = await call("POST", "/v1/payments/razorpay/verify", {
+      body: { razorpay_order_id: pay2.json.providerOrderId, razorpay_payment_id: "pay_ok123", razorpay_signature: "0".repeat(64) },
+    });
+    expect(badVerify.status).toBe(422);
+    expect(badVerify.json.error.code).toBe("INVALID_PAYMENT_SIGNATURE");
+    const goodSig = createHmac("sha256", "e2e_razorpay_key_secret").update(`${pay2.json.providerOrderId}|pay_ok123`).digest("hex");
+    const goodVerify = await call("POST", "/v1/payments/razorpay/verify", {
+      body: { razorpay_order_id: pay2.json.providerOrderId, razorpay_payment_id: "pay_ok123", razorpay_signature: goodSig },
+    });
+    expect(goodVerify.status).toBe(200);
+    expect(goodVerify.json).toMatchObject({ ok: true, paymentStatus: "paid", orderPaymentStatus: "paid", alreadyProcessed: false });
+    const repeatVerify = await call("POST", "/v1/payments/razorpay/verify", {
+      body: { razorpay_order_id: pay2.json.providerOrderId, razorpay_payment_id: "pay_ok123", razorpay_signature: goodSig },
+    });
+    expect(repeatVerify.status).toBe(200);
+    expect(repeatVerify.json.alreadyProcessed).toBe(true);
+    expect((await call("POST", `/v1/orders/${orderId}/payments`, { cookie: buyer.cookie, org: buyerOrg, body: {} })).status).toBe(409);
+
+    const paidDet = await call("GET", `/v1/orders/${orderId}`, { cookie: buyer.cookie, org: buyerOrg });
+    expect(paidDet.json.order.paymentStatus).toBe("paid");
+    expect(paidDet.json.events.some((e: any) => String(e.note ?? "").includes("Paid online via razorpay (pay_ok123)"))).toBe(true);
+    const paidPage = await call("GET", `/pay/${token2}`);
+    expect(paidPage.status).toBe(200);
+    expect(String(paidPage.json)).toContain("Payment received");
+
+    // Signed webhook for the same capture is idempotent; amount mismatch is refused.
+    const capturedRaw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_ok123", order_id: pay2.json.providerOrderId, amount: 118000, method: "upi" } } },
+    });
+    const capturedSig = createHmac("sha256", "e2e_razorpay_webhook_secret").update(capturedRaw).digest("hex");
+    const capturedHook = await call("POST", "/v1/payments/webhook/razorpay", { raw: capturedRaw, headers: { "x-razorpay-signature": capturedSig } });
+    expect(capturedHook.status).toBe(200);
+    expect(capturedHook.json).toMatchObject({ ok: true, event: "payment.captured", paymentStatus: "paid", alreadyProcessed: true });
+    const mismatchRaw = JSON.stringify({
+      event: "payment.captured",
+      payload: { payment: { entity: { id: "pay_ok123", order_id: pay2.json.providerOrderId, amount: 1, method: "upi" } } },
+    });
+    const mismatchSig = createHmac("sha256", "e2e_razorpay_webhook_secret").update(mismatchRaw).digest("hex");
+    expect((await call("POST", "/v1/payments/webhook/razorpay", { raw: mismatchRaw, headers: { "x-razorpay-signature": mismatchSig } })).status).toBe(422);
   });
 
   test("review updates seller reputation; one review per side", async () => {

@@ -58,6 +58,20 @@ export const env = {
     geminiBaseUrl: optional("GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, ""),
     timeoutMs: Number(optional("AI_TIMEOUT_MS", "25000")) || 25000,
   },
+  /**
+   * Online payment gateway (env-gated). Without RAZORPAY_KEY_ID/SECRET online
+   * payments stay disabled and orders use offline payment status only. Webhooks
+   * additionally require RAZORPAY_WEBHOOK_SECRET.
+   */
+  payments: {
+    razorpay: {
+      keyId: optional("RAZORPAY_KEY_ID"),
+      keySecret: optional("RAZORPAY_KEY_SECRET"),
+      webhookSecret: optional("RAZORPAY_WEBHOOK_SECRET"),
+      apiBaseUrl: optional("RAZORPAY_API_BASE_URL", "https://api.razorpay.com").replace(/\/$/, ""),
+      timeoutMs: Number(optional("PAYMENT_TIMEOUT_MS", "15000")) || 15000,
+    },
+  },
   expo: {
     /** Optional Expo access token, required when Enhanced Push Security is enabled in the Expo dashboard. */
     accessToken: optional("EXPO_ACCESS_TOKEN"),

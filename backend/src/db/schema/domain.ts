@@ -106,6 +106,7 @@ export const orderStatus = pgEnum("order_status", [
 export const deliveryStatus = pgEnum("delivery_status", ["booked", "picked_up", "in_transit", "delivered", "cancelled"]);
 export const paymentTerms = pgEnum("payment_terms", ["advance", "cash_on_delivery", "upi_on_delivery", "credit_7", "credit_15", "credit_30"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "partially_paid", "paid"]);
+export const paymentRecordStatus = pgEnum("payment_record_status", ["created", "paid", "failed"]);
 export const disputeReason = pgEnum("dispute_reason", ["wrong_part", "damaged", "not_delivered", "counterfeit", "quantity_mismatch", "price_mismatch", "other"]);
 export const disputeStatus = pgEnum("dispute_status", ["open", "under_review", "resolved", "rejected"]);
 export const legalDocument = pgEnum("legal_document", ["terms_of_service", "privacy_policy", "seller_agreement"]);
@@ -739,6 +740,38 @@ export const deliveryEvent = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.deliveryId, t.createdAt)],
+);
+
+/**
+ * Online payment attempts against a payment gateway (Razorpay, env-gated).
+ * Offline payments (cash/UPI on delivery, credit) are still recorded on the
+ * order directly; this table only exists for gateway orders and their
+ * signature-verified captures. `pay_token` powers the hosted checkout page.
+ */
+export const payment = pgTable(
+  "payment",
+  {
+    id: id(),
+    orderId: text().notNull().references(() => order.id, { onDelete: "restrict" }),
+    provider: text().notNull().default("razorpay"),
+    providerOrderId: text().notNull().unique(),
+    providerPaymentId: text(),
+    status: paymentRecordStatus().notNull().default("created"),
+    amountPaise: money().notNull(),
+    currency: text().notNull().default("INR"),
+    payToken: text().notNull().unique(),
+    method: text(),
+    failureReason: text(),
+    verifiedAt: timestamp({ withTimezone: true }),
+    paidAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.orderId, t.createdAt),
+    index().on(t.status),
+    check("payment_amount_positive", sql`${t.amountPaise} >= 100`),
+  ],
 );
 
 export const review = pgTable(

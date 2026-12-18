@@ -9,6 +9,7 @@ import { roleAllows } from "../lib/permissions";
 import { notifyOrg } from "../lib/notify";
 import { orderPlacedSms } from "../lib/sms";
 import { presentDelivery } from "../lib/delivery";
+import { isPaymentsEnabled } from "../lib/payments";
 import { audit } from "../lib/audit";
 import { env } from "../config/env";
 import { conflict, forbidden, notFound, unprocessable } from "../lib/errors";
@@ -182,6 +183,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
         reviews,
         disputes,
         canReview: o.status === "completed" && !reviews.some((r) => r.reviewerOrganizationId === biz.id),
+        onlinePaymentsEnabled: isPaymentsEnabled(),
       };
     },
     { business: { can: { order: ["read"] } }, params: t.Object({ id: Id }) },
