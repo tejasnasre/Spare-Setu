@@ -401,6 +401,23 @@ export type Order = {
   sellerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
 };
 
+/** An online payment attempt created with the payment gateway (Razorpay). */
+export type OnlinePayment = {
+  id: string;
+  orderId: string;
+  provider: string;
+  status: "created" | "paid" | "failed";
+  amountPaise: number;
+  currency: string;
+  providerOrderId: string;
+  providerPaymentId: string | null;
+  method: string | null;
+  checkoutUrl: string;
+  verifiedAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
+};
+
 export type AppNotification = {
   id: string;
   userId?: string;

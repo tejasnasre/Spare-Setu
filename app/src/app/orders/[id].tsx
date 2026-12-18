@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, RefreshControl, Share, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Chip, ConfirmDialog, Divider, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
-import { useBookRider, useOrder, useRaiseDispute, useUpdateDeliveryLocation, useUpdateOrderStatus } from "@/lib/queries";
+import { useBookRider, useCreateOnlinePayment, useOrder, useRaiseDispute, useUpdateDeliveryLocation, useUpdateOrderStatus } from "@/lib/queries";
+import { useAppActive } from "@/lib/use-app-active";
 import { pickDocumentFromFiles, uploadMedia, type PickedFile } from "@/lib/media";
 import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
 import { ago, conditionLabel, km, num, orderStatusLabel, roleLabel, rupees, shortDate } from "@/lib/format";
@@ -28,8 +29,12 @@ export default function OrderDetail() {
   const q = useOrder(id);
   const raise = useRaiseDispute(id);
   const book = useBookRider(id);
+  const pay = useCreateOnlinePayment(id);
   const updateLocation = useUpdateDeliveryLocation(id);
   const updateStatus = useUpdateOrderStatus(id);
+  const appActive = useAppActive();
+  const wasActive = useRef(appActive);
+  const [payError, setPayError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [reason, setReason] = useState<DisputeReason>("wrong_part");
   const [description, setDescription] = useState("");
@@ -48,6 +53,13 @@ export default function OrderDetail() {
   const [handoverError, setHandoverError] = useState<string | null>(null);
   const [locationBusy, setLocationBusy] = useState<string | null>(null);
 
+  // Returning from the browser checkout: refetch so a verified payment shows up promptly.
+  useEffect(() => {
+    const becameActive = appActive && !wasActive.current;
+    wasActive.current = appActive;
+    if (becameActive) void q.refetch();
+  }, [appActive, q]);
+
   if (q.isPending)
     return (
       <Screen style={{ alignItems: "center", justifyContent: "center" }}>
@@ -62,6 +74,7 @@ export default function OrderDetail() {
     );
 
   const { order: o, counterparty, delivery } = q.data;
+  const onlinePaymentsEnabled = q.data.onlinePaymentsEnabled ?? false;
   const disputes = q.data.disputes ?? [];
   const hasOpenDispute = disputes.some((d) => d.status === "open" || d.status === "under_review");
   const canDispute = (o.status === "delivered" || o.status === "completed") && !hasOpenDispute;
@@ -70,6 +83,7 @@ export default function OrderDetail() {
   const gst = o.cgstPaise + o.sgstPaise + o.igstPaise;
   const isSeller = o.side === "seller";
   const isBuyer = o.side === "buyer";
+  const canPayOnline = isBuyer && onlinePaymentsEnabled && o.status !== "cancelled" && o.paymentStatus !== "paid";
   const activeDelivery = !!delivery && activeDeliveryStatuses.includes(delivery.status);
   const showDeliveryCard = !!delivery || (o.fulfilmentMode !== "pickup" && (o.status === "confirmed" || o.status === "out_for_delivery"));
   const canBookRider = isSeller && !delivery && (o.status === "confirmed" || o.status === "out_for_delivery");
@@ -102,6 +116,16 @@ export default function OrderDetail() {
       setNotice({ tone: "success", title: tr("delivery.riderBookedTitle"), body: tr("delivery.riderBookedBody", { name }) });
     } catch (e) {
       setRiderError(e instanceof Error ? e.message : tr("delivery.couldntBook"));
+    }
+  }
+
+  async function startOnlinePayment() {
+    setPayError(null);
+    try {
+      const attempt = await pay.mutateAsync();
+      await Linking.openURL(attempt.checkoutUrl);
+    } catch (e) {
+      setPayError(e instanceof Error ? e.message : tr("orderDetail.couldntStartPayment"));
     }
   }
 
@@ -428,6 +452,23 @@ export default function OrderDetail() {
         <Text variant="caption" color="muted">
           {tr("orderDetail.paymentLine", { status: o.paymentStatus, mode: o.fulfilmentMode === "pickup" ? tr("orderDetail.pickup") : tr("orderDetail.deliveryMode") })}
         </Text>
+        {canPayOnline ? (
+          <View style={{ gap: t.spacing.xs }}>
+            <Button
+              title={tr("orderDetail.payOnline", { amount: rupees(o.totalPaise) })}
+              loading={pay.isPending}
+              onPress={() => void startOnlinePayment()}
+            />
+            <Text variant="caption" color="muted">
+              {tr("orderDetail.payOnlineHint")}
+            </Text>
+            {payError ? (
+              <Notice tone="destructive" title={tr("orderDetail.couldntStartPayment")}>
+                {payError}
+              </Notice>
+            ) : null}
+          </View>
+        ) : null}
       </Card>
 
       {disputes.length > 0 && (

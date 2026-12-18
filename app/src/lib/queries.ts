@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Delivery, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, SubstitutesResult, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Delivery, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, OnlinePayment, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, SubstitutesResult, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -359,6 +359,7 @@ export const useOrder = (id: string) =>
         delivery?: Delivery | null;
         events?: { id: string; status: string; note: string | null; createdAt: string }[];
         disputes?: Dispute[];
+        onlinePaymentsEnabled?: boolean;
       }>(`/v1/orders/${id}`),
     // Live tracking: refresh every 15s while a delivery is being fulfilled.
     refetchInterval: (q) => {
@@ -391,6 +392,17 @@ export function useUpdateDeliveryLocation(orderId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.order(orderId) });
       qc.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+/** Buyer starts (or resumes) an online payment attempt; open `checkoutUrl` in the browser. */
+export function useCreateOnlinePayment(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<OnlinePayment>(`/v1/orders/${orderId}/payments`, { body: {} }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
     },
   });
 }
