@@ -176,6 +176,11 @@ function BuyerRequestDetail({
         <Text variant="caption" color="muted">
           {tr("requestDetail.postedLine", { code: r.code, ago: ago(r.createdAt), radius: num(currentRadius) })}
         </Text>
+        {open && (r.recipientsCount ?? 0) > 0 ? (
+          <Text variant="caption" color="muted">
+            {tr((r.recipientsCount ?? 0) === 1 ? "requestDetail.waveLine_one" : "requestDetail.waveLine_other", { count: num(r.recipientsCount ?? 0) })}
+          </Text>
+        ) : null}
         {r.neededBy ? (
           <Text variant="caption" color="muted">
             {tr("requestDetail.neededBy", { date: shortDate(r.neededBy) })}

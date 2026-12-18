@@ -653,6 +653,8 @@ export const hi: Translations = {
     viewOrder: "ऑर्डर देखें →",
     postedLine: "%{code} · %{ago} पोस्ट किया · %{radius} किमी खोजा जा रहा है",
     postedLineSupplier: "%{code} · %{ago} पोस्ट किया",
+    waveLine_one: "अब तक %{count} विक्रेता को अलर्ट भेजा गया — सबसे सही पहले, कोई जवाब न दे तो और विक्रेता अपने आप जुड़ेंगे।",
+    waveLine_other: "अब तक %{count} विक्रेताओं को अलर्ट भेजा गया — सबसे सही पहले, कोई जवाब न दे तो और विक्रेता अपने आप जुड़ेंगे।",
     neededBy: "आवश्यक तिथि: %{date}",
     expires: "समाप्ति %{date}",
     closedStatus: "बंद %{status}",

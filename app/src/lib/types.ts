@@ -125,6 +125,10 @@ export type PartRequest = {
   urgency: "line_down" | "urgent" | "planned";
   status: string;
   quotesCount: number;
+  recipientsCount?: number;
+  /** Smart Match alert waves sent so far (wave 1 = five best suppliers first). */
+  waveCount?: number;
+  lastWaveAt?: string;
   createdAt: string;
   expiresAt: string;
   description?: string | null;

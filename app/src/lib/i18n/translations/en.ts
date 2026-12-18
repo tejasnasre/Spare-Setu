@@ -657,6 +657,8 @@ export const en = {
     viewOrder: "View order →",
     postedLine: "%{code} · posted %{ago} · searching %{radius} km",
     postedLineSupplier: "%{code} · posted %{ago}",
+    waveLine_one: "%{count} supplier alerted so far — top matches first, more added automatically if nobody replies.",
+    waveLine_other: "%{count} suppliers alerted so far — top matches first, more added automatically if nobody replies.",
     neededBy: "Needed by %{date}",
     expires: "Expires %{date}",
     closedStatus: "Closed %{status}",
