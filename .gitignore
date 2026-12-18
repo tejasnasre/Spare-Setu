@@ -13,3 +13,11 @@ docs/inspiration/edukaan/
 # Firebase / secret keys
 app/google-services.json
 **/*firebase-adminsdk-*.json
+
+# Python / DataBridge
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+DataBridge/data/
+DataBridge/logs/
