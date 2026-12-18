@@ -12,10 +12,10 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 | V2 — Snap and Speak AI | 11 | 0 | 0 | 11 |
 | V3 — Inventory and Smart Match | 12 | 0 | 0 | 12 |
 | V4 — Substitute Finder | 9 | 0 | 0 | 9 |
-| Later (pitch slide) | 3 | 1 | 1 | 5 |
-| **Total** | **53** | **8** | **10** | **71** |
+| Later (pitch slide) | 4 | 0 | 1 | 5 |
+| **Total** | **54** | **8** | **10** | **71** |
 
-**Bottom line:** the V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done, and Later now has SMS fallback and delivery rider booking + live tracking. What remains is the Later items: online payment gateway and stock recommendations.
+**Bottom line:** the V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done, and Later now has SMS fallback, delivery rider booking + live tracking, and env-gated Razorpay online payments. What remains is the Later item: predicting which spares a factory should keep in stock.
 
 ---
 
@@ -138,7 +138,7 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 - [x] ✅ WhatsApp or SMS alerts for suppliers without the app — `notifyOrg()` sends a Brevo transactional SMS to the business contact phone when no member has a registered push token; wired to request alert waves (new/line-down) and orders placed (`backend/src/lib/sms.ts`, `docs/notifications.md`)
 - [x] ✅ Delivery rider booking and live tracking — seller books rider (moves confirmed order to `out_for_delivery`), rider shares browser geolocation from tokenized `/track/:token` page, buyer/seller see rider details, live location, distance, timeline and Maps/share links; app order detail has booking/lifecycle dialogs and auto-refresh (`backend/src/lib/delivery.ts`, `backend/src/modules/delivery.ts`, `docs/delivery-tracking.md`)
 - [x] ✅ Verified businesses and ratings — built early: KYB verification workflow + order reviews and rating averages
-- [ ] 🟡 Payments — offline payment status is recorded on orders; no payment gateway
+- [x] ✅ Payments — env-gated Razorpay gateway: buyer starts an online payment on order detail (checkout URL opened in browser), hosted `/pay/:token` checkout page, HMAC-verified checkout callback and signed webhooks mark the order paid idempotently; offline payment status recording remains for cash/credit (`backend/src/lib/payments.ts`, `backend/src/modules/payments.ts`, `docs/payments.md`)
 - [ ] ⬜ Predicting which spares a factory should keep in stock
 
 ---
@@ -170,7 +170,6 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 
 ## What to build next
 
-All V1–V4 features are complete. Remaining are the Later pitch-slide items:
+All V1–V4 features are complete, and Later has only one pitch-slide item left:
 
-1. **Online payment gateway** — env-gated provider with signature verification.
-2. **Stock recommendations** — predict which spares a factory should keep based on requests/orders.
+1. **Stock recommendations** — predict which spares a factory should keep based on requests/orders.

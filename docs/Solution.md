@@ -135,7 +135,7 @@ Trust: `legal_acceptance` · `report` · `audit_log` · `media_asset` · `rate_l
 |---|---|
 | **Next** | Realtime via WebSocket/SSE (quote arrives, order status). Saved "part alerts" (notify me when listed). WhatsApp notifications (Business API). Hindi/Marathi copy. Rider marketplace integrations on top of the in-app rider booking + live tracking (`docs/delivery-tracking.md`). |
 | **AI/ML** | **Photo → part identification** (vision model reads nameplates and bearing markings). **Voice request** in Hindi/Marathi turned into a structured request. LLM cleanup of messy CSV and Tally exports. Learned ranking (who actually wins and fulfils). Equivalent-part suggestions from spec similarity (`part.specs`). Supplier response-likelihood prediction to route line-down requests to people who answer. |
-| **Trust** | Live GSTIN lookup through a GSP API (registration status, legal name match). Penny-drop bank verification. Escrow / UPI payments through a payment aggregator. Counterfeit reporting with brand partners. |
+| **Trust** | Live GSTIN lookup through a GSP API (registration status, legal name match). Penny-drop bank verification. Env-gated Razorpay online payments with hosted checkout, HMAC-verified callbacks and webhooks (`docs/payments.md`). Counterfeit reporting with brand partners. |
 | **Scale** | PostGIS for geo. Read replicas. Moving jobs to a queue (e.g. BullMQ on Redis). Per-area sharding of the matching cache. |
 
 ## 9. Running it
