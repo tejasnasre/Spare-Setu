@@ -30,6 +30,11 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
     db = LocalDatabase(db_path)
     win = MainWindow(db)
 
+    # Sidebar navigation icons are populated
+    assert not win.nav_inventory_btn.icon().isNull()
+    assert not win.nav_mapping_btn.icon().isNull()
+    assert not win.nav_settings_btn.icon().isNull()
+
     # Sidebar mapping before loading a file shows empty state
     win.nav_mapping_btn.click()
     assert win.stack.currentWidget() is win.mapping_screen
@@ -41,11 +46,21 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
     assert not win.toast_label.isHidden()
     assert "coming soon" in win.toast_label.text().lower()
 
+    # Clicking Settings opens SettingsWidget
+    win.nav_settings_btn.click()
+    assert win.stack.currentWidget() is win.settings_screen
+    assert win.breadcrumb_current.text() == "Settings"
+
     # Return to Inventory sync and load workbook
     win.nav_inventory_btn.click()
     assert win.stack.currentWidget() is win.import_screen
     assert win.breadcrumb_current.text() == "Inventory sync"
     assert win.import_screen.load_file(str(wb_path)) is True
+    assert win.import_screen.rescan_button.isEnabled() is True
+
+    # Rescan workbook logs a new scan event
+    win.import_screen.rescan_button.click()
+    assert win.import_screen.activity_table.rowCount() == 2
 
     # Verify live metrics and Activity log vs Sheet preview tabs
     assert win.import_screen.metric_rows_val.text() == "2"
@@ -53,9 +68,9 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
     assert win.import_screen.metric_mapped_val.text() == "3 / 14"
     assert win.import_screen.metric_attention_val.text() == "1"  # ambiguous Rate
 
-    assert win.import_screen.activity_table.rowCount() >= 1
+    assert win.import_screen.activity_table.rowCount() >= 2
     win.import_screen.set_activity_filter("warning")
-    assert win.import_screen.activity_table.rowCount() == 1
+    assert win.import_screen.activity_table.rowCount() == 2
     win.import_screen.set_activity_filter("success")
     assert win.import_screen.activity_table.rowCount() == 0
     win.import_screen.set_activity_filter("all")

@@ -42,6 +42,8 @@ from database.models import (
     NormalizedRowResult,
     SheetPreview,
 )
+from desktop.icons import make_svg_icon
+from desktop.theme import apply_card_shadow
 
 logger = logging.getLogger("databridge.ui.column_mapping")
 
@@ -190,6 +192,7 @@ class ColumnMappingWidget(QWidget):
         empty_layout.setContentsMargins(28, 22, 28, 28)
         empty_card = QFrame()
         empty_card.setObjectName("Card")
+        apply_card_shadow(empty_card)
         ec_layout = QVBoxLayout(empty_card)
         ec_layout.setContentsMargins(28, 36, 28, 36)
         ec_layout.setSpacing(10)
@@ -204,6 +207,7 @@ class ColumnMappingWidget(QWidget):
         ec_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         go_btn = QPushButton("Go to Inventory sync")
         go_btn.setObjectName("PrimaryButton")
+        go_btn.setIcon(make_svg_icon("sync", "#000000", 14))
         go_btn.clicked.connect(self.back_requested.emit)
         ec_layout.addWidget(ec_title)
         ec_layout.addWidget(ec_sub)
@@ -234,6 +238,7 @@ class ColumnMappingWidget(QWidget):
         self.mode_badge = QLabel("Auto-Suggested")
         self.mode_badge.setObjectName("InfoPill")
         self.reset_button = QPushButton("Reset to Auto-Suggestions")
+        self.reset_button.setIcon(make_svg_icon("reset", "#171717", 14))
         self.reset_button.clicked.connect(self._on_reset_clicked)
         header_row.addWidget(self.mode_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         header_row.addWidget(self.reset_button, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -261,6 +266,7 @@ class ColumnMappingWidget(QWidget):
         # Mapping Table Card
         table_card = QFrame()
         table_card.setObjectName("Card")
+        apply_card_shadow(table_card)
         tc_layout = QVBoxLayout(table_card)
         tc_layout.setContentsMargins(0, 0, 0, 0)
         tc_layout.setSpacing(0)
@@ -298,16 +304,20 @@ class ColumnMappingWidget(QWidget):
         footer.setSpacing(10)
 
         self.back_button = QPushButton("Back")
+        self.back_button.setIcon(make_svg_icon("arrow_left", "#171717", 14))
         self.back_button.clicked.connect(self.back_requested.emit)
 
         self.preview_button = QPushButton("Preview Data")
+        self.preview_button.setIcon(make_svg_icon("eye", "#171717", 14))
         self.preview_button.clicked.connect(self._on_preview_clicked)
 
         self.save_button = QPushButton("Save Mapping")
+        self.save_button.setIcon(make_svg_icon("save", "#171717", 14))
         self.save_button.clicked.connect(self._on_save_clicked)
 
         self.continue_button = QPushButton("Continue to Product Matching")
         self.continue_button.setObjectName("PrimaryButton")
+        self.continue_button.setIcon(make_svg_icon("arrow_right", "#000000", 14))
         self.continue_button.clicked.connect(self._on_continue_clicked)
 
         footer.addWidget(self.back_button)

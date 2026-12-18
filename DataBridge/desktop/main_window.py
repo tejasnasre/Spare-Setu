@@ -1,4 +1,4 @@
-"""Main application window with pure-light Amber Minimal sidebar, topbar, and toast."""
+"""Main application window with SVG icons, high-contrast Amber Minimal sidebar, and toast."""
 
 from __future__ import annotations
 
@@ -27,7 +27,9 @@ from database.models import (
 )
 from desktop.column_mapping import ColumnMappingWidget
 from desktop.excel_import import ExcelImportWidget
-from desktop.theme import APP_STYLESHEET
+from desktop.icons import make_svg_icon, make_svg_pixmap
+from desktop.settings_view import SettingsWidget
+from desktop.theme import APP_STYLESHEET, apply_card_shadow
 
 
 class Phase3PlaceholderWidget(QWidget):
@@ -39,7 +41,7 @@ class Phase3PlaceholderWidget(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(28, 22, 28, 24)
+        outer.setContentsMargins(24, 20, 24, 24)
         outer.setSpacing(14)
 
         title = QLabel("Product matching — Phase 3 ready")
@@ -58,6 +60,7 @@ class Phase3PlaceholderWidget(QWidget):
 
         table_card = QFrame()
         table_card.setObjectName("Card")
+        apply_card_shadow(table_card)
         tc_layout = QVBoxLayout(table_card)
         tc_layout.setContentsMargins(0, 0, 0, 0)
 
@@ -72,9 +75,11 @@ class Phase3PlaceholderWidget(QWidget):
 
         actions = QHBoxLayout()
         back_btn = QPushButton("Back to Column Mapping")
+        back_btn.setIcon(make_svg_icon("arrow_left", "#171717", 14))
         back_btn.clicked.connect(self.back_to_mapping_requested.emit)
         another_btn = QPushButton("Back to Inventory sync")
         another_btn.setObjectName("PrimaryButton")
+        another_btn.setIcon(make_svg_icon("sync", "#000000", 14))
         another_btn.clicked.connect(self.import_another_requested.emit)
         actions.addWidget(back_btn)
         actions.addStretch(1)
@@ -142,10 +147,12 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.import_screen = ExcelImportWidget(self._db)
         self.mapping_screen = ColumnMappingWidget(self._db)
+        self.settings_screen = SettingsWidget(self._db)
         self.phase3_screen = Phase3PlaceholderWidget()
 
         self.stack.addWidget(self.import_screen)
         self.stack.addWidget(self.mapping_screen)
+        self.stack.addWidget(self.settings_screen)
         self.stack.addWidget(self.phase3_screen)
         main_layout.addWidget(self.stack, 1)
 
@@ -168,6 +175,10 @@ class MainWindow(QMainWindow):
         self.mapping_screen.continue_to_matching_requested.connect(self._go_to_phase3)
         self.mapping_screen.mapping_saved.connect(self._on_mapping_saved)
         self.mapping_screen.toast_requested.connect(self.show_toast)
+        self.settings_screen.activity_cleared.connect(
+            self.import_screen.refresh_activity_log
+        )
+        self.settings_screen.toast_requested.connect(self.show_toast)
         self.phase3_screen.back_to_mapping_requested.connect(
             self._open_mapping_from_nav
         )
@@ -181,17 +192,18 @@ class MainWindow(QMainWindow):
         sidebar.setObjectName("Sidebar")
         sidebar.setFixedWidth(238)
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(14, 22, 14, 16)
+        layout.setContentsMargins(14, 20, 14, 16)
         layout.setSpacing(6)
 
         # Brand
         brand_row = QHBoxLayout()
         brand_row.setContentsMargins(6, 0, 6, 14)
         brand_row.setSpacing(10)
-        mark = QLabel("DB")
+        mark = QLabel()
         mark.setObjectName("BrandMark")
-        mark.setFixedSize(31, 31)
+        mark.setFixedSize(32, 32)
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark.setPixmap(make_svg_pixmap("brand", "#000000", 17))
         brand_title = QLabel("DataBridge")
         brand_title.setObjectName("BrandTitle")
         brand_row.addWidget(mark)
@@ -208,18 +220,18 @@ class MainWindow(QMainWindow):
         ws_cap = QLabel("WORKSPACE")
         ws_cap.setObjectName("WorkspaceCaption")
         ws_name = QLabel("Spare Setu · Local")
-        ws_name.setStyleSheet("font-size: 12px; font-weight: 700; color: #262626;")
+        ws_name.setStyleSheet("font-size: 12px; font-weight: 700; color: #171717;")
         ws_layout.addWidget(ws_cap)
         ws_layout.addWidget(ws_name)
         layout.addWidget(ws_box)
-        layout.addSpacing(14)
+        layout.addSpacing(12)
 
         # WORKSPACE Nav
         lbl_ws = QLabel("WORKSPACE")
         lbl_ws.setObjectName("NavSectionLabel")
         layout.addWidget(lbl_ws)
 
-        self.nav_inventory_btn = QPushButton("≡   Inventory sync")
+        self.nav_inventory_btn = QPushButton("  Inventory sync")
         self.nav_inventory_btn.setObjectName("NavButton")
         self.nav_inventory_btn.clicked.connect(self._go_to_import)
         layout.addWidget(self.nav_inventory_btn)
@@ -229,7 +241,7 @@ class MainWindow(QMainWindow):
         orders_layout = QHBoxLayout(orders_wrap)
         orders_layout.setContentsMargins(0, 0, 4, 0)
         orders_layout.setSpacing(4)
-        self.nav_orders_btn = QPushButton("•   Orders")
+        self.nav_orders_btn = QPushButton("  Orders")
         self.nav_orders_btn.setObjectName("NavButton")
         self.nav_orders_btn.clicked.connect(
             lambda: self.show_toast("Orders module is coming soon")
@@ -240,23 +252,21 @@ class MainWindow(QMainWindow):
         orders_layout.addWidget(soon_badge)
         layout.addWidget(orders_wrap)
 
-        layout.addSpacing(18)
+        layout.addSpacing(16)
 
         # MANAGE Nav
         lbl_manage = QLabel("MANAGE")
         lbl_manage.setObjectName("NavSectionLabel")
         layout.addWidget(lbl_manage)
 
-        self.nav_mapping_btn = QPushButton("›   Column mapping")
+        self.nav_mapping_btn = QPushButton("  Column mapping")
         self.nav_mapping_btn.setObjectName("NavButton")
         self.nav_mapping_btn.clicked.connect(self._open_mapping_from_nav)
         layout.addWidget(self.nav_mapping_btn)
 
-        self.nav_settings_btn = QPushButton("◦   Settings")
+        self.nav_settings_btn = QPushButton("  Settings")
         self.nav_settings_btn.setObjectName("NavButton")
-        self.nav_settings_btn.clicked.connect(
-            lambda: self.show_toast("Sync settings will be available in a future phase")
-        )
+        self.nav_settings_btn.clicked.connect(self._go_to_settings)
         layout.addWidget(self.nav_settings_btn)
 
         layout.addStretch(1)
@@ -274,7 +284,7 @@ class MainWindow(QMainWindow):
         user_info = QVBoxLayout()
         user_info.setSpacing(1)
         user_name = QLabel("Store Operator")
-        user_name.setStyleSheet("font-size: 12px; font-weight: 700; color: #262626;")
+        user_name.setStyleSheet("font-size: 12px; font-weight: 700; color: #171717;")
         user_role = QLabel("Local desktop sync")
         user_role.setObjectName("MutedText")
         user_info.addWidget(user_name)
@@ -290,7 +300,7 @@ class MainWindow(QMainWindow):
         topbar.setObjectName("Topbar")
         topbar.setFixedHeight(54)
         layout = QHBoxLayout(topbar)
-        layout.setContentsMargins(28, 8, 28, 8)
+        layout.setContentsMargins(24, 8, 24, 8)
         layout.setSpacing(10)
 
         crumb_root = QLabel("Workspace")
@@ -300,8 +310,9 @@ class MainWindow(QMainWindow):
         self.breadcrumb_current = QLabel("Inventory sync")
         self.breadcrumb_current.setObjectName("BreadcrumbCurrent")
 
-        self.notif_button = QPushButton("i")
+        self.notif_button = QPushButton()
         self.notif_button.setObjectName("IconButton")
+        self.notif_button.setIcon(make_svg_icon("bell", "#374151", 16))
         self.notif_button.setFixedSize(34, 34)
         self.notif_button.setToolTip("Notifications")
         self.notif_button.clicked.connect(
@@ -322,27 +333,34 @@ class MainWindow(QMainWindow):
         return topbar
 
     def _set_active_nav(self, active_key: str) -> None:
-        nav_items = {
-            "inventory": (self.nav_inventory_btn, "Inventory sync"),
-            "mapping": (self.nav_mapping_btn, "Column mapping"),
-            "phase3": (self.nav_mapping_btn, "Product matching (Phase 3)"),
+        nav_specs = {
+            "inventory": (self.nav_inventory_btn, "sync", "Inventory sync"),
+            "orders": (self.nav_orders_btn, "orders", "Orders"),
+            "mapping": (self.nav_mapping_btn, "mapping", "Column mapping"),
+            "settings": (self.nav_settings_btn, "settings", "Settings"),
+            "phase3": (self.nav_mapping_btn, "mapping", "Product matching (Phase 3)"),
         }
-        for btn in (
-            self.nav_inventory_btn,
-            self.nav_orders_btn,
-            self.nav_mapping_btn,
-            self.nav_settings_btn,
-        ):
-            btn.setProperty("active", False)
+        icon_map = [
+            (self.nav_inventory_btn, "sync"),
+            (self.nav_orders_btn, "orders"),
+            (self.nav_mapping_btn, "mapping"),
+            (self.nav_settings_btn, "settings"),
+        ]
+        active_btn, _active_icon, crumb = nav_specs.get(
+            active_key, (self.nav_inventory_btn, "sync", "Inventory sync")
+        )
+
+        for btn, icon_name in icon_map:
+            is_active = btn is active_btn
+            btn.setProperty("active", is_active)
+            btn.setIcon(
+                make_svg_icon(
+                    icon_name, "#171717" if is_active else "#4b5563", 16
+                )
+            )
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
-        active_btn, crumb = nav_items.get(
-            active_key, (self.nav_inventory_btn, "Inventory sync")
-        )
-        active_btn.setProperty("active", True)
-        active_btn.style().unpolish(active_btn)
-        active_btn.style().polish(active_btn)
         self.breadcrumb_current.setText(crumb)
 
     def show_toast(self, message: str) -> None:
@@ -396,6 +414,11 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.import_screen)
         self._set_active_nav("inventory")
 
+    def _go_to_settings(self) -> None:
+        self.settings_screen.refresh_stats()
+        self.stack.setCurrentWidget(self.settings_screen)
+        self._set_active_nav("settings")
+
     def _on_mapping_saved(self, mapped_count: int, warning_count: int) -> None:
         self.import_screen.update_mapping_metrics(mapped_count, warning_count)
         self.import_screen.refresh_recent_sources()
@@ -403,7 +426,7 @@ class MainWindow(QMainWindow):
         self.import_screen.side_sqlite_val.setText(f"Saved ({mapped_count} fields)")
         self.import_screen.file_state_label.setText("●  Connected and mapped in SQLite")
         self.import_screen.file_state_label.setStyleSheet(
-            "font-size: 11px; font-weight: 600; color: #16865b;"
+            "font-size: 11px; font-weight: 700; color: #16865b;"
         )
         self.import_screen._set_sync_pill("success", "●  Workbook mapped")
 

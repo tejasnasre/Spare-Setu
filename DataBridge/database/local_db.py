@@ -407,3 +407,9 @@ class LocalDatabase:
                     (limit,),
                 ).fetchall()
             return [self._row_to_activity(row) for row in rows]
+
+    def clear_activity_logs(self) -> int:
+        """Delete all local activity log records and return removed row count."""
+        with self._connection(write=True) as conn:
+            cur = conn.execute("DELETE FROM activity_logs;")
+            return int(cur.rowcount)

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -34,6 +34,8 @@ from core.data_mapper import STANDARD_FIELDS, suggest_mappings
 from core.excel_reader import ExcelReaderError, list_worksheets, read_sheet_preview
 from database.local_db import LocalDatabase
 from database.models import ActivityLogRecord, InventorySourceRecord, SheetPreview
+from desktop.icons import make_svg_icon, make_svg_pixmap
+from desktop.theme import apply_card_shadow
 
 logger = logging.getLogger("databridge.ui.excel_import")
 
@@ -47,10 +49,11 @@ def _format_timestamp(iso_str: str) -> str:
 
 
 def _make_metric_card(
-    title_text: str, icon_text: str
-) -> tuple[QFrame, QLabel, QLabel, QLabel | None]:
+    title_text: str, icon_name: str, chip_object: str, icon_color: str
+) -> tuple[QFrame, QLabel, QLabel, QLabel]:
     card = QFrame()
     card.setObjectName("MetricCard")
+    apply_card_shadow(card)
     layout = QVBoxLayout(card)
     layout.setContentsMargins(16, 14, 16, 14)
     layout.setSpacing(6)
@@ -58,10 +61,11 @@ def _make_metric_card(
     top = QHBoxLayout()
     title = QLabel(title_text)
     title.setObjectName("MetricTitle")
-    icon = QLabel(icon_text)
-    icon.setObjectName("MiniIcon")
-    icon.setFixedSize(28, 28)
+    icon = QLabel()
+    icon.setObjectName(chip_object)
+    icon.setFixedSize(30, 30)
     icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    icon.setPixmap(make_svg_pixmap(icon_name, icon_color, 15))
     top.addWidget(title)
     top.addStretch(1)
     top.addWidget(icon)
@@ -75,11 +79,11 @@ def _make_metric_card(
     layout.addLayout(top)
     layout.addWidget(val)
     layout.addWidget(note)
-    return card, val, note, None
+    return card, val, note, icon
 
 
 class ExcelImportWidget(QWidget):
-    """Inventory Sync dashboard: workbook selection, activity log, sheet preview, metrics."""
+    """Inventory Sync dashboard: workbook selection, rescan, activity log, sheet preview."""
 
     continue_requested = Signal(str, object, object)
     toast_requested = Signal(str)
@@ -120,7 +124,7 @@ class ExcelImportWidget(QWidget):
         title = QLabel("Inventory sync")
         title.setObjectName("PageTitle")
         subtitle = QLabel(
-            "Select an Excel workbook, review sheet structure, and keep local mappings in sync."
+            "Connect an Excel workbook, inspect sheets, and keep local column mappings synced."
         )
         subtitle.setObjectName("PageSubtitle")
         head_left.addWidget(title)
@@ -135,7 +139,7 @@ class ExcelImportWidget(QWidget):
 
         # 2-Column Main Grid
         body_row = QHBoxLayout()
-        body_row.setSpacing(20)
+        body_row.setSpacing(18)
 
         # ---------------- LEFT COLUMN ----------------
         left_wrap = QWidget()
@@ -149,80 +153,112 @@ class ExcelImportWidget(QWidget):
         # File Card
         file_card = QFrame()
         file_card.setObjectName("FileCard")
+        apply_card_shadow(file_card)
         file_card_layout = QVBoxLayout(file_card)
-        file_card_layout.setContentsMargins(16, 14, 16, 14)
+        file_card_layout.setContentsMargins(16, 15, 16, 14)
         file_card_layout.setSpacing(12)
 
         file_top = QHBoxLayout()
         file_top.setSpacing(12)
 
-        excel_icon = QLabel("X")
+        excel_icon = QLabel()
         excel_icon.setObjectName("ExcelIcon")
-        excel_icon.setFixedSize(44, 48)
+        excel_icon.setFixedSize(46, 50)
         excel_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        excel_icon.setPixmap(make_svg_pixmap("spreadsheet", "#16804f", 24))
 
         info_col = QVBoxLayout()
         info_col.setSpacing(2)
         self.file_title_label = QLabel("No Excel workbook selected")
-        self.file_title_label.setStyleSheet("font-size: 14px; font-weight: 700; color: #262626;")
+        self.file_title_label.setStyleSheet(
+            "font-size: 14px; font-weight: 700; color: #171717;"
+        )
         self.file_title_label.setWordWrap(True)
-        self.file_meta_label = QLabel("Supports .xlsx and .xlsm workbooks (read-only scanning)")
+        self.file_meta_label = QLabel(
+            "Supports .xlsx and .xlsm workbooks (read-only scanning)"
+        )
         self.file_meta_label.setObjectName("MutedText")
         self.file_meta_label.setWordWrap(True)
         self.file_state_label = QLabel("●  Waiting for workbook")
-        self.file_state_label.setStyleSheet("font-size: 11px; font-weight: 600; color: #6b7280;")
+        self.file_state_label.setStyleSheet(
+            "font-size: 11px; font-weight: 600; color: #4b5563;"
+        )
         info_col.addWidget(self.file_title_label)
         info_col.addWidget(self.file_meta_label)
         info_col.addWidget(self.file_state_label)
 
-        actions_wrap = QWidget()
-        actions_wrap.setFixedWidth(315)
-        actions_row = QHBoxLayout(actions_wrap)
-        actions_row.setContentsMargins(0, 0, 0, 0)
-        actions_row.setSpacing(6)
-        self.preview_sheet_button = QPushButton("Preview")
+        file_top.addWidget(excel_icon)
+        file_top.addLayout(info_col, 1)
+        file_card_layout.addLayout(file_top)
+
+        actions_row = QHBoxLayout()
+        actions_row.setContentsMargins(0, 2, 0, 0)
+        actions_row.setSpacing(8)
+
+        self.preview_sheet_button = QPushButton("Preview Sheet")
+        self.preview_sheet_button.setIcon(make_svg_icon("eye", "#171717", 14))
         self.preview_sheet_button.setEnabled(False)
         self.preview_sheet_button.clicked.connect(lambda: self.switch_tab("preview"))
 
+        self.rescan_button = QPushButton("Rescan")
+        self.rescan_button.setIcon(make_svg_icon("sync", "#171717", 14))
+        self.rescan_button.setEnabled(False)
+        self.rescan_button.setToolTip("Re-read the active workbook and worksheet")
+        self.rescan_button.clicked.connect(self.rescan_current_workbook)
+
         self.browse_button = QPushButton("Select File")
+        self.browse_button.setIcon(make_svg_icon("folder", "#171717", 14))
         self.browse_button.clicked.connect(self._on_browse_clicked)
 
         self.continue_button = QPushButton("Map Columns")
         self.continue_button.setObjectName("PrimaryButton")
+        self.continue_button.setIcon(make_svg_icon("mapping", "#000000", 14))
         self.continue_button.setEnabled(False)
-        self.continue_button.setMinimumWidth(114)
         self.continue_button.clicked.connect(self._on_continue_clicked)
 
-        self.more_button = QPushButton("...")
+        self.more_button = QPushButton()
         self.more_button.setObjectName("DotsButton")
+        self.more_button.setIcon(make_svg_icon("more", "#374151", 16))
         self.more_button.setFixedSize(32, 32)
         self.more_button.setToolTip("More workbook options")
         more_menu = QMenu(self)
-        self._act_open_mapping = more_menu.addAction("Open column mapping")
+        self._act_open_mapping = more_menu.addAction(
+            make_svg_icon("mapping", "#171717", 14), "Open column mapping"
+        )
         self._act_open_mapping.triggered.connect(self._on_continue_clicked)
-        self._act_view_activity = more_menu.addAction("View activity log")
+        self._act_rescan = more_menu.addAction(
+            make_svg_icon("sync", "#171717", 14), "Rescan workbook"
+        )
+        self._act_rescan.triggered.connect(self.rescan_current_workbook)
+        self._act_view_activity = more_menu.addAction(
+            make_svg_icon("activity", "#171717", 14), "View activity log"
+        )
         self._act_view_activity.triggered.connect(lambda: self.switch_tab("activity"))
-        self._act_open_samples = more_menu.addAction("Open sample workbooks folder")
+        self._act_open_samples = more_menu.addAction(
+            make_svg_icon("spreadsheet", "#16804f", 14), "Open sample workbooks folder"
+        )
         self._act_open_samples.triggered.connect(self._open_samples_folder)
         more_menu.addSeparator()
-        self._act_clear = more_menu.addAction("Clear selected workbook")
+        self._act_clear = more_menu.addAction(
+            make_svg_icon("trash", "#dc2626", 14), "Clear selected workbook"
+        )
         self._act_clear.triggered.connect(self.clear_selection)
         self.more_button.setMenu(more_menu)
 
         actions_row.addWidget(self.preview_sheet_button)
+        actions_row.addWidget(self.rescan_button)
         actions_row.addWidget(self.browse_button)
+        actions_row.addStretch(1)
         actions_row.addWidget(self.continue_button)
         actions_row.addWidget(self.more_button)
-
-        file_top.addWidget(excel_icon)
-        file_top.addLayout(info_col, 1)
-        file_top.addWidget(actions_wrap, 0, Qt.AlignmentFlag.AlignVCenter)
-        file_card_layout.addLayout(file_top)
+        file_card_layout.addLayout(actions_row)
 
         # Divider inside file card
         divider = QFrame()
         divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setStyleSheet("color: #f3f4f6; background-color: #f3f4f6; max-height: 1px;")
+        divider.setStyleSheet(
+            "color: #e5e7eb; background-color: #e5e7eb; max-height: 1px;"
+        )
         file_card_layout.addWidget(divider)
 
         # Sheet, Header Row & Recent Source inline controls
@@ -304,24 +340,27 @@ class ExcelImportWidget(QWidget):
         # Main Card (Activity log | Sheet preview)
         main_card = QFrame()
         main_card.setObjectName("Card")
+        apply_card_shadow(main_card)
         main_card_layout = QVBoxLayout(main_card)
         main_card_layout.setContentsMargins(0, 0, 0, 0)
         main_card_layout.setSpacing(0)
 
         # Toolbar
         toolbar = QWidget()
-        toolbar.setStyleSheet("border-bottom: 1px solid #e5e7eb;")
+        toolbar.setStyleSheet("border-bottom: 1px solid #d5dbe3;")
         toolbar_layout = QHBoxLayout(toolbar)
-        toolbar_layout.setContentsMargins(16, 12, 16, 12)
+        toolbar_layout.setContentsMargins(16, 11, 16, 11)
         toolbar_layout.setSpacing(8)
 
         self.tab_activity_btn = QPushButton("Activity log")
         self.tab_activity_btn.setObjectName("ViewTabButton")
+        self.tab_activity_btn.setIcon(make_svg_icon("activity", "#171717", 14))
         self.tab_activity_btn.setProperty("selected", True)
         self.tab_activity_btn.clicked.connect(lambda: self.switch_tab("activity"))
 
         self.tab_preview_btn = QPushButton("Sheet preview")
         self.tab_preview_btn.setObjectName("ViewTabButton")
+        self.tab_preview_btn.setIcon(make_svg_icon("table", "#4b5563", 14))
         self.tab_preview_btn.setProperty("selected", False)
         self.tab_preview_btn.clicked.connect(lambda: self.switch_tab("preview"))
 
@@ -414,7 +453,7 @@ class ExcelImportWidget(QWidget):
 
         # Card footer
         card_foot = QWidget()
-        card_foot.setStyleSheet("border-top: 1px solid #e5e7eb;")
+        card_foot.setStyleSheet("border-top: 1px solid #d5dbe3;")
         foot_layout = QHBoxLayout(card_foot)
         foot_layout.setContentsMargins(16, 10, 16, 10)
         self.summary_label = QLabel("No workbook loaded.")
@@ -426,28 +465,31 @@ class ExcelImportWidget(QWidget):
 
         # ---------------- RIGHT COLUMN ----------------
         right_col = QVBoxLayout()
+        right_col.setContentsMargins(0, 0, 0, 0)
         right_col.setSpacing(12)
 
         card_rows, self.metric_rows_val, self.metric_rows_note, _ = _make_metric_card(
-            "Rows detected", "#"
+            "Rows detected", "rows", "IconChipSlate", "#374151"
         )
         card_hdr, self.metric_header_val, self.metric_header_note, _ = _make_metric_card(
-            "Header row", "H"
+            "Header row", "header", "IconChipAmber", "#92400e"
         )
 
         # Mapped fields card with progress bar
         card_mapped = QFrame()
         card_mapped.setObjectName("MetricCard")
+        apply_card_shadow(card_mapped)
         mapped_layout = QVBoxLayout(card_mapped)
         mapped_layout.setContentsMargins(16, 14, 16, 14)
         mapped_layout.setSpacing(6)
         m_top = QHBoxLayout()
         m_title = QLabel("Mapped fields")
         m_title.setObjectName("MetricTitle")
-        m_icon = QLabel("%")
-        m_icon.setObjectName("MiniIcon")
-        m_icon.setFixedSize(28, 28)
+        m_icon = QLabel()
+        m_icon.setObjectName("IconChipGreen")
+        m_icon.setFixedSize(30, 30)
         m_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        m_icon.setPixmap(make_svg_pixmap("check_circle", "#16865b", 15))
         m_top.addWidget(m_title)
         m_top.addStretch(1)
         m_top.addWidget(m_icon)
@@ -474,33 +516,36 @@ class ExcelImportWidget(QWidget):
         mapped_layout.addWidget(self.metric_mapped_note)
         mapped_layout.addWidget(self.mapped_progress)
 
-        card_att, self.metric_attention_val, self.metric_attention_note, _ = (
-            _make_metric_card("Needs attention", "!")
+        card_att, self.metric_attention_val, self.metric_attention_note, self.attention_icon = (
+            _make_metric_card("Needs attention", "alert", "IconChipAmber", "#b45309")
         )
 
         # Connected Source Side Card
         source_card = QFrame()
         source_card.setObjectName("Card")
+        apply_card_shadow(source_card)
         src_layout = QVBoxLayout(source_card)
         src_layout.setContentsMargins(16, 14, 16, 14)
         src_layout.setSpacing(8)
         src_heading = QLabel("Connected source")
-        src_heading.setStyleSheet("font-size: 13px; font-weight: 700; color: #262626;")
+        src_heading.setStyleSheet(
+            "font-size: 13px; font-weight: 700; color: #171717;"
+        )
         src_layout.addWidget(src_heading)
 
         acc_row = QHBoxLayout()
         acc_row.setSpacing(10)
-        acc_logo = QLabel("X")
-        acc_logo.setStyleSheet(
-            "background-color: #ffffff; border: 1px solid #e5e7eb; border-radius: 7px; "
-            "color: #16804f; font-weight: 700;"
-        )
-        acc_logo.setFixedSize(30, 30)
+        acc_logo = QLabel()
+        acc_logo.setObjectName("IconChipGreen")
+        acc_logo.setFixedSize(32, 32)
         acc_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        acc_logo.setPixmap(make_svg_pixmap("database", "#16804f", 16))
         acc_text = QVBoxLayout()
         acc_text.setSpacing(1)
         self.side_source_title = QLabel("Excel workbook")
-        self.side_source_title.setStyleSheet("font-size: 12px; font-weight: 700;")
+        self.side_source_title.setStyleSheet(
+            "font-size: 12px; font-weight: 700; color: #171717;"
+        )
         self.side_source_sub = QLabel("Local SQLite connection")
         self.side_source_sub.setObjectName("MutedText")
         acc_text.addWidget(self.side_source_title)
@@ -514,7 +559,7 @@ class ExcelImportWidget(QWidget):
             l_lbl = QLabel(label)
             l_lbl.setObjectName("MutedText")
             v_lbl = QLabel("—")
-            v_lbl.setStyleSheet("font-size: 11px; font-weight: 600; color: #262626;")
+            v_lbl.setStyleSheet("font-size: 11px; font-weight: 700; color: #171717;")
             r.addWidget(l_lbl)
             r.addStretch(1)
             r.addWidget(v_lbl)
@@ -533,19 +578,31 @@ class ExcelImportWidget(QWidget):
         # Need a hand? Help Box
         help_box = QFrame()
         help_box.setObjectName("HelpBox")
+        apply_card_shadow(help_box)
         help_layout = QVBoxLayout(help_box)
         help_layout.setContentsMargins(15, 14, 15, 14)
-        help_layout.setSpacing(6)
+        help_layout.setSpacing(7)
+        help_head = QHBoxLayout()
+        help_head.setSpacing(7)
+        help_icon = QLabel()
+        help_icon.setPixmap(make_svg_pixmap("help", "#92400e", 16))
         help_title = QLabel("Need a hand?")
-        help_title.setStyleSheet("font-size: 13px; font-weight: 700; color: #262626;")
+        help_title.setStyleSheet(
+            "font-size: 13px; font-weight: 700; color: #171717;"
+        )
+        help_head.addWidget(help_icon)
+        help_head.addWidget(help_title)
+        help_head.addStretch(1)
+
         help_desc = QLabel(
-            "Test with the sample workbooks in DataBridge/samples or adjust the header row if headers start below row 1."
+            "Test with sample workbooks in DataBridge/samples or adjust the header row if headers start below row 1."
         )
         help_desc.setObjectName("MutedText")
         help_desc.setWordWrap(True)
         samples_btn = QPushButton("Open sample workbooks")
+        samples_btn.setIcon(make_svg_icon("folder", "#171717", 14))
         samples_btn.clicked.connect(self._open_samples_folder)
-        help_layout.addWidget(help_title)
+        help_layout.addLayout(help_head)
         help_layout.addWidget(help_desc)
         help_layout.addWidget(samples_btn)
 
@@ -576,6 +633,12 @@ class ExcelImportWidget(QWidget):
         )
         self.tab_activity_btn.setProperty("selected", not is_preview)
         self.tab_preview_btn.setProperty("selected", is_preview)
+        self.tab_activity_btn.setIcon(
+            make_svg_icon("activity", "#171717" if not is_preview else "#4b5563", 14)
+        )
+        self.tab_preview_btn.setIcon(
+            make_svg_icon("table", "#171717" if is_preview else "#4b5563", 14)
+        )
         self.filter_container.setVisible(not is_preview)
 
         for btn in (self.tab_activity_btn, self.tab_preview_btn):
@@ -583,7 +646,9 @@ class ExcelImportWidget(QWidget):
             btn.style().polish(btn)
 
         if is_preview:
-            row_count = len(self._current_preview.sample_rows) if self._current_preview else 0
+            row_count = (
+                len(self._current_preview.sample_rows) if self._current_preview else 0
+            )
             self.toolbar_count_label.setText(f"({row_count} preview rows)")
         else:
             self.refresh_activity_log()
@@ -632,20 +697,20 @@ class ExcelImportWidget(QWidget):
             if entry.status == "success":
                 pill.setText("●  Completed")
                 pill.setStyleSheet(
-                    "background-color: #eaf9f3; color: #002d18; border-radius: 10px; "
-                    "padding: 3px 8px; font-size: 10px; font-weight: 700;"
+                    "background-color: #e6f7ef; color: #002d18; border: 1px solid #a7f3d0; "
+                    "border-radius: 10px; padding: 2px 8px; font-size: 10px; font-weight: 700;"
                 )
             elif entry.status == "warning":
                 pill.setText("●  Review")
                 pill.setStyleSheet(
-                    "background-color: #fef8e7; color: #402900; border-radius: 10px; "
-                    "padding: 3px 8px; font-size: 10px; font-weight: 700;"
+                    "background-color: #fef3c7; color: #402900; border: 1px solid #f59e0a; "
+                    "border-radius: 10px; padding: 2px 8px; font-size: 10px; font-weight: 700;"
                 )
             else:
                 pill.setText("●  Error")
                 pill.setStyleSheet(
-                    "background-color: #fef2f2; color: #991b1b; border-radius: 10px; "
-                    "padding: 3px 8px; font-size: 10px; font-weight: 700;"
+                    "background-color: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; "
+                    "border-radius: 10px; padding: 2px 8px; font-size: 10px; font-weight: 700;"
                 )
             pill_layout.addWidget(pill)
             pill_layout.addStretch(1)
@@ -663,6 +728,14 @@ class ExcelImportWidget(QWidget):
         finally:
             self._is_updating_controls = False
 
+    def rescan_current_workbook(self) -> None:
+        """Re-read the active workbook and worksheet from disk."""
+        if not self._current_file_path:
+            return
+        sheet = self.worksheet_combo.currentText() or None
+        if self.load_file(self._current_file_path, preferred_worksheet=sheet):
+            self.toast_requested.emit("Workbook rescanned")
+
     def clear_selection(self) -> None:
         """Reset active workbook state back to idle."""
         self._current_file_path = None
@@ -670,14 +743,19 @@ class ExcelImportWidget(QWidget):
         self._saved_source = None
         self._clear_banners()
         self.file_title_label.setText("No Excel workbook selected")
-        self.file_meta_label.setText("Supports .xlsx and .xlsm workbooks (read-only scanning)")
+        self.file_meta_label.setText(
+            "Supports .xlsx and .xlsm workbooks (read-only scanning)"
+        )
         self.file_state_label.setText("●  Waiting for workbook")
-        self.file_state_label.setStyleSheet("font-size: 11px; font-weight: 600; color: #6b7280;")
-        self.browse_button.setText("Select File")
+        self.file_state_label.setStyleSheet(
+            "font-size: 11px; font-weight: 600; color: #4b5563;"
+        )
+        self.browse_button.setText("Select")
         self.worksheet_combo.clear()
         self.worksheet_combo.setEnabled(False)
         self.header_spin.setEnabled(False)
         self.header_hint_label.setVisible(False)
+        self.rescan_button.setEnabled(False)
         self.preview_sheet_button.setEnabled(False)
         self.continue_button.setEnabled(False)
         self.preview_table.setRowCount(0)
@@ -719,6 +797,7 @@ class ExcelImportWidget(QWidget):
         self.error_banner.setVisible(True)
         self.continue_button.setEnabled(False)
         self.preview_sheet_button.setEnabled(False)
+        self.rescan_button.setEnabled(False)
         self._set_sync_pill("warn", "●  Workbook read error")
 
     def _open_samples_folder(self) -> None:
@@ -914,7 +993,7 @@ class ExcelImportWidget(QWidget):
                 f"({len(preview.sample_rows)} preview rows)"
             )
 
-        # Update file card + metrics
+        self.rescan_button.setEnabled(True)
         self.preview_sheet_button.setEnabled(True)
         self.continue_button.setEnabled(len(preview.columns) > 0)
 
@@ -930,7 +1009,7 @@ class ExcelImportWidget(QWidget):
             attention_count = len(preview.warnings)
             self.file_state_label.setText("●  Connected and mapped in SQLite")
             self.file_state_label.setStyleSheet(
-                "font-size: 11px; font-weight: 600; color: #16865b;"
+                "font-size: 11px; font-weight: 700; color: #16865b;"
             )
             self.side_status_val.setText("Connected")
             self.side_sqlite_val.setText(f"Saved ({mapped_count} fields)")
@@ -940,7 +1019,7 @@ class ExcelImportWidget(QWidget):
             attention_count = ambiguous_count + len(preview.warnings)
             self.file_state_label.setText("●  Workbook loaded — review column mapping")
             self.file_state_label.setStyleSheet(
-                "font-size: 11px; font-weight: 600; color: #a86b12;"
+                "font-size: 11px; font-weight: 700; color: #b45309;"
             )
             self.side_status_val.setText("Connected")
             self.side_sqlite_val.setText("Not saved yet")
@@ -992,11 +1071,16 @@ class ExcelImportWidget(QWidget):
         if attention_count > 0:
             self.metric_attention_note.setObjectName("MetricNoteWarn")
             self.metric_attention_note.setText("Ambiguous fields or sheet warnings")
+            self.attention_icon.setObjectName("IconChipAmber")
+            self.attention_icon.setPixmap(make_svg_pixmap("alert", "#b45309", 15))
         else:
             self.metric_attention_note.setObjectName("MetricNoteGood")
             self.metric_attention_note.setText("All checks clear")
-        self.metric_attention_note.style().unpolish(self.metric_attention_note)
-        self.metric_attention_note.style().polish(self.metric_attention_note)
+            self.attention_icon.setObjectName("IconChipGreen")
+            self.attention_icon.setPixmap(make_svg_pixmap("check_circle", "#16865b", 15))
+        for w in (self.metric_attention_note, self.attention_icon):
+            w.style().unpolish(w)
+            w.style().polish(w)
 
     def _populate_preview_table(self, preview: SheetPreview) -> None:
         self.preview_table.clear()
