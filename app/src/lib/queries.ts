@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Delivery, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, OnlinePayment, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, SubstitutesResult, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Delivery, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, OnlinePayment, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, StockRecommendations, SubstitutesResult, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -17,6 +17,7 @@ export const keys = {
   incoming: (all: boolean) => ["incoming", all] as const,
   inventory: (filters: InventoryFilters) => ["inventory", filters] as const,
   inventoryItem: (id: string) => ["inventory", "item", id] as const,
+  stockRecommendations: ["inventory", "recommendations"] as const,
   notifications: ["notifications"] as const,
   me: ["me"] as const,
   threads: ["threads"] as const,
@@ -281,6 +282,14 @@ export const useInventoryItem = (id: string, enabled = true) =>
     queryKey: keys.inventoryItem(id),
     queryFn: () => api<InventoryItem>(`/v1/inventory/${id}`),
     enabled: enabled && !!id,
+  });
+
+/** Smart stock suggestions: nearby requests + sales history + stock gaps. */
+export const useStockRecommendations = (enabled = true, limit?: number) =>
+  useQuery({
+    queryKey: [...keys.stockRecommendations, limit ?? null],
+    queryFn: () => api<StockRecommendations>("/v1/inventory/recommendations", { query: { limit } }),
+    enabled,
   });
 
 export function useCreateInventory() {

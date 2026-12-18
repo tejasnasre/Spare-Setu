@@ -401,6 +401,39 @@ export type Order = {
   sellerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
 };
 
+/** Heuristic stock suggestion for a business (nearby demand + sales history + stock gap). */
+export type StockRecommendation = {
+  key: string;
+  title: string;
+  partNumber: string | null;
+  brandText: string | null;
+  unit: string;
+  suggestedQuantity: number;
+  availableQuantity: number;
+  gapQuantity: number;
+  score: number;
+  source: "nearby_demand" | "sales_history" | "demand_and_sales";
+  listingStatus: "none" | "out_of_stock" | "low" | "in_stock";
+  inventoryItemId: string | null;
+  signals: {
+    requestsLast90d: number;
+    ownRequestsLast90d: number;
+    lineDownRequests: number;
+    unmetRequests: number;
+    requestedQuantity: number;
+    ordersLast180d: number;
+    unitsSoldLast180d: number;
+  };
+};
+
+export type StockRecommendations = {
+  generatedAt: string;
+  radiusKm: number;
+  demandWindowDays: number;
+  salesWindowDays: number;
+  items: StockRecommendation[];
+};
+
 /** An online payment attempt created with the payment gateway (Razorpay). */
 export type OnlinePayment = {
   id: string;

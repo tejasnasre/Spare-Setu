@@ -7,6 +7,7 @@ import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Chip, Notice, ScreenHeader, Text } from "@/components/ui";
 import { EmptyState, ErrorBox, Loading, SearchBar } from "@/components/shop";
 import { SignInPrompt } from "@/components/shop/catalog";
+import { StockRecommendationsSummary } from "@/components/inventory/recommendations";
 import { useConfirmInventory, useDashboard, useInventory, type InventoryFilters } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
 import { ago, conditionLabel, inventoryStatusLabel, num, rupees, unitFor, unitLabel } from "@/lib/format";
@@ -107,6 +108,7 @@ function InventoryScreen() {
           <Button title={tr("inventory.readRegister")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/ocr", params: { for: "inventory" } })} />
           <Button title={tr("import.entry")} variant="secondary" size="sm" onPress={() => router.push("/inventory/import")} />
         </View>
+        <StockRecommendationsSummary />
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <View style={{ flex: 1 }}>
             <SearchBar value={search} onChangeText={setSearch} />
