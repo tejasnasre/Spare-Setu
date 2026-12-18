@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -69,6 +69,7 @@ class MainWindow(QMainWindow):
 
         # Wire workspace signals
         self.import_screen.continue_requested.connect(self._go_to_mapping)
+        self.import_screen.workbook_reloaded.connect(self._on_workbook_reloaded)
         self.import_screen.toast_requested.connect(self.show_toast)
         self.mapping_screen.back_requested.connect(self._go_to_import)
         self.mapping_screen.continue_to_matching_requested.connect(self._go_to_matching)
@@ -312,10 +313,48 @@ class MainWindow(QMainWindow):
 
     def sign_out(self) -> None:
         """Sign out of the current shop session and return to the login gate."""
+        self.import_screen._stop_watching()
         self._auth.sign_out()
         self._session = None
         self.login_screen.reset_view()
         self.root_stack.setCurrentWidget(self.login_screen)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if (
+            event.type() == QEvent.Type.WindowActivate
+            and self._session is not None
+            and self.root_stack.currentWidget() is self.workspace_shell
+        ):
+            self.import_screen.refresh_if_file_changed()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self.import_screen._stop_watching()
+        super().closeEvent(event)
+
+    def _on_workbook_reloaded(
+        self,
+        file_path: str,
+        preview: SheetPreview,
+        saved_source: InventorySourceRecord | None,
+    ) -> None:
+        """Keep Column Mapping and Product Matching synced when the Excel file changes on disk."""
+        if self.mapping_screen.has_loaded_sheet:
+            self.mapping_screen.load_sheet_context(file_path, preview, saved_source)
+        if (
+            self.matching_screen.has_context
+            and self._session is not None
+            and saved_source is not None
+        ):
+            self.matching_screen.load_matching_context(
+                source=saved_source,
+                preview=preview,
+                selections=self.mapping_screen.current_selections(),
+                active_shop=self._session.active_shop,
+            )
+        elif self.matching_screen.has_context:
+            self.matching_screen._preview = preview
+            self.matching_screen.run_matching()
 
     def _set_active_nav(self, active_key: str) -> None:
         nav_specs = {
@@ -371,6 +410,7 @@ class MainWindow(QMainWindow):
             self._position_toast()
 
     def _open_mapping_from_nav(self) -> None:
+        self.import_screen.refresh_if_file_changed()
         if (
             self.import_screen._current_file_path is not None
             and self.import_screen._current_preview is not None
@@ -385,6 +425,7 @@ class MainWindow(QMainWindow):
         self._set_active_nav("mapping")
 
     def _open_matching_from_nav(self) -> None:
+        self.import_screen.refresh_if_file_changed()
         self.stack.setCurrentWidget(self.matching_screen)
         self._set_active_nav("matching")
 
@@ -399,6 +440,7 @@ class MainWindow(QMainWindow):
         self._set_active_nav("mapping")
 
     def _go_to_import(self) -> None:
+        self.import_screen.refresh_if_file_changed()
         self.import_screen.refresh_recent_sources()
         self.import_screen.refresh_activity_log()
         self.stack.setCurrentWidget(self.import_screen)

@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
@@ -86,6 +86,7 @@ class ExcelImportWidget(QWidget):
     """Inventory Sync dashboard: workbook selection, rescan, activity log, sheet preview."""
 
     continue_requested = Signal(str, object, object)
+    workbook_reloaded = Signal(str, object, object)
     toast_requested = Signal(str)
 
     def __init__(self, db: LocalDatabase, parent: QWidget | None = None) -> None:
@@ -94,8 +95,23 @@ class ExcelImportWidget(QWidget):
         self._current_file_path: str | None = None
         self._current_preview: SheetPreview | None = None
         self._saved_source: InventorySourceRecord | None = None
+        self._last_file_signature: tuple[int, int] | None = None
+        self._manual_header_override: int | None = None
         self._activity_filter: str = "all"
         self._is_updating_controls = False
+
+        self._watcher = QFileSystemWatcher(self)
+        self._watcher.fileChanged.connect(self._on_fs_event)
+        self._watcher.directoryChanged.connect(self._on_fs_event)
+
+        self._reload_debounce = QTimer(self)
+        self._reload_debounce.setSingleShot(True)
+        self._reload_debounce.setInterval(350)
+        self._reload_debounce.timeout.connect(self.refresh_if_file_changed)
+
+        self._stat_poll_timer = QTimer(self)
+        self._stat_poll_timer.setInterval(1500)
+        self._stat_poll_timer.timeout.connect(self.refresh_if_file_changed)
 
         self._build_ui()
         self.refresh_recent_sources()
@@ -628,6 +644,8 @@ class ExcelImportWidget(QWidget):
     def switch_tab(self, tab_name: str) -> None:
         """Switch main card between 'activity' log and 'preview' raw sheet table."""
         is_preview = tab_name == "preview"
+        if is_preview:
+            self.refresh_if_file_changed()
         self.main_card_stack.setCurrentWidget(
             self.preview_table if is_preview else self.activity_table
         )
@@ -728,19 +746,88 @@ class ExcelImportWidget(QWidget):
         finally:
             self._is_updating_controls = False
 
+    def _watch_current_file(self, path_obj: Path) -> None:
+        watched_files = self._watcher.files()
+        if watched_files:
+            self._watcher.removePaths(watched_files)
+        watched_dirs = self._watcher.directories()
+        if watched_dirs:
+            self._watcher.removePaths(watched_dirs)
+        if path_obj.exists():
+            self._watcher.addPath(str(path_obj))
+        if path_obj.parent.exists():
+            self._watcher.addPath(str(path_obj.parent))
+        if not self._stat_poll_timer.isActive():
+            self._stat_poll_timer.start()
+
+    def _stop_watching(self) -> None:
+        self._reload_debounce.stop()
+        self._stat_poll_timer.stop()
+        if self._watcher.files():
+            self._watcher.removePaths(self._watcher.files())
+        if self._watcher.directories():
+            self._watcher.removePaths(self._watcher.directories())
+
+    def _on_fs_event(self, _path: str) -> None:
+        if self._current_file_path:
+            self._reload_debounce.start()
+
+    @staticmethod
+    def _read_file_signature(file_path: str) -> tuple[int, int] | None:
+        try:
+            st = Path(file_path).stat()
+            return (int(st.st_mtime_ns), int(st.st_size))
+        except OSError:
+            return None
+
+    def refresh_if_file_changed(self) -> bool:
+        """Re-read the active workbook if its modification time or size changed on disk."""
+        if not self._current_file_path:
+            return False
+        path_obj = Path(self._current_file_path)
+        sig = self._read_file_signature(self._current_file_path)
+        if sig is None or sig == self._last_file_signature:
+            return False
+        # Re-attach file watch in case Excel replaced the file atomically
+        self._watch_current_file(path_obj)
+        sheet = self.worksheet_combo.currentText() or None
+        ok = self.load_file(
+            self._current_file_path,
+            preferred_worksheet=sheet,
+            preserve_header_row=self._manual_header_override,
+            is_auto_refresh=True,
+        )
+        if ok and self._current_preview is not None:
+            self.workbook_reloaded.emit(
+                self._current_file_path, self._current_preview, self._saved_source
+            )
+            self.toast_requested.emit(f"Reloaded '{path_obj.name}' after disk changes")
+        return ok
+
     def rescan_current_workbook(self) -> None:
         """Re-read the active workbook and worksheet from disk."""
         if not self._current_file_path:
             return
         sheet = self.worksheet_combo.currentText() or None
-        if self.load_file(self._current_file_path, preferred_worksheet=sheet):
+        if self.load_file(
+            self._current_file_path,
+            preferred_worksheet=sheet,
+            preserve_header_row=self._manual_header_override,
+        ):
+            if self._current_preview is not None:
+                self.workbook_reloaded.emit(
+                    self._current_file_path, self._current_preview, self._saved_source
+                )
             self.toast_requested.emit("Workbook rescanned")
 
     def clear_selection(self) -> None:
         """Reset active workbook state back to idle."""
+        self._stop_watching()
         self._current_file_path = None
         self._current_preview = None
         self._saved_source = None
+        self._last_file_signature = None
+        self._manual_header_override = None
         self._clear_banners()
         self.file_title_label.setText("No Excel workbook selected")
         self.file_meta_label.setText(
@@ -826,12 +913,19 @@ class ExcelImportWidget(QWidget):
         self.load_file(src.file_path, preferred_worksheet=src.worksheet_name)
 
     def load_file(
-        self, file_path: str, preferred_worksheet: str | None = None
+        self,
+        file_path: str,
+        preferred_worksheet: str | None = None,
+        *,
+        preserve_header_row: int | None = None,
+        is_auto_refresh: bool = False,
     ) -> bool:
         """Open a workbook, list worksheets, and preview the active sheet."""
         self._clear_banners()
         self._current_preview = None
         self._saved_source = None
+        if not is_auto_refresh and preserve_header_row is None:
+            self._manual_header_override = None
 
         try:
             sheets = list_worksheets(file_path)
@@ -860,6 +954,8 @@ class ExcelImportWidget(QWidget):
         path_obj = Path(file_path)
         self._current_file_path = str(path_obj)
         stat = path_obj.stat()
+        self._last_file_signature = (int(stat.st_mtime_ns), int(stat.st_size))
+        self._watch_current_file(path_obj)
         size_kb = max(1, round(stat.st_size / 1024))
         mod_str = datetime.fromtimestamp(stat.st_mtime).strftime("%d %b %Y, %I:%M %p")
         self.file_title_label.setText(path_obj.name)
@@ -882,11 +978,14 @@ class ExcelImportWidget(QWidget):
             self._is_updating_controls = False
 
         active_sheet = self.worksheet_combo.currentText()
-        return self._load_sheet_preview(active_sheet, header_row=None, log_scan=True)
+        return self._load_sheet_preview(
+            active_sheet, header_row=preserve_header_row, log_scan=True
+        )
 
     def _on_worksheet_changed(self, _index: int) -> None:
         if self._is_updating_controls or not self._current_file_path:
             return
+        self._manual_header_override = None
         sheet_name = self.worksheet_combo.currentText()
         if sheet_name:
             self._load_sheet_preview(sheet_name, header_row=None, log_scan=True)
@@ -894,6 +993,7 @@ class ExcelImportWidget(QWidget):
     def _on_header_row_changed(self, value: int) -> None:
         if self._is_updating_controls or not self._current_file_path:
             return
+        self._manual_header_override = value
         sheet_name = self.worksheet_combo.currentText()
         if sheet_name:
             self._load_sheet_preview(sheet_name, header_row=value, log_scan=True)

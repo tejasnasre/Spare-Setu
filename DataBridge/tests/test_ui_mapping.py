@@ -243,3 +243,52 @@ def test_end_to_end_import_mapping_and_phase3_product_matching(
     assert win2.matching_screen.match_table.item(0, 1).text() == "part-00001"
     win2.close()
     db2.close()
+
+
+def test_manual_excel_edit_refreshes_preview_and_matching(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    import os
+
+    db = LocalDatabase(tmp_path / "refresh_test.db")
+    wb_path = create_test_workbook(
+        tmp_path / "live_edit.xlsx",
+        sheets={
+            "Stock": [
+                ["Item", "Stock", "Selling Price"],
+                ["Bolt M8", 10, 25],
+            ]
+        },
+    )
+
+    win = MainWindow(db)
+    _sign_in_preview_shop(win)
+    assert win.import_screen.load_file(str(wb_path)) is True
+    win.import_screen.switch_tab("preview")
+    assert win.import_screen.preview_table.rowCount() == 1
+    assert win.import_screen.preview_table.item(0, 1).text() == "10"
+
+    # Simulate user editing and saving the Excel file externally
+    create_test_workbook(
+        wb_path,
+        sheets={
+            "Stock": [
+                ["Item", "Stock", "Selling Price"],
+                ["Bolt M8", 99, 30],
+                ["Washer M8", 200, 5],
+            ]
+        },
+    )
+    # Ensure mtime advances even on fast filesystems
+    st = wb_path.stat()
+    os.utime(wb_path, ns=(st.st_atime_ns, st.st_mtime_ns + 2_000_000_000))
+
+    # Switching to Preview Sheet tab auto-detects the disk change and refreshes
+    win.import_screen.switch_tab("preview")
+    assert win.import_screen.metric_rows_val.text() == "2"
+    assert win.import_screen.preview_table.rowCount() == 2
+    assert win.import_screen.preview_table.item(0, 1).text() == "99"
+    assert win.import_screen.preview_table.item(1, 0).text() == "Washer M8"
+
+    win.close()
+    db.close()
