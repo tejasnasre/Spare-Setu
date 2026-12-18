@@ -11,11 +11,13 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QMessageBox,
     QPushButton,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -55,7 +57,8 @@ class NormalizedPreviewDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Normalized Inventory Data Preview")
-        self.resize(960, 560)
+        self.resize(980, 580)
+        self.setStyleSheet("QDialog { background-color: #f9fafb; }")
         self._build_ui(selections, rows)
 
     def _build_ui(
@@ -64,7 +67,7 @@ class NormalizedPreviewDialog(QDialog):
         rows: list[NormalizedRowResult],
     ) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(12)
 
         total = len(rows)
@@ -72,12 +75,21 @@ class NormalizedPreviewDialog(QDialog):
         invalid_count = total - valid_count
         warn_count = sum(1 for r in rows if r.is_valid and r.warnings)
 
+        header_card = QFrame()
+        header_card.setObjectName("Card")
+        hc_layout = QHBoxLayout(header_card)
+        hc_layout.setContentsMargins(16, 12, 16, 12)
+        title = QLabel("Normalized Inventory Preview")
+        title.setObjectName("SectionTitle")
         summary = QLabel(
-            f"Total preview rows: {total}  |  Valid: {valid_count}  |  "
-            f"Errors: {invalid_count}  |  Warnings: {warn_count}"
+            f"Total: {total}   ·   Valid: {valid_count}   ·   "
+            f"Errors: {invalid_count}   ·   Warnings: {warn_count}"
         )
-        summary.setObjectName("PageSubtitle")
-        layout.addWidget(summary)
+        summary.setObjectName("MutedText")
+        hc_layout.addWidget(title)
+        hc_layout.addStretch(1)
+        hc_layout.addWidget(summary)
+        layout.addWidget(header_card)
 
         mapped_fields = [
             sel.standard_field for sel in selections if sel.column_index is not None
@@ -88,24 +100,30 @@ class NormalizedPreviewDialog(QDialog):
             + ["Validation Notes"]
         )
 
+        table_card = QFrame()
+        table_card.setObjectName("Card")
+        tc_layout = QVBoxLayout(table_card)
+        tc_layout.setContentsMargins(0, 0, 0, 0)
+
         table = QTableWidget(len(rows), len(headers))
         table.setHorizontalHeaderLabels(headers)
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setAlternatingRowColors(True)
+        table.verticalHeader().setVisible(False)
 
         for r_idx, row_res in enumerate(rows):
-            row_item = QTableWidgetItem(str(row_res.excel_row_number))
-            table.setItem(r_idx, 0, row_item)
+            table.setRowHeight(r_idx, 36)
+            table.setItem(r_idx, 0, QTableWidgetItem(str(row_res.excel_row_number)))
 
             if not row_res.is_valid:
                 status_text = "Error"
-                status_color = QColor("#B91C1C")
+                status_color = QColor("#ef4445")
             elif row_res.warnings:
                 status_text = "Warning"
-                status_color = QColor("#B45309")
+                status_color = QColor("#a86b12")
             else:
                 status_text = "Valid"
-                status_color = QColor("#15803D")
+                status_color = QColor("#16865b")
 
             status_item = QTableWidgetItem(status_text)
             status_item.setForeground(status_color)
@@ -122,21 +140,25 @@ class NormalizedPreviewDialog(QDialog):
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         table.horizontalHeader().setStretchLastSection(True)
         table.resizeColumnsToContents()
-        layout.addWidget(table, 1)
+        tc_layout.addWidget(table)
+        layout.addWidget(table_card, 1)
 
         close_row = QHBoxLayout()
         close_row.addStretch(1)
         close_btn = QPushButton("Close")
+        close_btn.setObjectName("PrimaryButton")
         close_btn.clicked.connect(self.accept)
         close_row.addWidget(close_btn)
         layout.addLayout(close_row)
 
 
 class ColumnMappingWidget(QWidget):
-    """Screen 2: Map Excel columns to standard inventory fields with live validation."""
+    """Column Mapping view: match Excel columns to standard inventory fields."""
 
     back_requested = Signal()
     continue_to_matching_requested = Signal(object, list)
+    mapping_saved = Signal(int, int)
+    toast_requested = Signal(str)
 
     def __init__(self, db: LocalDatabase, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -155,14 +177,53 @@ class ColumnMappingWidget(QWidget):
         self._build_ui()
 
     def _build_ui(self) -> None:
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24, 20, 24, 20)
-        root.setSpacing(12)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
 
-        # Top header
+        self._view_stack = QStackedWidget()
+        self._view_stack.setObjectName("MainArea")
+
+        # Page 0: Empty state when navigated from sidebar before selecting a file
+        empty_page = QWidget()
+        empty_page.setObjectName("MainArea")
+        empty_layout = QVBoxLayout(empty_page)
+        empty_layout.setContentsMargins(28, 22, 28, 28)
+        empty_card = QFrame()
+        empty_card.setObjectName("Card")
+        ec_layout = QVBoxLayout(empty_card)
+        ec_layout.setContentsMargins(28, 36, 28, 36)
+        ec_layout.setSpacing(10)
+        ec_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ec_title = QLabel("No Excel workbook loaded")
+        ec_title.setObjectName("SectionTitle")
+        ec_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ec_sub = QLabel(
+            "Select an Excel workbook in Inventory sync first, then map its columns here."
+        )
+        ec_sub.setObjectName("MutedText")
+        ec_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        go_btn = QPushButton("Go to Inventory sync")
+        go_btn.setObjectName("PrimaryButton")
+        go_btn.clicked.connect(self.back_requested.emit)
+        ec_layout.addWidget(ec_title)
+        ec_layout.addWidget(ec_sub)
+        ec_layout.addSpacing(6)
+        ec_layout.addWidget(go_btn, 0, Qt.AlignmentFlag.AlignCenter)
+        empty_layout.addWidget(empty_card)
+        empty_layout.addStretch(1)
+
+        # Page 1: Full mapping workspace
+        mapping_page = QWidget()
+        mapping_page.setObjectName("MainArea")
+        root = QVBoxLayout(mapping_page)
+        root.setContentsMargins(28, 22, 28, 24)
+        root.setSpacing(14)
+
+        # Header
         header_row = QHBoxLayout()
         title_col = QVBoxLayout()
-        title = QLabel("Import Excel Inventory — Column Mapping")
+        title_col.setSpacing(4)
+        title = QLabel("Column mapping")
         title.setObjectName("PageTitle")
         self.meta_label = QLabel("")
         self.meta_label.setObjectName("PageSubtitle")
@@ -170,12 +231,12 @@ class ColumnMappingWidget(QWidget):
         title_col.addWidget(self.meta_label)
         header_row.addLayout(title_col, 1)
 
-        self.mode_badge = QLabel("")
+        self.mode_badge = QLabel("Auto-Suggested")
         self.mode_badge.setObjectName("InfoPill")
         self.reset_button = QPushButton("Reset to Auto-Suggestions")
         self.reset_button.clicked.connect(self._on_reset_clicked)
-        header_row.addWidget(self.mode_badge)
-        header_row.addWidget(self.reset_button)
+        header_row.addWidget(self.mode_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        header_row.addWidget(self.reset_button, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(header_row)
 
         # Validation & Feedback banners
@@ -197,7 +258,13 @@ class ColumnMappingWidget(QWidget):
         self.success_banner.setVisible(False)
         root.addWidget(self.success_banner)
 
-        # Mapping Table
+        # Mapping Table Card
+        table_card = QFrame()
+        table_card.setObjectName("Card")
+        tc_layout = QVBoxLayout(table_card)
+        tc_layout.setContentsMargins(0, 0, 0, 0)
+        tc_layout.setSpacing(0)
+
         self.mapping_table = QTableWidget(len(STANDARD_FIELDS), 4)
         self.mapping_table.setHorizontalHeaderLabels(
             [
@@ -223,7 +290,8 @@ class ColumnMappingWidget(QWidget):
             3, QHeaderView.ResizeMode.Stretch
         )
         self._init_table_rows()
-        root.addWidget(self.mapping_table, 1)
+        tc_layout.addWidget(self.mapping_table)
+        root.addWidget(table_card, 1)
 
         # Bottom action buttons
         footer = QHBoxLayout()
@@ -249,16 +317,26 @@ class ColumnMappingWidget(QWidget):
         footer.addWidget(self.continue_button)
         root.addLayout(footer)
 
+        self._view_stack.addWidget(empty_page)
+        self._view_stack.addWidget(mapping_page)
+        self._view_stack.setCurrentIndex(0)
+        outer.addWidget(self._view_stack)
+
+    @property
+    def has_loaded_sheet(self) -> bool:
+        """Return True when a worksheet context is active."""
+        return self._preview is not None
+
     def _init_table_rows(self) -> None:
         for row_idx, spec in enumerate(STANDARD_FIELDS):
             self.mapping_table.setRowHeight(row_idx, 46)
 
-            # Col 0: Field Label + Required/Optional Badge
             field_cell = QWidget()
             field_layout = QHBoxLayout(field_cell)
-            field_layout.setContentsMargins(8, 4, 8, 4)
+            field_layout.setContentsMargins(12, 4, 8, 4)
             field_layout.setSpacing(8)
             lbl = QLabel(spec.label)
+            lbl.setStyleSheet("font-weight: 600; color: #262626;")
             lbl.setToolTip(spec.description)
             badge = QLabel("Required" if spec.required else "Optional")
             badge.setObjectName("RequiredPill" if spec.required else "OptionalPill")
@@ -267,7 +345,6 @@ class ColumnMappingWidget(QWidget):
             field_layout.addStretch(1)
             self.mapping_table.setCellWidget(row_idx, 0, field_cell)
 
-            # Col 1: Excel Column Dropdown
             combo = QComboBox()
             combo.setToolTip(spec.description)
             combo.currentIndexChanged.connect(
@@ -280,7 +357,6 @@ class ColumnMappingWidget(QWidget):
             combo_layout.addWidget(combo)
             self.mapping_table.setCellWidget(row_idx, 1, combo_wrap)
 
-            # Col 2: Status + Optional Confirm button
             status_wrap = QWidget()
             status_layout = QHBoxLayout(status_wrap)
             status_layout.setContentsMargins(6, 4, 6, 4)
@@ -299,12 +375,11 @@ class ColumnMappingWidget(QWidget):
             self._confirm_buttons[spec.key] = confirm_btn
             self.mapping_table.setCellWidget(row_idx, 2, status_wrap)
 
-            # Col 3: Sample preview values
             sample_lbl = QLabel("—")
             sample_lbl.setObjectName("MutedText")
             sample_wrap = QWidget()
             sample_layout = QHBoxLayout(sample_wrap)
-            sample_layout.setContentsMargins(8, 4, 8, 4)
+            sample_layout.setContentsMargins(8, 4, 12, 4)
             sample_layout.addWidget(sample_lbl)
             self._sample_labels[spec.key] = sample_lbl
             self.mapping_table.setCellWidget(row_idx, 3, sample_wrap)
@@ -320,6 +395,7 @@ class ColumnMappingWidget(QWidget):
         self._preview = preview
         self._saved_source = saved_source
         self.success_banner.setVisible(False)
+        self._view_stack.setCurrentIndex(1)
 
         wb_name = Path(file_path).name
         self.meta_label.setText(
@@ -501,17 +577,19 @@ class ColumnMappingWidget(QWidget):
             sample_lbl.setText(self._sample_text_for_column(sel.column_index))
 
             if spec.key in validation.field_errors:
-                status_lbl.setText("Conflict / Missing" if sel.column_index is not None else "Missing Required")
-                status_lbl.setStyleSheet("color: #B91C1C; font-weight: 600;")
+                status_lbl.setText(
+                    "Conflict" if sel.column_index is not None else "Missing Required"
+                )
+                status_lbl.setStyleSheet("color: #ef4445; font-weight: 700;")
                 confirm_btn.setVisible(False)
             elif sel.column_index is None:
                 status_lbl.setText("Unmapped")
-                status_lbl.setStyleSheet("color: #6B7280;")
+                status_lbl.setStyleSheet("color: #6b7280;")
                 confirm_btn.setVisible(False)
             elif spec.key in validation.unconfirmed_fields:
                 sug = self._suggestions.get(spec.key)
                 status_lbl.setText("Needs Confirmation")
-                status_lbl.setStyleSheet("color: #B45309; font-weight: 600;")
+                status_lbl.setStyleSheet("color: #a86b12; font-weight: 700;")
                 if sug and sug.reason:
                     status_lbl.setToolTip(sug.reason)
                 confirm_btn.setVisible(True)
@@ -525,7 +603,7 @@ class ColumnMappingWidget(QWidget):
                     status_lbl.setText("Auto-matched")
                 else:
                     status_lbl.setText("Confirmed")
-                status_lbl.setStyleSheet("color: #15803D; font-weight: 600;")
+                status_lbl.setStyleSheet("color: #16865b; font-weight: 700;")
                 confirm_btn.setVisible(False)
 
         if validation.errors:
@@ -576,12 +654,23 @@ class ColumnMappingWidget(QWidget):
         )
         self._saved_source = source
         saved_records = self._db.get_column_mappings(source.id)
+        self._db.add_activity_log(
+            activity="Column mapping saved",
+            details=f"{Path(self._file_path).name} · {self._preview.worksheet_name}",
+            records_label=f"{len(saved_records)} fields",
+            status="success",
+            source_id=source.id,
+        )
         self.mode_badge.setText("Mapping Saved")
         self.success_banner.setText(
             f"Saved {len(saved_records)} column mapping(s) for "
             f"'{Path(self._file_path).name}' ({self._preview.worksheet_name})."
         )
         self.success_banner.setVisible(True)
+        self.mapping_saved.emit(len(saved_records), len(self._preview.warnings))
+        self.toast_requested.emit(
+            f"Saved {len(saved_records)} column mappings for {self._preview.worksheet_name}"
+        )
         return (source, saved_records)
 
     def build_preview_rows(self, max_rows: int = 100) -> list[NormalizedRowResult]:
@@ -613,6 +702,18 @@ class ColumnMappingWidget(QWidget):
         except ExcelReaderError as exc:
             QMessageBox.critical(self, "Excel Read Error", str(exc))
             return
+
+        invalid_count = sum(1 for r in rows if not r.is_valid)
+        self._db.add_activity_log(
+            activity="Data previewed",
+            details=(
+                f"{Path(self._file_path or '').name}: "
+                f"{len(rows) - invalid_count} valid, {invalid_count} with errors"
+            ),
+            records_label=f"{len(rows)} rows",
+            status="warning" if invalid_count > 0 else "success",
+            source_id=self._saved_source.id if self._saved_source else None,
+        )
 
         dlg = NormalizedPreviewDialog(self.current_selections(), rows, parent=self)
         dlg.exec()

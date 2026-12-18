@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 FieldDataType = Literal["text", "number", "currency", "enum"]
 SuggestionStatus = Literal["confident", "ambiguous", "unmapped"]
+ActivityStatus = Literal["success", "warning", "error"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,3 +130,16 @@ class SourceColumnMappingRecord:
     column_index: int
     created_at: str
     updated_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class ActivityLogRecord:
+    """Persisted local activity log entry shown in the dashboard."""
+
+    id: int
+    source_id: int | None
+    activity: str
+    details: str
+    records_label: str
+    status: ActivityStatus
+    created_at: str

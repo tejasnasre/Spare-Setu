@@ -88,3 +88,25 @@ def test_update_mappings_replaces_atomically_and_rejects_duplicates(
         ("product_name", 1),
         ("quantity", 2),
     ]
+
+
+def test_activity_logs_persistence_and_status_filtering(tmp_path: Path) -> None:
+    db_path = tmp_path / "activity.db"
+    db1 = LocalDatabase(db_path)
+    db1.add_activity_log("Workbook scanned", "a.xlsx", "10 rows", "success")
+    db1.add_activity_log("Ambiguous header", "b.xlsx", "5 rows", "warning")
+    db1.add_activity_log("Workbook locked", "c.xlsx", "0 rows", "error")
+    db1.close()
+
+    db2 = LocalDatabase(db_path)
+    all_logs = db2.list_activity_logs()
+    assert len(all_logs) == 3
+    assert [l.activity for l in all_logs] == [
+        "Workbook locked",
+        "Ambiguous header",
+        "Workbook scanned",
+    ]
+    assert len(db2.list_activity_logs(status_filter="success")) == 1
+    assert len(db2.list_activity_logs(status_filter="warning")) == 1
+    assert len(db2.list_activity_logs(status_filter="error")) == 1
+    db2.close()

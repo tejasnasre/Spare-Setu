@@ -1,4 +1,4 @@
-"""Headless PySide6 widget tests for Phase 1 & Phase 2 UI screens."""
+"""Headless PySide6 widget tests for DataBridge dashboard, sidebar, and mapping flow."""
 
 from __future__ import annotations
 
@@ -10,6 +10,66 @@ from database.local_db import LocalDatabase
 from desktop.column_mapping import NormalizedPreviewDialog
 from desktop.main_window import MainWindow
 from tests.conftest import create_test_workbook
+
+
+def test_sidebar_navigation_toast_and_dashboard_tabs(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    db_path = tmp_path / "nav_test.db"
+    wb_path = create_test_workbook(
+        tmp_path / "spares.xlsx",
+        sheets={
+            "Stock": [
+                ["Item", "Stock", "Rate"],
+                ["Bearing 6205", 12, 420],
+                ["Belt B52", 8, 250],
+            ]
+        },
+    )
+
+    db = LocalDatabase(db_path)
+    win = MainWindow(db)
+
+    # Sidebar mapping before loading a file shows empty state
+    win.nav_mapping_btn.click()
+    assert win.stack.currentWidget() is win.mapping_screen
+    assert not win.mapping_screen.has_loaded_sheet
+    assert win.breadcrumb_current.text() == "Column mapping"
+
+    # Clicking Orders shows floating toast
+    win.nav_orders_btn.click()
+    assert not win.toast_label.isHidden()
+    assert "coming soon" in win.toast_label.text().lower()
+
+    # Return to Inventory sync and load workbook
+    win.nav_inventory_btn.click()
+    assert win.stack.currentWidget() is win.import_screen
+    assert win.breadcrumb_current.text() == "Inventory sync"
+    assert win.import_screen.load_file(str(wb_path)) is True
+
+    # Verify live metrics and Activity log vs Sheet preview tabs
+    assert win.import_screen.metric_rows_val.text() == "2"
+    assert win.import_screen.metric_header_val.text() == "Row 1"
+    assert win.import_screen.metric_mapped_val.text() == "3 / 14"
+    assert win.import_screen.metric_attention_val.text() == "1"  # ambiguous Rate
+
+    assert win.import_screen.activity_table.rowCount() >= 1
+    win.import_screen.set_activity_filter("warning")
+    assert win.import_screen.activity_table.rowCount() == 1
+    win.import_screen.set_activity_filter("success")
+    assert win.import_screen.activity_table.rowCount() == 0
+    win.import_screen.set_activity_filter("all")
+
+    # Switch to Sheet preview tab via Preview Sheet button
+    win.import_screen.preview_sheet_button.click()
+    assert (
+        win.import_screen.main_card_stack.currentWidget()
+        is win.import_screen.preview_table
+    )
+    assert win.import_screen.preview_table.rowCount() == 2
+
+    win.close()
+    db.close()
 
 
 def test_end_to_end_import_mapping_save_and_restore(
@@ -42,14 +102,14 @@ def test_end_to_end_import_mapping_save_and_restore(
     # Move to Phase 2: Column Mapping
     win.import_screen.continue_button.click()
     assert win.stack.currentWidget() is win.mapping_screen
+    assert win.mapping_screen.has_loaded_sheet
+    assert win.breadcrumb_current.text() == "Column mapping"
 
     # "Rate" is ambiguous -> validation fails until confirmed
     val_before = win.mapping_screen.current_validation()
     assert not val_before.is_valid
     assert "selling_price" in val_before.unconfirmed_fields
-    assert win.mapping_screen._confirm_buttons["selling_price"].isVisibleTo(
-        win.mapping_screen
-    ) or not win.mapping_screen._confirm_buttons["selling_price"].isHidden()
+    assert not win.mapping_screen._confirm_buttons["selling_price"].isHidden()
 
     # Confirm ambiguous suggestion
     win.mapping_screen._confirm_buttons["selling_price"].click()
@@ -77,6 +137,8 @@ def test_end_to_end_import_mapping_save_and_restore(
     win.mapping_screen.continue_button.click()
     assert win.stack.currentWidget() is win.phase3_screen
     assert win.phase3_screen.summary_table.rowCount() == 4
+    assert win.import_screen.metric_mapped_val.text() == "4 / 14"
+    assert win.import_screen.metric_attention_val.text() == "0"
     win.close()
     db1.close()
 

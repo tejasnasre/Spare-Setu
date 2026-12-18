@@ -11,7 +11,12 @@ from pathlib import Path
 import sqlite3
 
 from config.settings import get_db_path
-from database.models import InventorySourceRecord, SourceColumnMappingRecord
+from database.models import (
+    ActivityLogRecord,
+    ActivityStatus,
+    InventorySourceRecord,
+    SourceColumnMappingRecord,
+)
 
 logger = logging.getLogger("databridge.database")
 
@@ -111,6 +116,25 @@ class LocalDatabase:
                 """
                 CREATE INDEX IF NOT EXISTS idx_mappings_source
                 ON source_column_mappings(source_id);
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS activity_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_id INTEGER REFERENCES inventory_sources(id) ON DELETE SET NULL,
+                    activity TEXT NOT NULL,
+                    details TEXT NOT NULL,
+                    records_label TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL CHECK (status IN ('success', 'warning', 'error')),
+                    created_at TEXT NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_activity_created
+                ON activity_logs(created_at DESC, id DESC);
                 """
             )
         logger.debug("Initialized SQLite schema at %s", self.db_path)
@@ -314,3 +338,72 @@ class LocalDatabase:
                 (limit,),
             ).fetchall()
             return [self._row_to_source(row) for row in rows]
+
+    @staticmethod
+    def _row_to_activity(row: sqlite3.Row) -> ActivityLogRecord:
+        status_val = str(row["status"])
+        status: ActivityStatus = (
+            status_val if status_val in ("success", "warning", "error") else "success"  # type: ignore[assignment]
+        )
+        return ActivityLogRecord(
+            id=int(row["id"]),
+            source_id=int(row["source_id"]) if row["source_id"] is not None else None,
+            activity=str(row["activity"]),
+            details=str(row["details"]),
+            records_label=str(row["records_label"]),
+            status=status,
+            created_at=str(row["created_at"]),
+        )
+
+    def add_activity_log(
+        self,
+        activity: str,
+        details: str,
+        records_label: str = "",
+        status: ActivityStatus = "success",
+        source_id: int | None = None,
+    ) -> ActivityLogRecord:
+        """Persist a local UI/sync activity event inside a transaction."""
+        now = utc_now_iso()
+        with self._connection(write=True) as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO activity_logs (
+                    source_id, activity, details, records_label, status, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?);
+                """,
+                (source_id, activity, details, records_label, status, now),
+            )
+            log_id = cursor.lastrowid
+            row = conn.execute(
+                "SELECT * FROM activity_logs WHERE id = ?;", (log_id,)
+            ).fetchone()
+            assert row is not None
+            return self._row_to_activity(row)
+
+    def list_activity_logs(
+        self, limit: int = 50, status_filter: str | None = None
+    ) -> list[ActivityLogRecord]:
+        """Return recent local activity logs, optionally filtered by status."""
+        with self._connection(write=False) as conn:
+            if status_filter in ("success", "warning", "error"):
+                rows = conn.execute(
+                    """
+                    SELECT * FROM activity_logs
+                    WHERE status = ?
+                    ORDER BY id DESC
+                    LIMIT ?;
+                    """,
+                    (status_filter, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT * FROM activity_logs
+                    ORDER BY id DESC
+                    LIMIT ?;
+                    """,
+                    (limit,),
+                ).fetchall()
+            return [self._row_to_activity(row) for row in rows]
