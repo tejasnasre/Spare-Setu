@@ -30,6 +30,8 @@ export default function Home() {
 
   const refresh = () => void Promise.all([featured.refetch(), cats.refetch(), viewer.ready ? dash.refetch() : null]);
   const stockedCats = (cats.data ?? []).filter((c) => c.itemCount > 0);
+  /** Sellers get the inbox/stock widgets; buyer-only businesses (acceptsRequests off) keep the storefront. */
+  const seller = !!viewer.business && viewer.business.acceptsRequests !== false;
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: t.colors.background }}>
@@ -67,7 +69,7 @@ export default function Home() {
             )}
           </Pressable>
         </View>
-        {/* Search + three quick-input boxes (voice, barcode, text scan). Kept at 42pt so all four fit
+        {/* Search + three quick-input boxes (voice, barcode, photo search). Kept at 42pt so all four fit
             on a 360dp phone and the field still shows a full hint. */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Pressable
@@ -81,7 +83,7 @@ export default function Home() {
           </Pressable>
           <QuickBox icon="mic" label={tr("search.voiceSearchA11y")} onPress={() => router.push("/voice-search")} />
           <QuickBox icon="qr" label={tr("home.scanBarcodeA11y")} onPress={() => router.push("/scan")} />
-          <QuickBox icon="scan" label={tr("home.scanTextA11y")} onPress={() => router.push("/ocr")} />
+          <QuickBox icon="camera" label={tr("search.photoSearchA11y")} onPress={() => router.push("/photo-search")} />
         </View>
         <LocationRow />
       </View>
@@ -119,7 +121,7 @@ export default function Home() {
 
           {viewer.ready && dash.data && <BuyerStrip openRequests={dash.data.buyer.openRequests} offers={dash.data.buyer.awaitingDecision} orders={dash.data.buyer.activeOrders} />}
 
-          {viewer.ready && dash.data && (
+          {seller && viewer.ready && dash.data && (
             <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
               <Pressable
                 accessibilityRole="button"

@@ -20,6 +20,7 @@ import {
   type RequestDetail as RequestDetailData,
 } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
+import { roleCan } from "@/lib/permissions";
 import { ago, conditionLabel, km, label, num, requestStatusLabel, rupees, sellerTypeLabel, shortDate, qty, urgencyLabel } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { PartRequest, Quote, RequestRouting } from "@/lib/types";
@@ -81,9 +82,9 @@ function BuyerRequestDetail({
   const cancel = useCancelRequest(id);
   const startThread = useStartThread();
   const viewer = useViewer();
-  const canApproveSubstitute = (viewer.business?.role ?? "")
-    .split(",")
-    .some((r) => ["owner", "admin", "maintenance"].includes(r.trim()));
+  const canApproveSubstitute = roleCan(viewer.business?.role, { purchase: ["approve_substitute"] });
+  const canAcceptQuote = roleCan(viewer.business?.role, { purchase: ["accept_quote"] });
+  const canRejectQuote = roleCan(viewer.business?.role, { purchase: ["reject_quote"] });
   const [code, setCode] = useState<{ code: string; orderId: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [pendingReject, setPendingReject] = useState<string | null>(null);
@@ -264,12 +265,12 @@ function BuyerRequestDetail({
             q={qt}
             best={i === 0 && quotes.length > 1}
             accepting={accept.isPending && accept.variables === qt.id}
-            onAccept={open ? () => (accept.reset(), setPending(qt.id)) : undefined}
+            onAccept={open && canAcceptQuote ? () => (accept.reset(), setPending(qt.id)) : undefined}
             rejecting={reject.isPending && reject.variables?.quoteId === qt.id}
             onMessage={qt.organizationId ? () => void messageSeller(qt.organizationId!) : undefined}
             messaging={startThread.isPending}
             onReject={
-              open
+              open && canRejectQuote
                 ? () => {
                     reject.reset();
                     setRejectReason("");
