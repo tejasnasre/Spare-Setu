@@ -8,7 +8,6 @@
         "@better-auth/expo": "^1.7.30",
         "@elysiajs/cors": "^1.4.3",
         "@langchain/core": "^1.5.5",
-        "@neondatabase/serverless": "^1.2.2",
         "better-auth": "^1.7.30",
         "drizzle-orm": "^0.45.4",
         "elysia": "^1.4.32",
@@ -111,8 +110,6 @@
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
     "@langchain/core": ["@langchain/core@1.5.6", "", { "dependencies": { "@cfworker/json-schema": "^4.1.4", "@standard-schema/spec": "^1.1.0", "js-tiktoken": "^1.0.12", "langsmith": ">=0.11.0 <1.0.0", "mustache": "^4.2.0", "p-queue": "^6.6.2", "zod": "^4.6.6" } }, "sha512-A2EIz2ac+0uyZAqyuYw2eDA5U7y4qUTD7KkC59M5jEzESIL2ChzXc57ooPEfu1vlBcSfqi6yB7MHDHaEUJLDsw=="],
-
-    "@neondatabase/serverless": ["@neondatabase/serverless@1.2.2", "", {}, "sha512-Zkq+/V9o34IKntqe8c0JMjxQ+MLF/t695x4IXHMKchHk/rn8rqpC1oZ3qouh1UFMDr/nRlrCtSlcsaxTmeclJg=="],
 
     "@noble/ciphers": ["@noble/ciphers@2.5.0", "", {}, "sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww=="],
 

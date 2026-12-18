@@ -1,24 +1,18 @@
 /**
- * Neon Postgres via the WebSocket-pooled driver. Unlike neon-http, this supports
- * real interactive transactions, which order placement / stock reservation need.
+ * Postgres via Bun's built-in client (Bun.sql). Works against Supabase in
+ * production and the local docker Postgres in development. Real interactive
+ * transactions are supported, which order placement / stock reservation need.
+ *
+ * Production must use Supabase's *session* pooler (port 5432) or the direct
+ * connection, not the transaction pooler (6543): the sweeper holds a
+ * session-level advisory lock, which transaction pooling would break.
  */
-import { Pool, neonConfig } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
+import { SQL } from "bun";
+import { drizzle } from "drizzle-orm/bun-sql";
 import * as schema from "./schema";
 import { env } from "../config/env";
 
-neonConfig.webSocketConstructor = WebSocket;
-
-// Local development against docker-compose.dev.yml (plain Postgres behind Neon's wsproxy).
-if (process.env.NEON_LOCAL_PROXY && !env.isProd) {
-  const proxy = process.env.NEON_LOCAL_PROXY;
-  neonConfig.wsProxy = () => `${proxy}/v1`;
-  neonConfig.useSecureWebSocket = false;
-  neonConfig.pipelineTLS = false;
-  neonConfig.pipelineConnect = false;
-}
-
-export const pool = new Pool({ connectionString: env.databaseUrl, max: Number(process.env.DB_POOL_MAX ?? 10) });
-export const db = drizzle(pool, { schema, casing: "snake_case" });
+export const client = new SQL(env.databaseUrl, { max: Number(process.env.DB_POOL_MAX ?? 10) });
+export const db = drizzle({ client, schema, casing: "snake_case" });
 export type DB = typeof db;
 export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];

@@ -3,7 +3,7 @@
  * API instances only one runs each tick.
  */
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
-import { db, pool } from "../db";
+import { client, db } from "../db";
 import { order, partRequest, quote } from "../db/schema";
 import { transition, DISPUTE_WINDOW_H } from "../lib/orders";
 import { checkPushReceipts, notifyOrg } from "../lib/notify";
@@ -13,17 +13,18 @@ import { indexEmbeddings } from "./embeddings";
 const LOCK_KEY = 72_731_001;
 
 async function withLock(fn: () => Promise<void>) {
-  const client = await pool.connect();
+  // Advisory locks are per session, so lock and unlock on one reserved connection.
+  const conn = await client.reserve();
   try {
-    const r = await client.query("select pg_try_advisory_lock($1) as ok", [LOCK_KEY]);
-    if (!r.rows[0]?.ok) return;
+    const [r] = await conn`select pg_try_advisory_lock(${LOCK_KEY}) as ok`;
+    if (!r?.ok) return;
     try {
       await fn();
     } finally {
-      await client.query("select pg_advisory_unlock($1)", [LOCK_KEY]);
+      await conn`select pg_advisory_unlock(${LOCK_KEY})`;
     }
   } finally {
-    client.release();
+    conn.release();
   }
 }
 

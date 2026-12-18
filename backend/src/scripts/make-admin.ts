@@ -1,6 +1,6 @@
 /** Promote a user to Spare Setu staff.  Usage: bun run make-admin you@company.com [admin|verifier] */
 import { eq } from "drizzle-orm";
-import { db, pool } from "../db";
+import { client, db } from "../db";
 import { user } from "../db/schema";
 import { audit } from "../lib/audit";
 
@@ -15,4 +15,4 @@ else {
   await audit({ action: "admin.role_granted", entityType: "user", entityId: r[0]!.id, meta: { role, via: "cli" } });
   console.log(`${email} is now ${role}`);
 }
-await pool.end();
+await client.close();

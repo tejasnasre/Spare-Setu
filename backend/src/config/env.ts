@@ -62,7 +62,10 @@ if (isProd) {
   if (!/^https:\/\//.test(env.authUrl) || /localhost|127\.0\.0\.1/.test(env.authUrl)) {
     throw new Error("BETTER_AUTH_URL must be the public https URL of the API in production (email links and cookies depend on it)");
   }
-  if (process.env.NEON_LOCAL_PROXY) throw new Error("NEON_LOCAL_PROXY must not be set in production");
+  // Supabase transaction pooler (6543) breaks the jobs' session-level advisory lock; use the session pooler (5432).
+  if (/\.pooler\.supabase\.com:6543\b/.test(env.databaseUrl)) {
+    throw new Error("DATABASE_URL must use Supabase's session pooler (port 5432), not the transaction pooler (6543)");
+  }
   if (env.authSecret.length < 32) throw new Error("BETTER_AUTH_SECRET must be >= 32 chars in production");
   if (!env.brevo.apiKey) throw new Error("BREVO_API_KEY is required in production");
   if (!env.imagekit.privateKey) throw new Error("IMAGEKIT_PRIVATE_KEY is required in production");

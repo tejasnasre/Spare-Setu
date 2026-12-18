@@ -140,5 +140,5 @@ async function counterpartyCanView(mediaId: string, userId: string) {
       join member m on m.user_id = ${userId} and m.organization_id in (o.buyer_organization_id, o.seller_organization_id)
       where ${mediaId} = any(d.evidence_media_ids)
     limit 1`);
-  return r.rows.length > 0;
+  return r.length > 0;
 }

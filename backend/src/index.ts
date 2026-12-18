@@ -15,7 +15,7 @@ import { meModule } from "./modules/me";
 import { adminModule } from "./modules/admin";
 import { browseModule } from "./modules/browse";
 import { startJobs } from "./jobs/sweeper";
-import { pool } from "./db";
+import { client } from "./db";
 import { log } from "./lib/logger";
 import { connectRedis, redis, redisPing } from "./lib/rate-limit";
 
@@ -36,7 +36,7 @@ export const app = new Elysia({ serve: { maxRequestBodySize: 6 * 1024 * 1024 } }
   .get("/health", async ({ set }) => {
     const t = performance.now();
     const [dbOk, cache] = await Promise.all([
-      pool.query("select 1").then(() => true, () => false),
+      client`select 1`.then(() => true, () => false),
       redisPing(),
     ]);
     // Redis down is degraded (rate limits fall back to memory), not fatal.
@@ -72,7 +72,7 @@ if (import.meta.main) {
     log.info("api.shutdown", { sig });
     stopJobs();
     await app.stop();
-    await pool.end();
+    await client.close();
     redis?.close();
     process.exit(0);
   };
