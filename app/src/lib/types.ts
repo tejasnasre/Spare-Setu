@@ -1,6 +1,20 @@
 /** Response shapes from docs/api.md (only the fields the app reads). */
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
+/** Snap and Speak AI: editable request draft extracted from a photo and/or voice note. */
+export type RequestDraft = {
+  title: string;
+  rawPartNumber: string | null;
+  brandText: string | null;
+  size: string | null;
+  quantity: number;
+  urgency: "line_down" | "urgent" | "planned";
+  description: string | null;
+  transcript: string | null;
+  uncertain: ("title" | "partNumber" | "brand" | "size" | "quantity" | "urgency")[];
+  followUpQuestion: string | null;
+};
+
 export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean; acceptsRequests?: boolean | null };
 
 /** Private business profile returned by `GET /v1/businesses/me`. */

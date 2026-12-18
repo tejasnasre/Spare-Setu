@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -389,6 +389,25 @@ export function useCreateRequest() {
       qc.invalidateQueries({ queryKey: keys.requests });
       qc.invalidateQueries({ queryKey: keys.dashboard });
     },
+  });
+}
+
+/** Snap and Speak AI: photo + voice note → editable request draft. Slow calls fall back after 32 s. */
+export function useRequestDraft() {
+  return useMutation({
+    mutationFn: (body: { imageMediaId?: string; audioMediaId?: string }) =>
+      api<{ draft: RequestDraft; provider: string }>("/v1/ai/request-draft", { body, timeoutMs: 32_000 }),
+  });
+}
+
+/** V3 smart intake: OCR register lines → AI stock rows. */
+export function useInventoryAiParse() {
+  return useMutation({
+    mutationFn: (lines: { text: string }[]) =>
+      api<{ items: { title: string; rawPartNumber?: string; brandText?: string; quantity: number; unitPricePaise?: number | null }[]; provider: string }>(
+        "/v1/ai/inventory-parse",
+        { body: { lines }, timeoutMs: 32_000 },
+      ),
   });
 }
 
