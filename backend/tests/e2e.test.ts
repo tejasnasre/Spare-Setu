@@ -246,11 +246,67 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     expect(again.status).toBe(409);
   });
 
-  test("order lifecycle with handover code", async () => {
+  test("order lifecycle: rider booking, live tracking, handover code", async () => {
     expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: buyer.cookie, org: buyerOrg, body: { status: "confirmed" } })).status).toBe(403);
     expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "confirmed" } })).status).toBe(200);
     expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "completed" } })).status).toBe(409);
-    expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "out_for_delivery" } })).status).toBe(200);
+
+    // Rider booking: only the seller, only for delivery orders, transitions to out_for_delivery.
+    const buyerBook = await call("POST", `/v1/orders/${orderId}/delivery`, { cookie: buyer.cookie, org: buyerOrg, body: { riderName: "Raju", riderPhone: "9876543210" } });
+    expect(buyerBook.status).toBe(403);
+    const badPhone = await call("POST", `/v1/orders/${orderId}/delivery`, { cookie: dealer.cookie, org: dealerOrg, body: { riderName: "Raju", riderPhone: "123" } });
+    expect(badPhone.status).toBe(422);
+    const book = await call("POST", `/v1/orders/${orderId}/delivery`, {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { riderName: "Raju Yadav", riderPhone: "98765 43210", vehicleNumber: "MH31 AB 1234" },
+    });
+    expect(book.status).toBe(201);
+    expect(book.json.orderStatus).toBe("out_for_delivery");
+    expect(book.json.delivery).toMatchObject({ status: "booked", riderName: "Raju Yadav", riderPhone: "+919876543210", vehicleNumber: "MH31 AB 1234" });
+    const token = book.json.delivery.trackingToken as string;
+    expect(token).toHaveLength(32);
+    expect(book.json.delivery.trackingUrl).toContain(`/track/${token}`);
+
+    // Both parties see rider details + live tracking URL on the order.
+    const partyDet = await call("GET", `/v1/orders/${orderId}`, { cookie: buyer.cookie, org: buyerOrg });
+    expect(partyDet.json.order.status).toBe("out_for_delivery");
+    expect(partyDet.json.delivery).toMatchObject({ riderName: "Raju Yadav", status: "booked", trackingToken: token });
+
+    // Public tokenized tracking page (JSON + HTML) needs no cookie.
+    const pubTrack = await call("GET", `/v1/track/${token}`);
+    expect(pubTrack.status).toBe(200);
+    expect(pubTrack.json.order.code).toBe(partyDet.json.order.code);
+    expect(pubTrack.json.order.partDescription).toContain("6205");
+    expect(pubTrack.json.delivery).toMatchObject({ riderName: "Raju Yadav", riderPhone: "+919876543210", status: "booked" });
+    expect(pubTrack.json.delivery.dropLat).not.toBeNull();
+    expect(pubTrack.json.events.map((e: any) => e.status)).toEqual(["booked"]);
+    expect(pubTrack.json.delivery.trackingToken).toBeUndefined();
+    const pageHtml = await call("GET", `/track/${token}`);
+    expect(pageHtml.status).toBe(200);
+    expect(pageHtml.headers.get("content-type")).toContain("text/html");
+    expect(String(pageHtml.json)).toContain("Raju Yadav");
+    expect(String(pageHtml.json)).toContain(partyDet.json.order.code);
+    expect((await call("GET", "/v1/track/not-a-real-token-000000000000")).status).toBe(404);
+
+    // Rider browser shares live location/status with the capability token.
+    const ping = await call("POST", `/v1/track/${token}/location`, {
+      body: { lat: 21.106, lng: 78.983, status: "picked_up", note: "Picked up from counter" },
+    });
+    expect(ping.status).toBe(200);
+    expect(ping.json.status).toBe("picked_up");
+    expect(ping.json.distanceRemainingKm).toBeGreaterThan(0);
+    const sellerPing = await call("POST", `/v1/orders/${orderId}/delivery/location`, {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { lat: 21.103, lng: 78.981, status: "in_transit" },
+    });
+    expect(sellerPing.status).toBe(200);
+    expect(sellerPing.json.delivery.status).toBe("in_transit");
+    expect(sellerPing.json.delivery.distanceRemainingKm).toBeLessThan(ping.json.distanceRemainingKm);
+    const afterPing = await call("GET", `/v1/track/${token}`);
+    expect(afterPing.json.delivery).toMatchObject({ status: "in_transit", currentLat: 21.103, currentLng: 78.981 });
+    expect(afterPing.json.delivery.lastLocationAt).not.toBeNull();
+    expect(afterPing.json.events.map((e: any) => e.status)).toEqual(["booked", "picked_up", "in_transit"]);
+
     const wrong = code === "000000" ? "111111" : "000000";
     expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "delivered", handoverCode: wrong } })).status).toBe(422);
     expect((await call("POST", `/v1/orders/${orderId}/status`, { cookie: dealer.cookie, org: dealerOrg, body: { status: "delivered", handoverCode: code } })).status).toBe(200);
@@ -261,6 +317,12 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     expect(done.status).toBe(200);
     const det = await call("GET", `/v1/orders/${orderId}`, { cookie: buyer.cookie, org: buyerOrg });
     expect(det.json.events.map((e: any) => e.toStatus)).toEqual(["placed", "confirmed", "out_for_delivery", "delivered", "completed"]);
+    expect(det.json.delivery.status).toBe("delivered");
+    expect(det.json.delivery.deliveredAt).not.toBeNull();
+    const closedTrack = await call("GET", `/v1/track/${token}`);
+    expect(closedTrack.json.delivery.status).toBe("delivered");
+    expect(closedTrack.json.events.map((e: any) => e.status)).toEqual(["booked", "picked_up", "in_transit", "delivered"]);
+    expect((await call("POST", `/v1/track/${token}/location`, { body: { lat: 21.1, lng: 78.98 } })).status).toBe(409);
     expect(det.json.counterparty.phone).toBe("+919876543210");
     const [req] = await db.select().from(S.partRequest).where(eq(S.partRequest.id, requestId));
     expect(req!.status).toBe("fulfilled");

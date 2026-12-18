@@ -103,6 +103,7 @@ export const orderStatus = pgEnum("order_status", [
   "cancelled",
   "disputed",
 ]);
+export const deliveryStatus = pgEnum("delivery_status", ["booked", "picked_up", "in_transit", "delivered", "cancelled"]);
 export const paymentTerms = pgEnum("payment_terms", ["advance", "cash_on_delivery", "upi_on_delivery", "credit_7", "credit_15", "credit_30"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "partially_paid", "paid"]);
 export const disputeReason = pgEnum("dispute_reason", ["wrong_part", "damaged", "not_delivered", "counterfeit", "quantity_mismatch", "price_mismatch", "other"]);
@@ -688,6 +689,56 @@ export const orderEvent = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.orderId, t.createdAt)],
+);
+
+/**
+ * Delivery rider booking + live tracking for one order (1:1). The token in
+ * `tracking_token` is a capability URL a rider can open in a browser to share
+ * live location without installing the app.
+ */
+export const orderDelivery = pgTable(
+  "order_delivery",
+  {
+    id: id(),
+    orderId: text().notNull().unique().references(() => order.id, { onDelete: "cascade" }),
+    status: deliveryStatus().notNull().default("booked"),
+    riderName: text().notNull(),
+    riderPhone: text().notNull(),
+    vehicleNumber: text(),
+    trackingToken: text().notNull().unique(),
+    pickupLabel: text(),
+    pickupLat: doublePrecision(),
+    pickupLng: doublePrecision(),
+    dropLabel: text(),
+    dropLat: doublePrecision(),
+    dropLng: doublePrecision(),
+    currentLat: doublePrecision(),
+    currentLng: doublePrecision(),
+    lastLocationAt: timestamp({ withTimezone: true }),
+    locationNote: text(),
+    bookedByUserId: text().references(() => user.id, { onDelete: "set null" }),
+    startedAt: timestamp({ withTimezone: true }),
+    deliveredAt: timestamp({ withTimezone: true }),
+    cancelledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.status)],
+);
+
+/** Status changes (booked / picked up / in transit / delivered) shown on the tracking timeline. */
+export const deliveryEvent = pgTable(
+  "delivery_event",
+  {
+    id: id(),
+    deliveryId: text().notNull().references(() => orderDelivery.id, { onDelete: "cascade" }),
+    status: deliveryStatus().notNull(),
+    lat: doublePrecision(),
+    lng: doublePrecision(),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.deliveryId, t.createdAt)],
 );
 
 export const review = pgTable(

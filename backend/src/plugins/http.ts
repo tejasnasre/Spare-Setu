@@ -24,12 +24,14 @@ export const http = new Elysia({ name: "http" })
     ip: clientIp(request, server as never),
     startedAt: performance.now(),
   }))
-  .onRequest(({ set }) => {
+  .onRequest(({ set, request }) => {
+    const pathname = new URL(request.url).pathname;
     set.headers["x-content-type-options"] = "nosniff";
     set.headers["x-frame-options"] = "DENY";
     set.headers["referrer-policy"] = "no-referrer";
     set.headers["cross-origin-resource-policy"] = "same-site";
-    set.headers["permissions-policy"] = "camera=(), microphone=(), geolocation=()";
+    // Public rider tracking page shares location from the browser; everything else denies geolocation.
+    set.headers["permissions-policy"] = pathname.startsWith("/track/") ? "geolocation=(self)" : "camera=(), microphone=(), geolocation=()";
     if (env.isProd) set.headers["strict-transport-security"] = "max-age=63072000; includeSubDomains";
   })
   // Global per-IP ceiling to blunt scraping / floods. Routes add tighter, per-user limits.

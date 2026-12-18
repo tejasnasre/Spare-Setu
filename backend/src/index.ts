@@ -10,6 +10,7 @@ import { inventoryModule } from "./modules/inventory";
 import { requestsModule } from "./modules/requests";
 import { quotesModule } from "./modules/quotes";
 import { ordersModule } from "./modules/orders";
+import { deliveryModule } from "./modules/delivery";
 import { messagingModule } from "./modules/messaging";
 import { meModule } from "./modules/me";
 import { adminModule } from "./modules/admin";
@@ -60,6 +61,7 @@ export const app = new Elysia({ serve: { maxRequestBodySize: 6 * 1024 * 1024 } }
   .use(requestsModule)
   .use(quotesModule)
   .use(ordersModule)
+  .use(deliveryModule)
   .use(messagingModule)
   .use(meModule)
   .use(adminModule)

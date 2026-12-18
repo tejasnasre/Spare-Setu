@@ -8,7 +8,7 @@
  */
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "../db";
-import { businessProfile, inventoryItem, order, orderEvent, organization, partRequest, quote, thread } from "../db/schema";
+import { businessProfile, deliveryEvent, inventoryItem, order, orderDelivery, orderEvent, organization, partRequest, quote, thread } from "../db/schema";
 import type { PartySnapshot } from "../db/schema";
 import { computeTotals } from "./money";
 import { handoverCode, sha256, shortCode } from "./ids";
@@ -288,6 +288,19 @@ export async function transition(input: {
     }
     await tx.update(order).set(patch).where(eq(order.id, o.id));
     await tx.insert(orderEvent).values({ orderId: o.id, actorUserId: input.actorUserId, actorOrganizationId: input.actorOrgId, fromStatus: o.status, toStatus: input.to, note: input.note });
+
+    // ---- rider delivery sync: delivered/cancelled order closes its delivery and timeline
+    if (input.to === "delivered" || input.to === "cancelled") {
+      const next = input.to === "delivered" ? "delivered" : "cancelled";
+      const closed = await tx
+        .update(orderDelivery)
+        .set(next === "delivered" ? { status: "delivered", deliveredAt: new Date() } : { status: "cancelled", cancelledAt: new Date() })
+        .where(and(eq(orderDelivery.orderId, o.id), inArray(orderDelivery.status, ["booked", "picked_up", "in_transit"])))
+        .returning({ id: orderDelivery.id });
+      if (closed.length) {
+        await tx.insert(deliveryEvent).values({ deliveryId: closed[0]!.id, status: next, note: input.note ?? null });
+      }
+    }
 
     // ---- stock effects
     if (o.inventoryItemId) {

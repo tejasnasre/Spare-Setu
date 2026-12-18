@@ -1,13 +1,14 @@
 import { Elysia, t } from "elysia";
 import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { db } from "../db";
-import { businessProfile, dispute, mediaAsset, order, orderEvent, review } from "../db/schema";
+import { businessProfile, dispute, mediaAsset, order, orderDelivery, orderEvent, review } from "../db/schema";
 import { context } from "../plugins/context";
 import { http } from "../plugins/http";
 import { buyListing, regenerateHandoverCode, sideOf, transition } from "../lib/orders";
 import { roleAllows } from "../lib/permissions";
 import { notifyOrg } from "../lib/notify";
 import { orderPlacedSms } from "../lib/sms";
+import { presentDelivery } from "../lib/delivery";
 import { audit } from "../lib/audit";
 import { env } from "../config/env";
 import { conflict, forbidden, notFound, unprocessable } from "../lib/errors";
@@ -166,15 +167,17 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
     "/:id",
     async ({ params, biz }) => {
       const o = await loadMine(params.id, biz.id);
-      const [events, reviews, disputes] = await Promise.all([
+      const [events, reviews, disputes, delivery] = await Promise.all([
         db.select().from(orderEvent).where(eq(orderEvent.orderId, o.id)).orderBy(orderEvent.createdAt),
         db.select().from(review).where(eq(review.orderId, o.id)),
         db.select().from(dispute).where(eq(dispute.orderId, o.id)),
+        db.select().from(orderDelivery).where(eq(orderDelivery.orderId, o.id)).then((rows) => rows[0] ?? null),
       ]);
       return {
         order: present(o, biz.id),
         // Contact details come from the legal snapshots — visible only to the two parties.
         counterparty: sideOf(o, biz.id) === "buyer" ? o.sellerSnapshot : o.buyerSnapshot,
+        delivery: delivery ? presentDelivery(delivery, o) : null,
         events,
         reviews,
         disputes,
