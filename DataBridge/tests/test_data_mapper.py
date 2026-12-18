@@ -83,6 +83,11 @@ def test_spare_setu_domain_fields_and_standalone_description_ambiguity() -> None
     assert sugs_both["description"].suggested_column_index == 1
     assert sugs_both["description"].status == "confident"
 
+    # Duplicate generic "Price" column must not falsely map to sku
+    cols_dup_price = _cols("Description", "Stock", "Price", "Price")
+    sugs_dup = {s.standard_field: s for s in suggest_mappings(cols_dup_price)}
+    assert sugs_dup["sku"].suggested_column_index is None
+
 
 def test_validate_mapping_strict_one_to_one_and_required_fields() -> None:
     cols = _cols("Name", "Qty", "Code")

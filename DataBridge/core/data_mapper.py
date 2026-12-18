@@ -341,7 +341,9 @@ def _score_pair(
     if norm_header in synonyms:
         score = 0.96
         reason = f"Exact keyword match ('{col.raw_name}')"
-    elif norm_header in _AMBIGUOUS_PHRASES and field_key in _AMBIGUOUS_PHRASES[norm_header]:
+    elif norm_header in _AMBIGUOUS_PHRASES:
+        if field_key not in _AMBIGUOUS_PHRASES[norm_header]:
+            return (0.0, False, "")
         # Ambiguous generic phrase such as "Price", "Rate", or standalone "Description"
         if norm_header in ("description", "desc", "details"):
             if field_key == "product_name" and not has_explicit_product_name_col:
@@ -380,12 +382,12 @@ def _score_pair(
                 best_sim = combined
                 best_syn = syn
         score = best_sim
-        if score >= 0.55:
+        if score >= 0.65:
             reason = f"Fuzzy match with '{best_syn}' ({int(score * 100)}%)"
 
     # Lightweight sample-data compatibility adjustment
     spec = STANDARD_FIELD_MAP[field_key]
-    if score >= 0.55 and (profile["numeric_ratio"] + profile["text_ratio"]) > 0:
+    if score >= 0.65 and (profile["numeric_ratio"] + profile["text_ratio"]) > 0:
         if spec.data_type in ("number", "currency"):
             score += (profile["numeric_ratio"] - 0.5) * 0.06
         elif field_key == "product_name":
@@ -420,7 +422,7 @@ def suggest_mappings(
             score, force_amb, reason = _score_pair(
                 spec.key, col, profiles[col.index], has_explicit_product_name
             )
-            if score >= 0.55:
+            if score >= 0.65:
                 field_scores.append((col.index, score, force_amb, reason))
                 all_pairs.append((score, col.index, spec.key, force_amb, reason))
         field_scores.sort(key=lambda item: (-item[1], item[0]))
