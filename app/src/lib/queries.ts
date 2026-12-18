@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, SubstitutesResult, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Delivery, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, SubstitutesResult, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -353,10 +353,61 @@ export const useOrder = (id: string) =>
   useQuery({
     queryKey: keys.order(id),
     queryFn: () =>
-      api<{ order: Order; counterparty: Order["sellerSnapshot"]; events?: { id: string; status: string; note: string | null; createdAt: string }[]; disputes?: Dispute[] }>(
-        `/v1/orders/${id}`,
-      ),
+      api<{
+        order: Order;
+        counterparty: Order["sellerSnapshot"];
+        delivery?: Delivery | null;
+        events?: { id: string; status: string; note: string | null; createdAt: string }[];
+        disputes?: Dispute[];
+      }>(`/v1/orders/${id}`),
+    // Live tracking: refresh every 15s while a delivery is being fulfilled.
+    refetchInterval: (q) => {
+      const data = q.state.data;
+      if (!data) return false;
+      const activeDelivery = !!data.delivery && ["booked", "picked_up", "in_transit"].includes(data.delivery.status);
+      return activeDelivery || data.order.status === "out_for_delivery" ? 15_000 : false;
+    },
   });
+
+/** V4 Later: seller books / updates a delivery rider (first booking dispatches the order). */
+export function useBookRider(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { riderName: string; riderPhone: string; vehicleNumber?: string }) =>
+      api<{ delivery: Delivery; orderStatus: string }>(`/v1/orders/${orderId}/delivery`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useUpdateDeliveryLocation(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { lat?: number; lng?: number; status?: "picked_up" | "in_transit"; note?: string }) =>
+      api<{ delivery: Delivery }>(`/v1/orders/${orderId}/delivery/location`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+export function useUpdateOrderStatus(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { status: "confirmed" | "ready_for_pickup" | "out_for_delivery" | "delivered" | "completed" | "cancelled"; note?: string; handoverCode?: string }) =>
+      api<Order>(`/v1/orders/${orderId}/status`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: keys.requests });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
 
 export function useRaiseDispute(orderId: string) {
   const qc = useQueryClient();

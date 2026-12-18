@@ -349,6 +349,36 @@ export type Quote = {
   substituteApprovalNote?: string | null;
 };
 
+export type DeliveryStatus = "booked" | "picked_up" | "in_transit" | "delivered" | "cancelled";
+
+export type Delivery = {
+  id: string;
+  orderId: string;
+  status: DeliveryStatus;
+  riderName: string;
+  riderPhone: string;
+  vehicleNumber: string | null;
+  pickupLabel: string | null;
+  pickupLat: number | null;
+  pickupLng: number | null;
+  dropLabel: string | null;
+  dropLat: number | null;
+  dropLng: number | null;
+  currentLat: number | null;
+  currentLng: number | null;
+  lastLocationAt: string | null;
+  locationNote: string | null;
+  distanceRemainingKm: number | null;
+  trackingToken: string;
+  trackingUrl: string;
+  bookedByUserId?: string | null;
+  startedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type Order = {
   id: string;
   code: string;

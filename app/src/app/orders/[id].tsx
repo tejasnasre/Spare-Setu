@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { RefreshControl, View } from "react-native";
+import { Linking, RefreshControl, Share, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Chip, ConfirmDialog, Divider, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
-import { useOrder, useRaiseDispute } from "@/lib/queries";
+import { useBookRider, useOrder, useRaiseDispute, useUpdateDeliveryLocation, useUpdateOrderStatus } from "@/lib/queries";
 import { pickDocumentFromFiles, uploadMedia, type PickedFile } from "@/lib/media";
-import { ago, conditionLabel, num, orderStatusLabel, roleLabel, rupees, shortDate } from "@/lib/format";
+import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
+import { ago, conditionLabel, km, num, orderStatusLabel, roleLabel, rupees, shortDate } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import type { Dispute } from "@/lib/types";
+import type { Delivery, Dispute } from "@/lib/types";
 
 const pickupSteps = ["placed", "confirmed", "ready_for_pickup", "delivered", "completed"];
 const deliverySteps = ["placed", "confirmed", "out_for_delivery", "delivered", "completed"];
@@ -17,6 +18,8 @@ const disputeReasons = ["wrong_part", "damaged", "not_delivered", "counterfeit",
 type DisputeReason = (typeof disputeReasons)[number];
 
 const disputeTone = (status: Dispute["status"]) => (status === "resolved" ? "success" : status === "rejected" ? "danger" : status === "under_review" ? "warning" : "accent") as "success" | "danger" | "warning" | "accent";
+const deliveryTone = (status: Delivery["status"]) => (status === "delivered" ? "success" : status === "cancelled" ? "danger" : status === "booked" ? "warning" : "accent") as "success" | "danger" | "warning" | "accent";
+const activeDeliveryStatuses: Delivery["status"][] = ["booked", "picked_up", "in_transit"];
 
 export default function OrderDetail() {
   const t = useAppTheme();
@@ -24,13 +27,26 @@ export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
   const raise = useRaiseDispute(id);
+  const book = useBookRider(id);
+  const updateLocation = useUpdateDeliveryLocation(id);
+  const updateStatus = useUpdateOrderStatus(id);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [reason, setReason] = useState<DisputeReason>("wrong_part");
   const [description, setDescription] = useState("");
   const [evidence, setEvidence] = useState<PickedFile[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [disputeError, setDisputeError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ tone: "success"; title: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "success"; title: string; body?: string } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [riderOpen, setRiderOpen] = useState(false);
+  const [riderName, setRiderName] = useState("");
+  const [riderPhone, setRiderPhone] = useState("");
+  const [vehicleNumber, setVehicleNumber] = useState("");
+  const [riderError, setRiderError] = useState<string | null>(null);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverCode, setHandoverCode] = useState("");
+  const [handoverError, setHandoverError] = useState<string | null>(null);
+  const [locationBusy, setLocationBusy] = useState<string | null>(null);
 
   if (q.isPending)
     return (
@@ -45,13 +61,102 @@ export default function OrderDetail() {
       </Screen>
     );
 
-  const { order: o, counterparty } = q.data;
+  const { order: o, counterparty, delivery } = q.data;
   const disputes = q.data.disputes ?? [];
   const hasOpenDispute = disputes.some((d) => d.status === "open" || d.status === "under_review");
   const canDispute = (o.status === "delivered" || o.status === "completed") && !hasOpenDispute;
   const steps = o.fulfilmentMode === "pickup" ? pickupSteps : deliverySteps;
   const at = steps.indexOf(o.status);
   const gst = o.cgstPaise + o.sgstPaise + o.igstPaise;
+  const isSeller = o.side === "seller";
+  const isBuyer = o.side === "buyer";
+  const activeDelivery = !!delivery && activeDeliveryStatuses.includes(delivery.status);
+  const showDeliveryCard = !!delivery || (o.fulfilmentMode !== "pickup" && (o.status === "confirmed" || o.status === "out_for_delivery"));
+  const canBookRider = isSeller && !delivery && (o.status === "confirmed" || o.status === "out_for_delivery");
+  const canChangeRider = isSeller && activeDelivery && (o.status === "confirmed" || o.status === "out_for_delivery");
+  const canConfirmOrder = isSeller && o.status === "placed";
+  const canMarkReady = isSeller && o.status === "confirmed" && o.fulfilmentMode === "pickup";
+  const canMarkDelivered = isSeller && (o.status === "ready_for_pickup" || o.status === "out_for_delivery");
+  const canConfirmReceived = isBuyer && o.status === "delivered";
+  const hasOrderActions = canConfirmOrder || canMarkReady || canMarkDelivered || canConfirmReceived;
+
+  function openRiderDialog(existing?: Delivery | null) {
+    book.reset();
+    setRiderError(null);
+    setRiderName(existing?.riderName ?? "");
+    setRiderPhone(existing?.riderPhone ?? "");
+    setVehicleNumber(existing?.vehicleNumber ?? "");
+    setRiderOpen(true);
+  }
+
+  async function submitRider() {
+    setRiderError(null);
+    const name = riderName.trim();
+    try {
+      await book.mutateAsync({
+        riderName: name,
+        riderPhone: riderPhone.trim(),
+        vehicleNumber: vehicleNumber.trim() || undefined,
+      });
+      setRiderOpen(false);
+      setNotice({ tone: "success", title: tr("delivery.riderBookedTitle"), body: tr("delivery.riderBookedBody", { name }) });
+    } catch (e) {
+      setRiderError(e instanceof Error ? e.message : tr("delivery.couldntBook"));
+    }
+  }
+
+  async function changeStatus(status: "confirmed" | "ready_for_pickup" | "completed") {
+    setActionError(null);
+    try {
+      await updateStatus.mutateAsync({ status });
+      setNotice({ tone: "success", title: tr("orderDetail.orderUpdated") });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : tr("orderDetail.couldntUpdateOrder"));
+    }
+  }
+
+  async function submitDelivered() {
+    setHandoverError(null);
+    try {
+      await updateStatus.mutateAsync({ status: "delivered", handoverCode: handoverCode.trim() });
+      setHandoverOpen(false);
+      setHandoverCode("");
+      setNotice({ tone: "success", title: tr("orderDetail.orderUpdated") });
+    } catch (e) {
+      setHandoverError(e instanceof Error ? e.message : tr("orderDetail.couldntUpdateOrder"));
+    }
+  }
+
+  async function sendLiveLocation() {
+    setActionError(null);
+    setLocationBusy("location");
+    try {
+      if (!(await requestLocationPermission())) {
+        setActionError(tr("delivery.locationDenied"));
+        return;
+      }
+      const pos = await getCurrentLocation();
+      await updateLocation.mutateAsync({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      setNotice({ tone: "success", title: tr("delivery.liveTracking"), body: tr("delivery.autoRefresh") });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : tr("delivery.couldntShareLocation"));
+    } finally {
+      setLocationBusy(null);
+    }
+  }
+
+  async function markDeliveryStatus(status: "picked_up" | "in_transit") {
+    setActionError(null);
+    setLocationBusy(status);
+    try {
+      await updateLocation.mutateAsync({ status });
+      setNotice({ tone: "success", title: tr("orderDetail.orderUpdated") });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : tr("orderDetail.couldntUpdateOrder"));
+    } finally {
+      setLocationBusy(null);
+    }
+  }
 
   async function addEvidence() {
     setDisputeError(null);
@@ -98,7 +203,11 @@ export default function OrderDetail() {
         <Text color="muted">{[o.partSnapshot.partNumber, o.partSnapshot.brand, conditionLabel(o.partSnapshot.condition), o.code].filter(Boolean).join(" · ")}</Text>
       </View>
 
-      {notice ? <Notice tone={notice.tone} title={notice.title} /> : null}
+      {notice ? (
+        <Notice tone={notice.tone} title={notice.title}>
+          {notice.body}
+        </Notice>
+      ) : null}
 
       {o.substituteApproval ? (
         <Card>
@@ -132,6 +241,174 @@ export default function OrderDetail() {
           ))}
         </Card>
       )}
+
+      {showDeliveryCard ? (
+        <Card style={{ gap: t.spacing.sm }}>
+          <Text variant="label" color="muted">
+            {tr("delivery.title")}
+          </Text>
+          {delivery ? (
+            <>
+              <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: t.spacing.sm }}>
+                <Text variant="heading">{delivery.riderName}</Text>
+                <Badge label={tr(`delivery.status_${delivery.status}` as TranslationKey)} tone={deliveryTone(delivery.status)} />
+              </View>
+              {delivery.vehicleNumber ? (
+                <Text variant="caption" color="muted">
+                  {tr("delivery.vehicleLine", { number: delivery.vehicleNumber })}
+                </Text>
+              ) : null}
+              <Text color="link">{delivery.riderPhone}</Text>
+              {!!delivery.dropLabel && (
+                <Text variant="caption" color="muted">
+                  {tr("delivery.dropAt", { address: delivery.dropLabel })}
+                </Text>
+              )}
+              <Button
+                title={tr("delivery.callRider")}
+                variant="secondary"
+                size="sm"
+                onPress={() => void Linking.openURL(`tel:${delivery.riderPhone}`)}
+              />
+              {activeDelivery ? (
+                <>
+                  <Divider />
+                  <Text variant="label" color="muted">
+                    {tr("delivery.liveLocation")}
+                  </Text>
+                  {delivery.currentLat != null && delivery.currentLng != null ? (
+                    <>
+                      <Text variant="caption" color="muted">
+                        {tr("delivery.locationUpdated", { ago: ago(delivery.lastLocationAt ?? delivery.updatedAt) })}
+                      </Text>
+                      {delivery.locationNote ? (
+                        <Text variant="caption" color="muted">
+                          {delivery.locationNote}
+                        </Text>
+                      ) : null}
+                      {delivery.distanceRemainingKm != null ? (
+                        <Text variant="label" color="accent">
+                          {tr("delivery.distanceToDrop", { distance: km(delivery.distanceRemainingKm) })}
+                        </Text>
+                      ) : null}
+                      <Button
+                        title={tr("delivery.openInMaps")}
+                        variant="secondary"
+                        size="sm"
+                        onPress={() =>
+                          void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${delivery.currentLat},${delivery.currentLng}`)
+                        }
+                      />
+                    </>
+                  ) : (
+                    <Text variant="caption" color="muted">
+                      {tr("delivery.notSharedYet")}
+                    </Text>
+                  )}
+                  {isSeller ? (
+                    <Button
+                      title={tr("delivery.shareLocation")}
+                      variant="secondary"
+                      size="sm"
+                      loading={locationBusy === "location"}
+                      disabled={!!locationBusy}
+                      onPress={() => void sendLiveLocation()}
+                    />
+                  ) : null}
+                  {isSeller && delivery.status === "booked" ? (
+                    <Button
+                      title={tr("delivery.markPickedUp")}
+                      variant="secondary"
+                      size="sm"
+                      loading={locationBusy === "picked_up"}
+                      disabled={!!locationBusy}
+                      onPress={() => void markDeliveryStatus("picked_up")}
+                    />
+                  ) : null}
+                  {isSeller && delivery.status !== "in_transit" ? (
+                    <Button
+                      title={tr("delivery.markInTransit")}
+                      variant="secondary"
+                      size="sm"
+                      loading={locationBusy === "in_transit"}
+                      disabled={!!locationBusy}
+                      onPress={() => void markDeliveryStatus("in_transit")}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
+                <Button
+                  title={tr("delivery.shareTrackingLink")}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => void Share.share({ message: tr("delivery.shareMessage", { code: o.code, url: delivery.trackingUrl }) })}
+                />
+                <Button
+                  title={tr("delivery.openTrackingPage")}
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => void Linking.openURL(delivery.trackingUrl)}
+                />
+              </View>
+              {canChangeRider ? (
+                <Button title={tr("delivery.changeRider")} variant="secondary" size="sm" onPress={() => openRiderDialog(delivery)} />
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Text color="muted" variant="caption">
+                {isSeller ? tr("delivery.noRiderYet") : tr("delivery.notBookedYet")}
+              </Text>
+              {canBookRider ? <Button title={tr("delivery.bookRider")} onPress={() => openRiderDialog(null)} /> : null}
+            </>
+          )}
+        </Card>
+      ) : null}
+
+      {hasOrderActions ? (
+        <View style={{ gap: t.spacing.sm }}>
+          {canConfirmOrder ? (
+            <Button
+              title={tr("orderDetail.confirmOrder")}
+              loading={updateStatus.isPending}
+              onPress={() => void changeStatus("confirmed")}
+            />
+          ) : null}
+          {canMarkReady ? (
+            <Button
+              title={tr("orderDetail.markReadyForPickup")}
+              loading={updateStatus.isPending}
+              onPress={() => void changeStatus("ready_for_pickup")}
+            />
+          ) : null}
+          {canMarkDelivered ? (
+            <Button
+              title={tr("orderDetail.markDelivered")}
+              loading={updateStatus.isPending}
+              onPress={() => {
+                updateStatus.reset();
+                setHandoverError(null);
+                setHandoverCode("");
+                setHandoverOpen(true);
+              }}
+            />
+          ) : null}
+          {canConfirmReceived ? (
+            <Button
+              title={tr("orderDetail.confirmReceived")}
+              loading={updateStatus.isPending}
+              onPress={() => void changeStatus("completed")}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      {actionError ? (
+        <Notice tone="destructive" title={tr("orderDetail.couldntUpdateOrder")}>
+          {actionError}
+        </Notice>
+      ) : null}
 
       <Card>
         <Text variant="label" color="muted">
@@ -187,6 +464,75 @@ export default function OrderDetail() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={riderOpen}
+        onOpenChange={(open) => {
+          if (!book.isPending) setRiderOpen(open);
+        }}
+        title={tr("delivery.bookDialogTitle")}
+        description={tr("delivery.bookDialogDescription")}
+        confirmLabel={tr("delivery.confirmBook")}
+        loading={book.isPending}
+        onConfirm={() => void submitRider()}
+      >
+        <View style={{ gap: t.spacing.sm }}>
+          <Input
+            label={tr("delivery.riderName")}
+            value={riderName}
+            onChangeText={setRiderName}
+            placeholder={tr("delivery.riderNamePlaceholder")}
+            autoCapitalize="words"
+          />
+          <Input
+            label={tr("delivery.riderPhone")}
+            value={riderPhone}
+            onChangeText={setRiderPhone}
+            placeholder={tr("delivery.riderPhonePlaceholder")}
+            keyboardType="phone-pad"
+          />
+          <Input
+            label={tr("delivery.vehicleNumber")}
+            value={vehicleNumber}
+            onChangeText={setVehicleNumber}
+            placeholder={tr("delivery.vehicleNumberPlaceholder")}
+            autoCapitalize="characters"
+          />
+          {riderError ? (
+            <Notice tone="destructive" title={tr("delivery.couldntBook")}>
+              {riderError}
+            </Notice>
+          ) : null}
+        </View>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={handoverOpen}
+        onOpenChange={(open) => {
+          if (!updateStatus.isPending) setHandoverOpen(open);
+        }}
+        title={tr("orderDetail.markDelivered")}
+        description={tr("orderDetail.handoverHint")}
+        confirmLabel={tr("orderDetail.markDelivered")}
+        loading={updateStatus.isPending}
+        onConfirm={() => void submitDelivered()}
+      >
+        <View style={{ gap: t.spacing.sm }}>
+          <Input
+            label={tr("orderDetail.handoverCode")}
+            value={handoverCode}
+            onChangeText={setHandoverCode}
+            placeholder={tr("orderDetail.handoverPlaceholder")}
+            keyboardType="number-pad"
+            maxLength={6}
+          />
+          {handoverError ? (
+            <Notice tone="destructive" title={tr("orderDetail.couldntUpdateOrder")}>
+              {handoverError}
+            </Notice>
+          ) : null}
+        </View>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={dialogOpen}
