@@ -1,5 +1,53 @@
 {
   "skills": {
+    "argent-create-e2e": {
+      "commit": "50523d0c214c428b0ba425ca4cc6be9b721b7321",
+      "computedHash": "eb3e01208ea4a3e8ca71ce7d4ccdcba4f6422cce1d4818074799053e9c8369bc",
+      "ref": "v0.39.0",
+      "skillPath": "packages/skills/skills/argent-create-e2e/SKILL.md",
+      "source": "software-mansion/argent",
+      "sourceType": "github"
+    },
+    "argent-lens": {
+      "commit": "50523d0c214c428b0ba425ca4cc6be9b721b7321",
+      "computedHash": "7bb5541d4c7968bb9aeabb6aa237cdeebc6bbfef4fd6e0619325a52a4b6dd58f",
+      "ref": "v0.39.0",
+      "skillPath": "packages/skills/skills/argent-lens/SKILL.md",
+      "source": "software-mansion/argent",
+      "sourceType": "github"
+    },
+    "argent-metro-debugger": {
+      "commit": "50523d0c214c428b0ba425ca4cc6be9b721b7321",
+      "computedHash": "bb7db85947af2f5faf31b3d1d560e1290bde9ec39d7b47a9c14f3cdecc6c6166",
+      "ref": "v0.39.0",
+      "skillPath": "packages/skills/skills/argent-metro-debugger/SKILL.md",
+      "source": "software-mansion/argent",
+      "sourceType": "github"
+    },
+    "argent-profiler": {
+      "commit": "50523d0c214c428b0ba425ca4cc6be9b721b7321",
+      "computedHash": "8069add443463c7ffee582c4537530bc514cd32a4f875b71bd360e430f7a2f63",
+      "ref": "v0.39.0",
+      "skillPath": "packages/skills/skills/argent-profiler/SKILL.md",
+      "source": "software-mansion/argent",
+      "sourceType": "github"
+    },
+    "argent-targets": {
+      "commit": "50523d0c214c428b0ba425ca4cc6be9b721b7321",
+      "computedHash": "11638567b6c82450176d79145392ca73c2b59fe6eca389a45af07e7b086d0c30",
+      "ref": "v0.39.0",
+      "skillPath": "packages/skills/skills/argent-targets/SKILL.md",
+      "source": "software-mansion/argent",
+      "sourceType": "github"
+    },
+    "argent-ui-testing": {
+      "commit": "50523d0c214c428b0ba425ca4cc6be9b721b7321",
+      "computedHash": "7be982669cf9b7885c874c74a1cc40c979c00e55f60b2865b8c5e5ff927d6f4b",
+      "ref": "v0.39.0",
+      "skillPath": "packages/skills/skills/argent-ui-testing/SKILL.md",
+      "source": "software-mansion/argent",
+      "sourceType": "github"
+    },
     "eas-app-stores": {
       "commit": "6ec5639dbb9c75b2e5ee89ff7f0b2c1c0bae9f1f",
       "computedHash": "1e7f6e78962fee16491dc004a32656021c972f7f3500222b0e26a115ee3e868c",

@@ -1,0 +1,18 @@
+{
+  "context_servers": {
+    "argent": {
+      "source": "custom",
+      "command": "node",
+      "args": [
+        "node_modules/@swmansion/argent/dist/cli.js",
+        "mcp"
+      ],
+      "timeout": 600
+    }
+  },
+  "agent": {
+    "tool_permissions": {
+      "default": "allow"
+    }
+  }
+}

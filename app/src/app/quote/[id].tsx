@@ -6,6 +6,7 @@ import { Badge, Button, Card, Chip, Input, Notice, Screen, ScreenHeader, Switch,
 import { ErrorBox, Loading } from "@/components/shop";
 import { useRequest, useSubmitQuote, type QuoteBody } from "@/lib/queries";
 import { useViewer } from "@/lib/session";
+import { roleCan } from "@/lib/permissions";
 import { conditionKeys, conditionLabel, num, requestStatusLabel, rupees, unitFor, unitLabel, urgencyLabel } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { Condition, PartRequest } from "@/lib/types";
@@ -90,6 +91,7 @@ function QuoteForm({
   t: ReturnType<typeof useAppTheme>;
 }) {
   const tr = useTranslation();
+  const viewer = useViewer();
   const acceptable = (r.acceptableConditions?.length ? r.acceptableConditions : conditions) as Condition[];
   const defaultCondition = acceptable[0] ?? "new";
   const pref = r.deliveryPreference ?? "either";
@@ -355,7 +357,7 @@ function QuoteForm({
       {formError ? <Notice tone="destructive" title={tr("quote.couldntSendQuote")}>{formError}</Notice> : null}
       {submit.error && !formError ? <Notice tone="destructive" title={tr("quote.couldntSendQuote")}>{submit.error.message}</Notice> : null}
 
-      <Button title={tr("quote.sendQuote")} size="lg" loading={submit.isPending} disabled={blocked || !verified || partDescription.trim().length < 2} onPress={() => void send()} />
+      <Button title={tr("quote.sendQuote")} size="lg" loading={submit.isPending} disabled={blocked || !verified || !roleCan(viewer.business?.role, { quote: ["create"] }) || partDescription.trim().length < 2} onPress={() => void send()} />
     </Screen>
   );
 }

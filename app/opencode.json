@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "argent": {
+        "type": "local",
+        "command": [
+          "node",
+          "node_modules/@swmansion/argent/dist/cli.js",
+          "mcp"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "argent_*",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ]
+}

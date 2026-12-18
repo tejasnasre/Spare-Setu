@@ -368,6 +368,8 @@ export const useOrder = (id: string) =>
         delivery?: Delivery | null;
         events?: { id: string; status: string; note: string | null; createdAt: string }[];
         disputes?: Dispute[];
+        reviews?: { id: string; reviewerOrganizationId: string; rating: number }[];
+        canReview?: boolean;
         onlinePaymentsEnabled?: boolean;
       }>(`/v1/orders/${id}`),
     // Live tracking: refresh every 15s while a delivery is being fulfilled.
@@ -439,6 +441,18 @@ export function useRaiseDispute(orderId: string) {
       qc.invalidateQueries({ queryKey: keys.order(orderId) });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+/** Rate a completed order (buyer or seller). Updates the counterparty's rating average server-side. */
+export function useSubmitReview(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { rating: number; comment?: string }) => api<{ id: string }>(`/v1/orders/${orderId}/reviews`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
     },
   });
 }

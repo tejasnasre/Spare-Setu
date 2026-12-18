@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Linking, RefreshControl, Share, View } from "react-native";
+import { Linking, Pressable, RefreshControl, Share, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Chip, ConfirmDialog, Divider, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
-import { useBookRider, useCreateOnlinePayment, useOrder, useRaiseDispute, useUpdateDeliveryLocation, useUpdateOrderStatus } from "@/lib/queries";
+import { useBookRider, useCreateOnlinePayment, useOrder, useRaiseDispute, useSubmitReview, useUpdateDeliveryLocation, useUpdateOrderStatus } from "@/lib/queries";
 import { useAppActive } from "@/lib/use-app-active";
 import { pickDocumentFromFiles, uploadMedia, type PickedFile } from "@/lib/media";
 import { getCurrentLocation, requestLocationPermission } from "@/lib/location";
 import { ago, conditionLabel, km, num, orderStatusLabel, roleLabel, rupees, shortDate } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
+import { useViewer } from "@/lib/session";
+import { roleCan } from "@/lib/permissions";
 import type { Delivery, Dispute } from "@/lib/types";
 
 const pickupSteps = ["placed", "confirmed", "ready_for_pickup", "delivered", "completed"];
@@ -25,6 +27,8 @@ const activeDeliveryStatuses: Delivery["status"][] = ["booked", "picked_up", "in
 export default function OrderDetail() {
   const t = useAppTheme();
   const tr = useTranslation();
+  const viewer = useViewer();
+  const role = viewer.business?.role;
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useOrder(id);
   const raise = useRaiseDispute(id);
@@ -32,6 +36,7 @@ export default function OrderDetail() {
   const pay = useCreateOnlinePayment(id);
   const updateLocation = useUpdateDeliveryLocation(id);
   const updateStatus = useUpdateOrderStatus(id);
+  const review = useSubmitReview(id);
   const appActive = useAppActive();
   const wasActive = useRef(appActive);
   const [payError, setPayError] = useState<string | null>(null);
@@ -43,6 +48,8 @@ export default function OrderDetail() {
   const [disputeError, setDisputeError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "success"; title: string; body?: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState("");
   const [riderOpen, setRiderOpen] = useState(false);
   const [riderName, setRiderName] = useState("");
   const [riderPhone, setRiderPhone] = useState("");
@@ -77,21 +84,26 @@ export default function OrderDetail() {
   const onlinePaymentsEnabled = q.data.onlinePaymentsEnabled ?? false;
   const disputes = q.data.disputes ?? [];
   const hasOpenDispute = disputes.some((d) => d.status === "open" || d.status === "under_review");
-  const canDispute = (o.status === "delivered" || o.status === "completed") && !hasOpenDispute;
+  const canDispute = (o.status === "delivered" || o.status === "completed") && !hasOpenDispute && roleCan(role, { order: ["dispute"] });
   const steps = o.fulfilmentMode === "pickup" ? pickupSteps : deliverySteps;
   const at = steps.indexOf(o.status);
   const gst = o.cgstPaise + o.sgstPaise + o.igstPaise;
   const isSeller = o.side === "seller";
   const isBuyer = o.side === "buyer";
-  const canPayOnline = isBuyer && onlinePaymentsEnabled && o.status !== "cancelled" && o.paymentStatus !== "paid";
+  /** Role gates mirror the API: hide actions this member can't perform (the API would 403). */
+  const canFulfil = roleCan(role, { order: ["fulfil"] });
+  const canReceive = roleCan(role, { order: ["receive"] });
+  const canPay = roleCan(role, { purchase: ["pay_order"] });
+  const canPayOnline = isBuyer && canPay && onlinePaymentsEnabled && o.status !== "cancelled" && o.paymentStatus !== "paid";
   const activeDelivery = !!delivery && activeDeliveryStatuses.includes(delivery.status);
   const showDeliveryCard = !!delivery || (o.fulfilmentMode !== "pickup" && (o.status === "confirmed" || o.status === "out_for_delivery"));
-  const canBookRider = isSeller && !delivery && (o.status === "confirmed" || o.status === "out_for_delivery");
-  const canChangeRider = isSeller && activeDelivery && (o.status === "confirmed" || o.status === "out_for_delivery");
-  const canConfirmOrder = isSeller && o.status === "placed";
-  const canMarkReady = isSeller && o.status === "confirmed" && o.fulfilmentMode === "pickup";
-  const canMarkDelivered = isSeller && (o.status === "ready_for_pickup" || o.status === "out_for_delivery");
-  const canConfirmReceived = isBuyer && o.status === "delivered";
+  const canBookRider = isSeller && canFulfil && !delivery && (o.status === "confirmed" || o.status === "out_for_delivery");
+  const canChangeRider = isSeller && canFulfil && activeDelivery && (o.status === "confirmed" || o.status === "out_for_delivery");
+  const canConfirmOrder = isSeller && canFulfil && o.status === "placed";
+  const canMarkReady = isSeller && canFulfil && o.status === "confirmed" && o.fulfilmentMode === "pickup";
+  const canMarkDelivered = isSeller && canFulfil && (o.status === "ready_for_pickup" || o.status === "out_for_delivery");
+  const canConfirmReceived = isBuyer && canReceive && o.status === "delivered";
+  const canReview = !!q.data.canReview && roleCan(role, { review: ["create"] });
   const hasOrderActions = canConfirmOrder || canMarkReady || canMarkDelivered || canConfirmReceived;
 
   function openRiderDialog(existing?: Delivery | null) {
@@ -329,7 +341,7 @@ export default function OrderDetail() {
                       {tr("delivery.notSharedYet")}
                     </Text>
                   )}
-                  {isSeller ? (
+                  {isSeller && canFulfil ? (
                     <Button
                       title={tr("delivery.shareLocation")}
                       variant="secondary"
@@ -339,7 +351,7 @@ export default function OrderDetail() {
                       onPress={() => void sendLiveLocation()}
                     />
                   ) : null}
-                  {isSeller && delivery.status === "booked" ? (
+                  {isSeller && canFulfil && delivery.status === "booked" ? (
                     <Button
                       title={tr("delivery.markPickedUp")}
                       variant="secondary"
@@ -349,7 +361,7 @@ export default function OrderDetail() {
                       onPress={() => void markDeliveryStatus("picked_up")}
                     />
                   ) : null}
-                  {isSeller && delivery.status !== "in_transit" ? (
+                  {isSeller && canFulfil && delivery.status !== "in_transit" ? (
                     <Button
                       title={tr("delivery.markInTransit")}
                       variant="secondary"
@@ -470,6 +482,44 @@ export default function OrderDetail() {
           </View>
         ) : null}
       </Card>
+
+      {canReview ? (
+        <Card>
+          <Text variant="heading">{tr("orderDetail.rateTitle")}</Text>
+          <Text variant="caption" color="muted">
+            {tr("orderDetail.rateHint", { name: counterparty.tradeName ?? counterparty.legalName })}
+          </Text>
+          <View style={{ flexDirection: "row", gap: t.spacing.sm }} accessibilityRole="adjustable" accessibilityLabel={tr("orderDetail.ratingA11y", { rating: num(reviewRating) })}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Pressable key={n} accessibilityLabel={tr("orderDetail.rateStarsA11y", { count: num(n) })} onPress={() => setReviewRating(n)} hitSlop={6}>
+                <Icon name="star" size={32} color={n <= reviewRating ? "accent" : "muted"} />
+              </Pressable>
+            ))}
+          </View>
+          <Input
+            label={tr("orderDetail.reviewCommentLabel")}
+            value={reviewComment}
+            onChangeText={setReviewComment}
+            placeholder={tr("orderDetail.reviewCommentPlaceholder")}
+            multiline
+          />
+          {review.error ? (
+            <Notice tone="destructive" title={tr("orderDetail.couldntReview")}>
+              {review.error.message}
+            </Notice>
+          ) : null}
+          {review.isSuccess ? (
+            <Notice tone="success" title={tr("orderDetail.reviewThanks")} />
+          ) : (
+            <Button
+              title={tr("orderDetail.submitReview")}
+              loading={review.isPending}
+              disabled={reviewRating < 1}
+              onPress={() => review.mutate({ rating: reviewRating, comment: reviewComment.trim() || undefined })}
+            />
+          )}
+        </Card>
+      ) : null}
 
       {disputes.length > 0 && (
         <View style={{ gap: t.spacing.sm }}>

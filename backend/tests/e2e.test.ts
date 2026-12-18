@@ -2,7 +2,7 @@
  * End-to-end marketplace flow against a real Postgres (docker-compose.dev.yml).
  * Skipped unless E2E=1. Run: E2E=1 bun test tests/e2e.test.ts
  */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { makeGstin } from "./unit.test";
@@ -11,37 +11,7 @@ const enabled = process.env.E2E === "1";
 const d = enabled ? describe : describe.skip;
 
 d("buyer finds a part, supplier quotes, order completes", async () => {
-  // Local mock Razorpay API so the online-payment flow runs without live keys.
-  let mockOrderSeq = 0;
-  const mockRazorpay = enabled
-    ? Bun.serve({
-        port: 0,
-        async fetch(req) {
-          const url = new URL(req.url);
-          if (req.method === "POST" && url.pathname === "/v1/orders") {
-            const body = (await req.json()) as { amount: number; currency: string; receipt: string };
-            return Response.json({
-              id: `order_e2e${++mockOrderSeq}`,
-              amount: body.amount,
-              currency: body.currency || "INR",
-              receipt: body.receipt,
-              status: "created",
-            });
-          }
-          return new Response("not found", { status: 404 });
-        },
-      })
-    : null;
-  if (mockRazorpay) {
-    process.env.RAZORPAY_KEY_ID = "rzp_test_e2e_key";
-    process.env.RAZORPAY_KEY_SECRET = "e2e_razorpay_key_secret";
-    process.env.RAZORPAY_WEBHOOK_SECRET = "e2e_razorpay_webhook_secret";
-    process.env.RAZORPAY_API_BASE_URL = `http://127.0.0.1:${mockRazorpay.port}`;
-  }
-  afterAll(() => {
-    mockRazorpay?.stop(true);
-  });
-
+  // Mock Razorpay env + server are configured in tests/setup.ts (bun test preload).
   const { app } = await import("../src/index");
   const { db } = await import("../src/db");
   const S = await import("../src/db/schema");
