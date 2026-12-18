@@ -1066,6 +1066,9 @@ export const en = {
     editHint: "You'll be able to edit names, part numbers and quantities before saving.",
     noReadableTextTitle: "No readable text",
     noReadableTextBody: "Fill more of the frame with the label, steady the phone, and avoid glare on metal or plastic.",
+    aiParsing: "AI is reading the register…",
+    aiFallback: "AI extraction is unavailable — using the local parser. Review the rows before saving.",
+    aiExtracted: "Extracted by AI — review before saving.",
   },
   shop: {
     searchHint: "Part number, name or brand",
