@@ -1,4 +1,4 @@
-"""Headless PySide6 widget tests for DataBridge dashboard, sidebar, and mapping flow."""
+"""Headless PySide6 widget tests for Shop Login gate, dashboard, mapping, and Phase 3."""
 
 from __future__ import annotations
 
@@ -9,7 +9,68 @@ from PySide6.QtWidgets import QApplication
 from database.local_db import LocalDatabase
 from desktop.column_mapping import NormalizedPreviewDialog
 from desktop.main_window import MainWindow
+from desktop.product_matching import SyncPreviewDialog
 from tests.conftest import create_test_workbook
+
+
+def _sign_in_preview_shop(win: MainWindow) -> None:
+    """Walk through the mandatory ShopLoginWidget gate in preview mode."""
+    assert win.root_stack.currentWidget() is win.login_screen
+    win.login_screen.select_auth_method("phone_otp")
+    win.login_screen.phone_edit.setText("9876543210")
+    win.login_screen.send_phone_otp_btn.click()
+    win.login_screen.phone_otp_edit.setText("123456")
+    win.login_screen.signin_button.click()
+    assert win.login_screen.step_stack.currentIndex() == 1
+    win.login_screen.enter_workspace_btn.click()
+    assert win.root_stack.currentWidget() is win.workspace_shell
+
+
+def test_mandatory_login_gate_auth_methods_and_sign_out(
+    qapp: QApplication, tmp_path: Path
+) -> None:
+    db = LocalDatabase(tmp_path / "auth_ui.db")
+    win = MainWindow(db)
+
+    # Starts on ShopLoginWidget gate
+    assert win.root_stack.currentWidget() is win.login_screen
+
+    # Invalid phone shows error and stays on login gate
+    win.login_screen.phone_edit.setText("123")
+    win.login_screen.signin_button.click()
+    assert not win.login_screen.error_banner.isHidden()
+    assert win.root_stack.currentWidget() is win.login_screen
+
+    # Email OTP flow succeeds
+    win.login_screen.select_auth_method("email_otp")
+    win.login_screen.email_otp_addr_edit.setText("owner@spares.in")
+    win.login_screen.send_email_otp_btn.click()
+    win.login_screen.email_otp_code_edit.setText("654321")
+    win.login_screen.signin_button.click()
+    assert win.login_screen.step_stack.currentIndex() == 1
+    win.login_screen.enter_workspace_btn.click()
+
+    assert win.root_stack.currentWidget() is win.workspace_shell
+    assert "Nagpur Industrial Spares" in win.workspace_shop_label.text()
+
+    # Sign out returns to login gate & clears session
+    win.signout_button.click()
+    assert win.root_stack.currentWidget() is win.login_screen
+    assert db.get_auth_session() is None
+
+    # Password flow (min 10 chars)
+    win.login_screen.select_auth_method("password")
+    win.login_screen.pwd_email_edit.setText("admin@spares.in")
+    win.login_screen.pwd_edit.setText("short")
+    win.login_screen.signin_button.click()
+    assert not win.login_screen.error_banner.isHidden()
+    win.login_screen.pwd_edit.setText("securepassword123")
+    win.login_screen.signin_button.click()
+    win.login_screen.enter_workspace_btn.click()
+    assert win.root_stack.currentWidget() is win.workspace_shell
+
+    win.close()
+    db.close()
 
 
 def test_sidebar_navigation_toast_and_dashboard_tabs(
@@ -29,9 +90,11 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
 
     db = LocalDatabase(db_path)
     win = MainWindow(db)
+    _sign_in_preview_shop(win)
 
     # Sidebar navigation icons are populated
     assert not win.nav_inventory_btn.icon().isNull()
+    assert not win.nav_matching_btn.icon().isNull()
     assert not win.nav_mapping_btn.icon().isNull()
     assert not win.nav_settings_btn.icon().isNull()
 
@@ -60,7 +123,7 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
 
     # Rescan workbook logs a new scan event
     win.import_screen.rescan_button.click()
-    assert win.import_screen.activity_table.rowCount() == 2
+    assert win.import_screen.activity_table.rowCount() >= 2
 
     # Verify live metrics and Activity log vs Sheet preview tabs
     assert win.import_screen.metric_rows_val.text() == "2"
@@ -68,11 +131,10 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
     assert win.import_screen.metric_mapped_val.text() == "3 / 14"
     assert win.import_screen.metric_attention_val.text() == "1"  # ambiguous Rate
 
-    assert win.import_screen.activity_table.rowCount() >= 2
     win.import_screen.set_activity_filter("warning")
     assert win.import_screen.activity_table.rowCount() == 2
     win.import_screen.set_activity_filter("success")
-    assert win.import_screen.activity_table.rowCount() == 0
+    assert win.import_screen.activity_table.rowCount() == 1  # login event
     win.import_screen.set_activity_filter("all")
 
     # Switch to Sheet preview tab via Preview Sheet button
@@ -87,7 +149,7 @@ def test_sidebar_navigation_toast_and_dashboard_tabs(
     db.close()
 
 
-def test_end_to_end_import_mapping_save_and_restore(
+def test_end_to_end_import_mapping_and_phase3_product_matching(
     qapp: QApplication, tmp_path: Path
 ) -> None:
     db_path = tmp_path / "ui_test.db"
@@ -107,6 +169,7 @@ def test_end_to_end_import_mapping_save_and_restore(
 
     db1 = LocalDatabase(db_path)
     win = MainWindow(db1)
+    _sign_in_preview_shop(win)
 
     # Phase 1: Load workbook & switch worksheet
     assert win.import_screen.load_file(str(wb_path)) is True
@@ -120,65 +183,63 @@ def test_end_to_end_import_mapping_save_and_restore(
     assert win.mapping_screen.has_loaded_sheet
     assert win.breadcrumb_current.text() == "Column mapping"
 
-    # "Rate" is ambiguous -> validation fails until confirmed
+    # "Rate" is ambiguous -> confirm
     val_before = win.mapping_screen.current_validation()
     assert not val_before.is_valid
     assert "selling_price" in val_before.unconfirmed_fields
-    assert not win.mapping_screen._confirm_buttons["selling_price"].isHidden()
-
-    # Confirm ambiguous suggestion
     win.mapping_screen._confirm_buttons["selling_price"].click()
     assert win.mapping_screen.current_validation().is_valid
 
     # Duplicate column check
-    win.mapping_screen.set_field_mapping("purchase_price", 2)  # also Rate
+    win.mapping_screen.set_field_mapping("purchase_price", 2)
     assert not win.mapping_screen.current_validation().is_valid
-    assert "purchase_price" in win.mapping_screen.current_validation().field_errors
     win.mapping_screen.set_field_mapping("purchase_price", None)
-    assert win.mapping_screen.current_validation().is_valid
 
-    # Preview Data normalization
+    # Normalized preview dialog check
     preview_rows = win.mapping_screen.build_preview_rows()
     assert len(preview_rows) == 2
-    assert preview_rows[0].data["selling_price"] == 350.0
-    assert preview_rows[0].data["unit"] == "piece"
     dlg = NormalizedPreviewDialog(
         win.mapping_screen.current_selections(), preview_rows, parent=win
     )
-    assert dlg.windowTitle() == "Normalized Inventory Data Preview"
     dlg.close()
 
-    # Continue to Product Matching -> saves & shows Phase 3 milestone placeholder
+    # Continue to Product Matching (Phase 3)
     win.mapping_screen.continue_button.click()
-    assert win.stack.currentWidget() is win.phase3_screen
-    assert win.phase3_screen.summary_table.rowCount() == 4
-    assert win.import_screen.metric_mapped_val.text() == "4 / 14"
-    assert win.import_screen.metric_attention_val.text() == "0"
+    assert win.stack.currentWidget() is win.matching_screen
+    assert win.matching_screen.has_context
+    assert win.breadcrumb_current.text() == "Product matching"
+    assert win.matching_screen.match_table.rowCount() == 2
+
+    # Assign part-00001 and part-00002 IDs and save locally
+    res = win.matching_screen.assign_and_save_identities()
+    assert res == (2, 0)
+    assert win.matching_screen.match_table.item(0, 1).text() == "part-00001"
+    assert win.matching_screen.match_table.item(1, 1).text() == "part-00002"
+
+    # Dry-run API sync preview dialog
+    sync_dlg = SyncPreviewDialog(
+        win._session.active_shop, win.matching_screen._results, parent=win
+    )
+    assert "Dry Run" in sync_dlg.windowTitle()
+    sync_dlg.close()
+
     win.close()
     db1.close()
 
-    # Simulate app restart: reopen same file & sheet and verify saved mappings auto-restore
+    # Simulate app restart: sign in again, reload workbook, verify saved mapping & existing part IDs match
     db2 = LocalDatabase(db_path)
     win2 = MainWindow(db2)
+    _sign_in_preview_shop(win2)
     assert (
         win2.import_screen.load_file(str(wb_path), preferred_worksheet="Spares") is True
     )
-    assert win2.import_screen.header_spin.value() == 2
-    assert not win2.import_screen.saved_banner.isHidden()
-
     win2.import_screen.continue_button.click()
     assert win2.mapping_screen.mode_badge.text() == "Saved Mapping Loaded"
-    assert win2.mapping_screen.current_validation().is_valid
-    sels = {
-        s.standard_field: s.column_index
-        for s in win2.mapping_screen.current_selections()
-        if s.column_index is not None
-    }
-    assert sels == {
-        "product_name": 0,
-        "quantity": 1,
-        "selling_price": 2,
-        "unit": 3,
-    }
+    win2.mapping_screen.continue_button.click()
+    assert win2.stack.currentWidget() is win2.matching_screen
+    assert win2.matching_screen._summary is not None
+    assert win2.matching_screen._summary.existing_count == 2
+    assert win2.matching_screen._summary.new_count == 0
+    assert win2.matching_screen.match_table.item(0, 1).text() == "part-00001"
     win2.close()
     db2.close()

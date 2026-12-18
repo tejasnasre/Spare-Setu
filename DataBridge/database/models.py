@@ -8,6 +8,9 @@ from typing import Any, Literal
 FieldDataType = Literal["text", "number", "currency", "enum"]
 SuggestionStatus = Literal["confident", "ambiguous", "unmapped"]
 ActivityStatus = Literal["success", "warning", "error"]
+MatchStatus = Literal["matched", "new", "uncertain", "invalid", "skipped"]
+SyncAction = Literal["create", "update", "confirm", "skip", "error"]
+ImportMode = Literal["initial_import", "stock_reconciliation"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,3 +146,101 @@ class ActivityLogRecord:
     records_label: str
     status: ActivityStatus
     created_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class LocalProductRecord:
+    """Locally recognized product scoped to a company/shop."""
+
+    id: int
+    internal_product_id: str
+    company_id: str
+    remote_item_id: str | None
+    product_name: str
+    sku: str
+    brand: str
+    unit: str
+    barcode: str
+    last_quantity: float | None
+    last_selling_price: float | None
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class SourceProductMappingRecord:
+    """Links an Excel source product identity key to a local_products record."""
+
+    id: int
+    source_id: int
+    local_product_id: int
+    external_sku: str
+    external_product_key: str
+    last_seen_row: int | None
+    last_seen_at: str
+    created_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True, slots=True)
+class MatchCandidate:
+    """Potential existing product match requiring user confirmation."""
+
+    local_product_id: int
+    internal_product_id: str
+    product_name: str
+    sku: str
+    brand: str
+    unit: str
+    score: float
+    reason: str
+
+
+@dataclass(slots=True)
+class ProductMatchResult:
+    """Matching & sync decision for a single normalized Excel row."""
+
+    excel_row_number: int
+    normalized_data: dict[str, Any]
+    external_product_key: str
+    status: MatchStatus
+    match_reason: str
+    matched_product: LocalProductRecord | None = None
+    assigned_internal_id: str | None = None
+    candidates: list[MatchCandidate] = field(default_factory=list)
+    sync_action: SyncAction = "create"
+    validation_errors: list[str] = field(default_factory=list)
+    validation_warnings: list[str] = field(default_factory=list)
+    is_duplicate_in_sheet: bool = False
+
+
+@dataclass(slots=True)
+class MatchSummary:
+    """Aggregate summary of product matching across a worksheet."""
+
+    total_rows: int
+    valid_rows: int
+    new_count: int
+    existing_count: int
+    uncertain_count: int
+    invalid_count: int
+    skipped_count: int
+    duplicate_row_count: int
+    missing_from_excel: list[LocalProductRecord] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class AuthSessionRecord:
+    """Persisted non-secret metadata of the last authenticated shop session."""
+
+    id: int
+    user_id: str
+    user_name: str
+    identifier: str
+    auth_method: str
+    shop_id: str
+    shop_name: str
+    shop_role: str
+    base_url: str
+    is_preview_mode: bool
+    updated_at: str

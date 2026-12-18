@@ -14,8 +14,11 @@ from config.settings import get_db_path
 from database.models import (
     ActivityLogRecord,
     ActivityStatus,
+    AuthSessionRecord,
     InventorySourceRecord,
+    LocalProductRecord,
     SourceColumnMappingRecord,
+    SourceProductMappingRecord,
 )
 
 logger = logging.getLogger("databridge.database")
@@ -135,6 +138,94 @@ class LocalDatabase:
                 """
                 CREATE INDEX IF NOT EXISTS idx_activity_created
                 ON activity_logs(created_at DESC, id DESC);
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS local_products (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    internal_product_id TEXT NOT NULL,
+                    company_id TEXT NOT NULL,
+                    remote_item_id TEXT,
+                    product_name TEXT NOT NULL,
+                    sku TEXT NOT NULL DEFAULT '',
+                    brand TEXT NOT NULL DEFAULT '',
+                    unit TEXT NOT NULL DEFAULT '',
+                    barcode TEXT NOT NULL DEFAULT '',
+                    last_quantity REAL,
+                    last_selling_price REAL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(company_id, internal_product_id)
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_local_products_sku
+                ON local_products(company_id, sku);
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_local_products_barcode
+                ON local_products(company_id, barcode);
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS source_product_mappings (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_id INTEGER NOT NULL
+                        REFERENCES inventory_sources(id) ON DELETE CASCADE,
+                    local_product_id INTEGER NOT NULL
+                        REFERENCES local_products(id) ON DELETE CASCADE,
+                    external_sku TEXT NOT NULL DEFAULT '',
+                    external_product_key TEXT NOT NULL,
+                    last_seen_row INTEGER,
+                    last_seen_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(source_id, external_product_key)
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_src_prod_sku
+                ON source_product_mappings(source_id, external_sku);
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_src_prod_local
+                ON source_product_mappings(local_product_id);
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS id_sequences (
+                    prefix TEXT PRIMARY KEY,
+                    next_number INTEGER NOT NULL CHECK (next_number >= 1),
+                    updated_at TEXT NOT NULL
+                );
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS auth_sessions (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    user_id TEXT NOT NULL,
+                    user_name TEXT NOT NULL,
+                    identifier TEXT NOT NULL,
+                    auth_method TEXT NOT NULL,
+                    shop_id TEXT NOT NULL,
+                    shop_name TEXT NOT NULL,
+                    shop_role TEXT NOT NULL,
+                    base_url TEXT NOT NULL,
+                    is_preview_mode INTEGER NOT NULL DEFAULT 1,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
         logger.debug("Initialized SQLite schema at %s", self.db_path)
@@ -413,3 +504,285 @@ class LocalDatabase:
         with self._connection(write=True) as conn:
             cur = conn.execute("DELETE FROM activity_logs;")
             return int(cur.rowcount)
+
+    # ------------------------------------------------- Phase 3: Product Identity
+    @staticmethod
+    def _row_to_local_product(row: sqlite3.Row) -> LocalProductRecord:
+        return LocalProductRecord(
+            id=int(row["id"]),
+            internal_product_id=str(row["internal_product_id"]),
+            company_id=str(row["company_id"]),
+            remote_item_id=row["remote_item_id"],
+            product_name=str(row["product_name"]),
+            sku=str(row["sku"]),
+            brand=str(row["brand"]),
+            unit=str(row["unit"]),
+            barcode=str(row["barcode"]),
+            last_quantity=(
+                float(row["last_quantity"]) if row["last_quantity"] is not None else None
+            ),
+            last_selling_price=(
+                float(row["last_selling_price"])
+                if row["last_selling_price"] is not None
+                else None
+            ),
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
+        )
+
+    @staticmethod
+    def _row_to_source_product_mapping(
+        row: sqlite3.Row,
+    ) -> SourceProductMappingRecord:
+        return SourceProductMappingRecord(
+            id=int(row["id"]),
+            source_id=int(row["source_id"]),
+            local_product_id=int(row["local_product_id"]),
+            external_sku=str(row["external_sku"]),
+            external_product_key=str(row["external_product_key"]),
+            last_seen_row=(
+                int(row["last_seen_row"]) if row["last_seen_row"] is not None else None
+            ),
+            last_seen_at=str(row["last_seen_at"]),
+            created_at=str(row["created_at"]),
+            updated_at=str(row["updated_at"]),
+        )
+
+    def list_local_products(self, company_id: str) -> list[LocalProductRecord]:
+        """Return all locally recognized products for a shop/company."""
+        with self._connection(write=False) as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM local_products
+                WHERE company_id = ?
+                ORDER BY id ASC;
+                """,
+                (company_id,),
+            ).fetchall()
+            return [self._row_to_local_product(r) for r in rows]
+
+    def get_source_product_mappings(
+        self, source_id: int
+    ) -> list[SourceProductMappingRecord]:
+        """Return all stored source-to-product identity mappings for a source."""
+        with self._connection(write=False) as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM source_product_mappings
+                WHERE source_id = ?
+                ORDER BY id ASC;
+                """,
+                (source_id,),
+            ).fetchall()
+            return [self._row_to_source_product_mapping(r) for r in rows]
+
+    def get_local_product_by_id(self, product_id: int) -> LocalProductRecord | None:
+        """Fetch a local_products row by primary key."""
+        with self._connection(write=False) as conn:
+            row = conn.execute(
+                "SELECT * FROM local_products WHERE id = ?;", (product_id,)
+            ).fetchone()
+            return self._row_to_local_product(row) if row is not None else None
+
+    def save_product_identity_batch(
+        self,
+        *,
+        company_id: str,
+        source_id: int,
+        new_products: Sequence[dict[str, object]],
+        updated_products: Sequence[dict[str, object]],
+        source_mappings: Sequence[dict[str, object]],
+    ) -> tuple[dict[str, LocalProductRecord], int]:
+        """Atomically persist new products, updates, and source_product_mappings.
+
+        Returns (created_by_internal_id, updated_count).
+        """
+        now = utc_now_iso()
+        created: dict[str, LocalProductRecord] = {}
+        updated_count = 0
+
+        with self._connection(write=True) as conn:
+            for item in new_products:
+                cur = conn.execute(
+                    """
+                    INSERT INTO local_products (
+                        internal_product_id, company_id, remote_item_id,
+                        product_name, sku, brand, unit, barcode,
+                        last_quantity, last_selling_price, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                    """,
+                    (
+                        item["internal_product_id"],
+                        company_id,
+                        item.get("remote_item_id"),
+                        item["product_name"],
+                        item.get("sku", ""),
+                        item.get("brand", ""),
+                        item.get("unit", ""),
+                        item.get("barcode", ""),
+                        item.get("last_quantity"),
+                        item.get("last_selling_price"),
+                        now,
+                        now,
+                    ),
+                )
+                row = conn.execute(
+                    "SELECT * FROM local_products WHERE id = ?;", (cur.lastrowid,)
+                ).fetchone()
+                assert row is not None
+                rec = self._row_to_local_product(row)
+                created[rec.internal_product_id] = rec
+
+            for upd in updated_products:
+                conn.execute(
+                    """
+                    UPDATE local_products
+                    SET product_name = ?,
+                        sku = ?,
+                        brand = ?,
+                        unit = ?,
+                        barcode = ?,
+                        last_quantity = ?,
+                        last_selling_price = ?,
+                        updated_at = ?
+                    WHERE id = ? AND company_id = ?;
+                    """,
+                    (
+                        upd["product_name"],
+                        upd.get("sku", ""),
+                        upd.get("brand", ""),
+                        upd.get("unit", ""),
+                        upd.get("barcode", ""),
+                        upd.get("last_quantity"),
+                        upd.get("last_selling_price"),
+                        now,
+                        upd["local_product_id"],
+                        company_id,
+                    ),
+                )
+                updated_count += 1
+
+            for mp in source_mappings:
+                local_id = mp.get("local_product_id")
+                if local_id is None:
+                    internal_id = str(mp["internal_product_id"])
+                    local_id = created[internal_id].id
+                conn.execute(
+                    """
+                    INSERT INTO source_product_mappings (
+                        source_id, local_product_id, external_sku,
+                        external_product_key, last_seen_row, last_seen_at,
+                        created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(source_id, external_product_key) DO UPDATE SET
+                        local_product_id = excluded.local_product_id,
+                        external_sku = excluded.external_sku,
+                        last_seen_row = excluded.last_seen_row,
+                        last_seen_at = excluded.last_seen_at,
+                        updated_at = excluded.updated_at;
+                    """,
+                    (
+                        source_id,
+                        local_id,
+                        mp.get("external_sku", ""),
+                        mp["external_product_key"],
+                        mp.get("last_seen_row"),
+                        now,
+                        now,
+                        now,
+                    ),
+                )
+
+        return (created, updated_count)
+
+    # ------------------------------------------------- Auth session metadata
+    def save_auth_session(
+        self,
+        *,
+        user_id: str,
+        user_name: str,
+        identifier: str,
+        auth_method: str,
+        shop_id: str,
+        shop_name: str,
+        shop_role: str,
+        base_url: str,
+        is_preview_mode: bool,
+    ) -> AuthSessionRecord:
+        """Persist non-secret active shop session metadata."""
+        now = utc_now_iso()
+        with self._connection(write=True) as conn:
+            conn.execute(
+                """
+                INSERT INTO auth_sessions (
+                    id, user_id, user_name, identifier, auth_method,
+                    shop_id, shop_name, shop_role, base_url, is_preview_mode, updated_at
+                )
+                VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    user_id = excluded.user_id,
+                    user_name = excluded.user_name,
+                    identifier = excluded.identifier,
+                    auth_method = excluded.auth_method,
+                    shop_id = excluded.shop_id,
+                    shop_name = excluded.shop_name,
+                    shop_role = excluded.shop_role,
+                    base_url = excluded.base_url,
+                    is_preview_mode = excluded.is_preview_mode,
+                    updated_at = excluded.updated_at;
+                """,
+                (
+                    user_id,
+                    user_name,
+                    identifier,
+                    auth_method,
+                    shop_id,
+                    shop_name,
+                    shop_role,
+                    base_url,
+                    1 if is_preview_mode else 0,
+                    now,
+                ),
+            )
+            row = conn.execute("SELECT * FROM auth_sessions WHERE id = 1;").fetchone()
+            assert row is not None
+            return AuthSessionRecord(
+                id=int(row["id"]),
+                user_id=str(row["user_id"]),
+                user_name=str(row["user_name"]),
+                identifier=str(row["identifier"]),
+                auth_method=str(row["auth_method"]),
+                shop_id=str(row["shop_id"]),
+                shop_name=str(row["shop_name"]),
+                shop_role=str(row["shop_role"]),
+                base_url=str(row["base_url"]),
+                is_preview_mode=bool(row["is_preview_mode"]),
+                updated_at=str(row["updated_at"]),
+            )
+
+    def get_auth_session(self) -> AuthSessionRecord | None:
+        """Fetch persisted shop session metadata, if any."""
+        with self._connection(write=False) as conn:
+            row = conn.execute("SELECT * FROM auth_sessions WHERE id = 1;").fetchone()
+            if row is None:
+                return None
+            return AuthSessionRecord(
+                id=int(row["id"]),
+                user_id=str(row["user_id"]),
+                user_name=str(row["user_name"]),
+                identifier=str(row["identifier"]),
+                auth_method=str(row["auth_method"]),
+                shop_id=str(row["shop_id"]),
+                shop_name=str(row["shop_name"]),
+                shop_role=str(row["shop_role"]),
+                base_url=str(row["base_url"]),
+                is_preview_mode=bool(row["is_preview_mode"]),
+                updated_at=str(row["updated_at"]),
+            )
+
+    def clear_auth_session(self) -> None:
+        """Clear saved local shop session metadata on sign-out."""
+        with self._connection(write=True) as conn:
+            conn.execute("DELETE FROM auth_sessions;")

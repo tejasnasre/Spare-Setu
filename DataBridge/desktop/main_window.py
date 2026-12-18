@@ -1,8 +1,8 @@
-"""Main application window with SVG icons, high-contrast Amber Minimal sidebar, and toast."""
+"""Main application window with mandatory Shop Login gate and Phase 1-3 navigation."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -11,14 +11,11 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QStackedWidget,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from config.settings import APP_NAME, APP_VERSION
-from core.data_mapper import STANDARD_FIELD_MAP
 from database.local_db import LocalDatabase
 from database.models import (
     InventorySourceRecord,
@@ -28,113 +25,82 @@ from database.models import (
 from desktop.column_mapping import ColumnMappingWidget
 from desktop.excel_import import ExcelImportWidget
 from desktop.icons import make_svg_icon, make_svg_pixmap
+from desktop.product_matching import ProductMatchingWidget
 from desktop.settings_view import SettingsWidget
-from desktop.theme import APP_STYLESHEET, apply_card_shadow
-
-
-class Phase3PlaceholderWidget(QWidget):
-    """Milestone summary shown after Phase 2 mapping is saved."""
-
-    back_to_mapping_requested = Signal()
-    import_another_requested = Signal()
-
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(24, 20, 24, 24)
-        outer.setSpacing(14)
-
-        title = QLabel("Product matching — Phase 3 ready")
-        title.setObjectName("PageTitle")
-        self.subtitle = QLabel("")
-        self.subtitle.setObjectName("PageSubtitle")
-        self.subtitle.setWordWrap(True)
-
-        info_banner = QLabel(
-            "Phase 1 (Excel Reading) and Phase 2 (Column Mapping & SQLite Persistence) "
-            "are complete for this source. Automatic Internal Product ID generation and "
-            "Product Matching will be implemented in Phase 3."
-        )
-        info_banner.setObjectName("SuccessBanner")
-        info_banner.setWordWrap(True)
-
-        table_card = QFrame()
-        table_card.setObjectName("Card")
-        apply_card_shadow(table_card)
-        tc_layout = QVBoxLayout(table_card)
-        tc_layout.setContentsMargins(0, 0, 0, 0)
-
-        self.summary_table = QTableWidget(0, 3)
-        self.summary_table.setHorizontalHeaderLabels(
-            ["Standard Field", "Mapped Excel Column", "Column Index"]
-        )
-        self.summary_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.summary_table.verticalHeader().setVisible(False)
-        self.summary_table.horizontalHeader().setStretchLastSection(True)
-        tc_layout.addWidget(self.summary_table)
-
-        actions = QHBoxLayout()
-        back_btn = QPushButton("Back to Column Mapping")
-        back_btn.setIcon(make_svg_icon("arrow_left", "#171717", 14))
-        back_btn.clicked.connect(self.back_to_mapping_requested.emit)
-        another_btn = QPushButton("Back to Inventory sync")
-        another_btn.setObjectName("PrimaryButton")
-        another_btn.setIcon(make_svg_icon("sync", "#000000", 14))
-        another_btn.clicked.connect(self.import_another_requested.emit)
-        actions.addWidget(back_btn)
-        actions.addStretch(1)
-        actions.addWidget(another_btn)
-
-        outer.addWidget(title)
-        outer.addWidget(self.subtitle)
-        outer.addWidget(info_banner)
-        outer.addWidget(table_card, 1)
-        outer.addLayout(actions)
-
-    def set_summary(
-        self,
-        source: InventorySourceRecord,
-        mappings: list[SourceColumnMappingRecord],
-    ) -> None:
-        self.subtitle.setText(
-            f"Source #{source.id}: {source.source_name}  ·  "
-            f"Worksheet '{source.worksheet_name}'  ·  Header Row {source.header_row}\n"
-            f"Path: {source.file_path}"
-        )
-        self.summary_table.setRowCount(len(mappings))
-        for r_idx, rec in enumerate(mappings):
-            self.summary_table.setRowHeight(r_idx, 38)
-            spec = STANDARD_FIELD_MAP.get(rec.standard_field)
-            label = spec.label if spec else rec.standard_field
-            self.summary_table.setItem(r_idx, 0, QTableWidgetItem(label))
-            self.summary_table.setItem(r_idx, 1, QTableWidgetItem(rec.excel_column))
-            self.summary_table.setItem(
-                r_idx, 2, QTableWidgetItem(str(rec.column_index))
-            )
-        self.summary_table.resizeColumnsToContents()
+from desktop.shop_login import ShopLoginWidget
+from desktop.theme import APP_STYLESHEET
+from services.auth_service import AuthService, AuthSessionState
 
 
 class MainWindow(QMainWindow):
-    """Top-level desktop window with persistent sidebar, topbar, and toast."""
+    """Top-level desktop window: Shop Login gate -> Authenticated Workspace shell."""
 
     def __init__(self, db: LocalDatabase, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._db = db
+        self._auth = AuthService(db)
+        self._session: AuthSessionState | None = None
+
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.resize(1240, 780)
         self.setMinimumSize(960, 640)
         self.setStyleSheet(APP_STYLESHEET)
 
-        root_widget = QWidget()
-        root_layout = QHBoxLayout(root_widget)
+        # Top-level gate stack: Page 0 = ShopLoginWidget, Page 1 = Authenticated Shell
+        self.root_stack = QStackedWidget()
+        self.login_screen = ShopLoginWidget(self._auth)
+        self.workspace_shell = self._build_workspace_shell()
+
+        self.root_stack.addWidget(self.login_screen)
+        self.root_stack.addWidget(self.workspace_shell)
+        self.setCentralWidget(self.root_stack)
+
+        # Floating toast overlay
+        self.toast_label = QLabel(self)
+        self.toast_label.setObjectName("ToastBanner")
+        self.toast_label.setVisible(False)
+        self.toast_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._toast_timer = QTimer(self)
+        self._toast_timer.setSingleShot(True)
+        self._toast_timer.timeout.connect(lambda: self.toast_label.setVisible(False))
+
+        # Wire login gate
+        self.login_screen.login_completed.connect(self._on_login_completed)
+
+        # Wire workspace signals
+        self.import_screen.continue_requested.connect(self._go_to_mapping)
+        self.import_screen.toast_requested.connect(self.show_toast)
+        self.mapping_screen.back_requested.connect(self._go_to_import)
+        self.mapping_screen.continue_to_matching_requested.connect(self._go_to_matching)
+        self.mapping_screen.mapping_saved.connect(self._on_mapping_saved)
+        self.mapping_screen.toast_requested.connect(self.show_toast)
+        self.matching_screen.back_to_mapping_requested.connect(
+            self._open_mapping_from_nav
+        )
+        self.matching_screen.go_to_import_requested.connect(self._go_to_import)
+        self.matching_screen.identity_saved.connect(
+            lambda _c, _u: self.import_screen.refresh_activity_log()
+        )
+        self.matching_screen.toast_requested.connect(self.show_toast)
+        self.settings_screen.activity_cleared.connect(
+            self.import_screen.refresh_activity_log
+        )
+        self.settings_screen.toast_requested.connect(self.show_toast)
+
+        self._set_active_nav("inventory")
+        self.statusBar().setVisible(False)
+        # Always start at the mandatory Shop Login gate
+        self.root_stack.setCurrentWidget(self.login_screen)
+
+    def _build_workspace_shell(self) -> QWidget:
+        shell = QWidget()
+        root_layout = QHBoxLayout(shell)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        # ---------------- SIDEBAR ----------------
         sidebar = self._build_sidebar()
         root_layout.addWidget(sidebar)
 
-        # ---------------- MAIN AREA ----------------
         main_area = QWidget()
         main_area.setObjectName("MainArea")
         main_layout = QVBoxLayout(main_area)
@@ -147,45 +113,17 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.import_screen = ExcelImportWidget(self._db)
         self.mapping_screen = ColumnMappingWidget(self._db)
+        self.matching_screen = ProductMatchingWidget(self._db)
         self.settings_screen = SettingsWidget(self._db)
-        self.phase3_screen = Phase3PlaceholderWidget()
 
         self.stack.addWidget(self.import_screen)
         self.stack.addWidget(self.mapping_screen)
+        self.stack.addWidget(self.matching_screen)
         self.stack.addWidget(self.settings_screen)
-        self.stack.addWidget(self.phase3_screen)
         main_layout.addWidget(self.stack, 1)
 
         root_layout.addWidget(main_area, 1)
-        self.setCentralWidget(root_widget)
-
-        # Floating toast overlay
-        self.toast_label = QLabel(self)
-        self.toast_label.setObjectName("ToastBanner")
-        self.toast_label.setVisible(False)
-        self.toast_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self._toast_timer = QTimer(self)
-        self._toast_timer.setSingleShot(True)
-        self._toast_timer.timeout.connect(lambda: self.toast_label.setVisible(False))
-
-        # Wire navigation & events
-        self.import_screen.continue_requested.connect(self._go_to_mapping)
-        self.import_screen.toast_requested.connect(self.show_toast)
-        self.mapping_screen.back_requested.connect(self._go_to_import)
-        self.mapping_screen.continue_to_matching_requested.connect(self._go_to_phase3)
-        self.mapping_screen.mapping_saved.connect(self._on_mapping_saved)
-        self.mapping_screen.toast_requested.connect(self.show_toast)
-        self.settings_screen.activity_cleared.connect(
-            self.import_screen.refresh_activity_log
-        )
-        self.settings_screen.toast_requested.connect(self.show_toast)
-        self.phase3_screen.back_to_mapping_requested.connect(
-            self._open_mapping_from_nav
-        )
-        self.phase3_screen.import_another_requested.connect(self._go_to_import)
-
-        self._set_active_nav("inventory")
-        self.statusBar().setVisible(False)
+        return shell
 
     def _build_sidebar(self) -> QFrame:
         sidebar = QFrame()
@@ -211,18 +149,24 @@ class MainWindow(QMainWindow):
         brand_row.addStretch(1)
         layout.addLayout(brand_row)
 
-        # Workspace Box
+        # Workspace Box (Active Shop)
         ws_box = QFrame()
         ws_box.setObjectName("WorkspaceBox")
         ws_layout = QVBoxLayout(ws_box)
         ws_layout.setContentsMargins(12, 10, 12, 10)
         ws_layout.setSpacing(3)
-        ws_cap = QLabel("WORKSPACE")
+        ws_cap = QLabel("ACTIVE SHOP")
         ws_cap.setObjectName("WorkspaceCaption")
-        ws_name = QLabel("Spare Setu · Local")
-        ws_name.setStyleSheet("font-size: 12px; font-weight: 700; color: #171717;")
+        self.workspace_shop_label = QLabel("Not signed in")
+        self.workspace_shop_label.setStyleSheet(
+            "font-size: 12px; font-weight: 700; color: #171717;"
+        )
+        self.workspace_shop_label.setWordWrap(True)
+        self.workspace_role_label = QLabel("Preview Mode")
+        self.workspace_role_label.setObjectName("MutedText")
         ws_layout.addWidget(ws_cap)
-        ws_layout.addWidget(ws_name)
+        ws_layout.addWidget(self.workspace_shop_label)
+        ws_layout.addWidget(self.workspace_role_label)
         layout.addWidget(ws_box)
         layout.addSpacing(12)
 
@@ -235,6 +179,11 @@ class MainWindow(QMainWindow):
         self.nav_inventory_btn.setObjectName("NavButton")
         self.nav_inventory_btn.clicked.connect(self._go_to_import)
         layout.addWidget(self.nav_inventory_btn)
+
+        self.nav_matching_btn = QPushButton("  Product matching")
+        self.nav_matching_btn.setObjectName("NavButton")
+        self.nav_matching_btn.clicked.connect(self._open_matching_from_nav)
+        layout.addWidget(self.nav_matching_btn)
 
         # Orders row with SOON badge
         orders_wrap = QWidget()
@@ -271,26 +220,37 @@ class MainWindow(QMainWindow):
 
         layout.addStretch(1)
 
-        # Footer
+        # Footer with User & Sign Out
         footer = QFrame()
         footer.setObjectName("SidebarFooter")
         footer_layout = QHBoxLayout(footer)
         footer_layout.setContentsMargins(6, 14, 6, 4)
-        footer_layout.setSpacing(10)
-        avatar = QLabel("DB")
-        avatar.setObjectName("AvatarBadge")
-        avatar.setFixedSize(32, 32)
-        avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        footer_layout.setSpacing(8)
+        self.sidebar_avatar = QLabel("DB")
+        self.sidebar_avatar.setObjectName("AvatarBadge")
+        self.sidebar_avatar.setFixedSize(32, 32)
+        self.sidebar_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         user_info = QVBoxLayout()
         user_info.setSpacing(1)
-        user_name = QLabel("Store Operator")
-        user_name.setStyleSheet("font-size: 12px; font-weight: 700; color: #171717;")
-        user_role = QLabel("Local desktop sync")
-        user_role.setObjectName("MutedText")
-        user_info.addWidget(user_name)
-        user_info.addWidget(user_role)
-        footer_layout.addWidget(avatar)
+        self.sidebar_user_name = QLabel("Store Operator")
+        self.sidebar_user_name.setStyleSheet(
+            "font-size: 12px; font-weight: 700; color: #171717;"
+        )
+        self.sidebar_user_sub = QLabel("API Preview")
+        self.sidebar_user_sub.setObjectName("MutedText")
+        user_info.addWidget(self.sidebar_user_name)
+        user_info.addWidget(self.sidebar_user_sub)
+
+        self.signout_button = QPushButton()
+        self.signout_button.setObjectName("IconButton")
+        self.signout_button.setIcon(make_svg_icon("logout", "#374151", 15))
+        self.signout_button.setFixedSize(30, 30)
+        self.signout_button.setToolTip("Switch Shop / Sign Out")
+        self.signout_button.clicked.connect(self.sign_out)
+
+        footer_layout.addWidget(self.sidebar_avatar)
         footer_layout.addLayout(user_info, 1)
+        footer_layout.addWidget(self.signout_button)
         layout.addWidget(footer)
 
         return sidebar
@@ -319,29 +279,55 @@ class MainWindow(QMainWindow):
             lambda: self.show_toast("You are all caught up")
         )
 
-        top_avatar = QLabel("DB")
-        top_avatar.setObjectName("AvatarBadge")
-        top_avatar.setFixedSize(32, 32)
-        top_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.top_avatar = QLabel("DB")
+        self.top_avatar.setObjectName("AvatarBadge")
+        self.top_avatar.setFixedSize(32, 32)
+        self.top_avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         layout.addWidget(crumb_root)
         layout.addWidget(crumb_sep)
         layout.addWidget(self.breadcrumb_current)
         layout.addStretch(1)
         layout.addWidget(self.notif_button)
-        layout.addWidget(top_avatar)
+        layout.addWidget(self.top_avatar)
         return topbar
+
+    def _on_login_completed(self, session: AuthSessionState) -> None:
+        self._session = session
+        shop = session.active_shop
+        self.workspace_shop_label.setText(shop.name)
+        mode_tag = "Preview Mode" if session.is_preview_mode else "Connected"
+        self.workspace_role_label.setText(f"Role: {shop.role} · {mode_tag}")
+        self.sidebar_user_name.setText(session.user_name)
+        self.sidebar_user_sub.setText(session.identifier)
+        initials = "".join(part[0].upper() for part in session.user_name.split()[:2]) or "DB"
+        self.sidebar_avatar.setText(initials)
+        self.top_avatar.setText(initials)
+
+        self.matching_screen.set_active_shop(shop)
+        self.import_screen.refresh_activity_log()
+        self.root_stack.setCurrentWidget(self.workspace_shell)
+        self._go_to_import()
+        self.show_toast(f"Connected to {shop.name} ({shop.role})")
+
+    def sign_out(self) -> None:
+        """Sign out of the current shop session and return to the login gate."""
+        self._auth.sign_out()
+        self._session = None
+        self.login_screen.reset_view()
+        self.root_stack.setCurrentWidget(self.login_screen)
 
     def _set_active_nav(self, active_key: str) -> None:
         nav_specs = {
             "inventory": (self.nav_inventory_btn, "sync", "Inventory sync"),
+            "matching": (self.nav_matching_btn, "sparkles", "Product matching"),
             "orders": (self.nav_orders_btn, "orders", "Orders"),
             "mapping": (self.nav_mapping_btn, "mapping", "Column mapping"),
             "settings": (self.nav_settings_btn, "settings", "Settings"),
-            "phase3": (self.nav_mapping_btn, "mapping", "Product matching (Phase 3)"),
         }
         icon_map = [
             (self.nav_inventory_btn, "sync"),
+            (self.nav_matching_btn, "sparkles"),
             (self.nav_orders_btn, "orders"),
             (self.nav_mapping_btn, "mapping"),
             (self.nav_settings_btn, "settings"),
@@ -398,6 +384,10 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.mapping_screen)
         self._set_active_nav("mapping")
 
+    def _open_matching_from_nav(self) -> None:
+        self.stack.setCurrentWidget(self.matching_screen)
+        self._set_active_nav("matching")
+
     def _go_to_mapping(
         self,
         file_path: str,
@@ -430,13 +420,20 @@ class MainWindow(QMainWindow):
         )
         self.import_screen._set_sync_pill("success", "●  Workbook mapped")
 
-    def _go_to_phase3(
+    def _go_to_matching(
         self,
         source: InventorySourceRecord,
-        mappings: list[SourceColumnMappingRecord],
+        _mappings: list[SourceColumnMappingRecord],
     ) -> None:
+        if self._session is None or self.import_screen._current_preview is None:
+            return
         self.import_screen.refresh_recent_sources()
         self.import_screen.refresh_activity_log()
-        self.phase3_screen.set_summary(source, mappings)
-        self.stack.setCurrentWidget(self.phase3_screen)
-        self._set_active_nav("phase3")
+        self.matching_screen.load_matching_context(
+            source=source,
+            preview=self.import_screen._current_preview,
+            selections=self.mapping_screen.current_selections(),
+            active_shop=self._session.active_shop,
+        )
+        self.stack.setCurrentWidget(self.matching_screen)
+        self._set_active_nav("matching")
