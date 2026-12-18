@@ -48,6 +48,16 @@ export const env = {
   embeddings: {
     geminiApiKey: optional("GEMINI_API_KEY"),
   },
+  /**
+   * Server-side Gemini calls for AI request drafting, inventory extraction and
+   * substitute explanations. The key never leaves the server; missing key = 503 AI_UNAVAILABLE.
+   */
+  ai: {
+    geminiApiKey: optional("GEMINI_API_KEY"),
+    geminiModel: optional("GEMINI_MODEL", "gemini-3.7-flash"),
+    geminiBaseUrl: optional("GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, ""),
+    timeoutMs: Number(optional("AI_TIMEOUT_MS", "25000")) || 25000,
+  },
   expo: {
     /** Optional Expo access token, required when Enhanced Push Security is enabled in the Expo dashboard. */
     accessToken: optional("EXPO_ACCESS_TOKEN"),
