@@ -11,11 +11,11 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 | V1 — Core request flow | 34 | 0 | 0 | 34 |
 | V2 — Snap and Speak AI | 11 | 0 | 0 | 11 |
 | V3 — Inventory and Smart Match | 12 | 0 | 0 | 12 |
-| V4 — Substitute Finder | 0 | 1 | 8 | 9 |
+| V4 — Substitute Finder | 9 | 0 | 0 | 9 |
 | Later (pitch slide) | 1 | 1 | 3 | 5 |
-| **Total** | **42** | **9** | **20** | **71** |
+| **Total** | **51** | **8** | **12** | **71** |
 
-**Bottom line:** the V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, and V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done. What remains is V4 substitute finder and the Later items.
+**Bottom line:** the V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, and V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done. What remains is the Later items.
 
 ---
 
@@ -119,17 +119,17 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 
 ## V4 — Substitute Finder
 
-**Done when:** an unavailable bearing shows at least one verified alternative. → ⬜ Not met.
+**Done when:** an unavailable bearing shows at least one verified alternative. → ✅ Met.
 
-- [ ] 🟡 Suggest compatible bearings when the exact one is unavailable — catalog aliases / cross-brand equivalents and the `isEquivalent` quote flag exist; no bearing-dimension rules
-- [ ] ⬜ Show why each matches: inner diameter, outer diameter, width, seal type
-- [ ] ⬜ Require technician approval before ordering
-- [ ] ⬜ Comparison card of required part and substitute
-- [ ] ⬜ Warning text and approval button
-- [ ] ⬜ Small, hand-checked bearing table from manufacturer catalogues
-- [ ] ⬜ Rule-based matching on dimensions and seal type, with AI only explaining the result
-- [ ] ⬜ Record of who approved
-- [ ] ⬜ Done-when test: unavailable bearing shows at least one verified alternative
+- [x] ✅ Suggest compatible bearings when the exact one is unavailable — `GET /v1/requests/:id/substitutes` combines catalog cross-references/aliases, catalog specs and table seal/dimension alternatives; buyer request screen shows `SubstituteFinderCard`
+- [x] ✅ Show why each matches: inner diameter, outer diameter, width, seal type — `SubstituteComparisonRows` table + seal-explanation copy on substitute cards and quote cards
+- [x] ✅ Require technician approval before ordering — `acceptQuote` blocks substitute/equivalent quotes with `409 TECHNICIAN_APPROVAL_REQUIRED` until a maintenance/owner/admin member approves via `POST /v1/quotes/:id/approve-substitute`
+- [x] ✅ Comparison card of required part and substitute — required-vs-substitute table (bore, OD, width, seal) with match indicators in `app/src/components/shop/substitutes.tsx`
+- [x] ✅ Warning text and approval button — warning notice + "Approve substitute" dialog/button on quote cards and comparison card warnings
+- [x] ✅ Small, hand-checked bearing table from manufacturer catalogues — `backend/src/lib/bearings.ts` 6000/6200/6300 series dimensions (ISO 15, SKF/FAG catalogues)
+- [x] ✅ Rule-based matching on dimensions and seal type, with AI only explaining the result — deterministic `compareBearing`/`evaluateQuoteSubstitute`; `POST /v1/substitutes/explain` asks Gemini only to explain verified facts (503 fallback keeps rule copy)
+- [x] ✅ Record of who approved — quote approval fields (`substituteApprovedByName`/`Role`/`At`/`Note`) and immutable `order.substituteApproval` snapshot shown on order detail
+- [x] ✅ Done-when test: unavailable bearing shows at least one verified alternative — `backend/tests/bearings.test.ts`, mocked AI test in `backend/tests/ai.test.ts`, and e2e in `backend/tests/e2e.test.ts`; documented in `docs/substitute-finder.md`
 
 ---
 
@@ -168,9 +168,11 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 
 ---
 
-## What to build next (demo blockers, in order)
+## What to build next
 
-1. **V2 Snap and Speak** — server AI function, "Analysing" state, editable summary card, follow-up prompt, manual fallback.
-2. **Five-best-first alerting + timed widen** — finish the Smart Match behaviour described in the plan.
-3. **V4 bearing table + substitute comparison + technician approval** — the last demo feature.
-4. **AI extraction for scans** — replace the heuristic OCR line parser with model-backed field extraction.
+All V1–V4 features are complete. Remaining are the Later pitch-slide items:
+
+1. **WhatsApp or SMS alerts for suppliers without the app** — SMS helper (`backend/src/lib/sms.ts`, Brevo) is ready to use as fallback when a supplier has no push token.
+2. **Delivery rider booking and live tracking** — tokenized public tracking page and app booking flow.
+3. **Online payment gateway** — env-gated provider with signature verification.
+4. **Stock recommendations** — predict which spares a factory should keep based on requests/orders.
