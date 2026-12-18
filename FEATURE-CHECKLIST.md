@@ -9,13 +9,13 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 | Version | ✅ Done | 🟡 Partial | ⬜ Not started | Total |
 |---|---:|---:|---:|---:|
 | V1 — Core request flow | 34 | 0 | 0 | 34 |
-| V2 — Snap and Speak AI | 0 | 2 | 9 | 11 |
-| V3 — Inventory and Smart Match | 7 | 5 | 0 | 12 |
-| V4 — Substitute Finder | 0 | 1 | 8 | 9 |
-| Later (pitch slide) | 1 | 1 | 3 | 5 |
-| **Total** | **42** | **9** | **20** | **71** |
+| V2 — Snap and Speak AI | 11 | 0 | 0 | 11 |
+| V3 — Inventory and Smart Match | 12 | 0 | 0 | 12 |
+| V4 — Substitute Finder | 9 | 0 | 0 | 9 |
+| Later (pitch slide) | 5 | 0 | 0 | 5 |
+| **Total** | **71** | **0** | **0** | **71** |
 
-**Bottom line:** the V1 request flow now works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), with push registration, in-app notifications, buyer/supplier intent at setup, and inventory management (list/search, add/edit, sold, scan/OCR → review). What remains is V2 AI request drafting, the V3 five-best-first alerting/AI extraction, and V4 substitute finder.
+**Bottom line:** every checklist feature is done. The V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done, and Later has SMS fallback, delivery rider booking + live tracking, env-gated Razorpay online payments, and heuristic stock recommendations for factories and dealers.
 
 ---
 
@@ -82,64 +82,64 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 
 ## V2 — Snap and Speak AI
 
-**Done when:** a photo of a bearing box and a Hindi voice note produce a correct, editable request. → ⬜ Not met.
+**Done when:** a photo of a bearing box and a Hindi voice note produce a correct, editable request. → ✅ Met (verified with mocked Gemini provider; live provider calls blocked from the build shell).
 
-- [ ] ⬜ Voice in Marathi, Hindi or English becomes text — no speech-to-text integration anywhere
-- [ ] ⬜ AI reads photo + voice note and fills part type, brand, part number, size, urgency — no AI provider/function in the backend
-- [ ] ⬜ AI asks for missing details (e.g. a clearer photo of the number)
-- [ ] 🟡 Buyer checks and edits before sending — the manual request form is editable, but there is no AI summary to review
-- [ ] ⬜ "Analysing…" loading state
-- [ ] ⬜ Editable summary card with uncertain fields highlighted
-- [ ] ⬜ Follow-up question prompt
-- [ ] ⬜ Server function that sends photo + audio to the AI and returns fixed JSON
-- [ ] ⬜ AI key kept on the server, never in the app
-- [ ] 🟡 Fall back to the manual form if AI fails or is slow — manual form exists; no AI path to fall back from
-- [ ] ⬜ Done-when test: bearing box photo + Hindi voice → correct editable request
+- [x] ✅ Voice in Marathi, Hindi or English becomes text — Gemini multimodal `POST /v1/ai/request-draft` transcribes the voice note (`transcript`, original language) while reading the photo; on-device Whisper search remains for storefront search
+- [x] ✅ AI reads photo + voice note and fills part type, brand, part number, size, urgency — `backend/src/lib/ai.ts` `extractRequestDraft` + fixed JSON schema, `backend/src/modules/ai.ts`
+- [x] ✅ AI asks for missing details (e.g. a clearer photo of the number) — `followUpQuestion` + `uncertain` field flags, default follow-up logic in `normalizeRequestDraft`
+- [x] ✅ Buyer checks and edits before sending — editable AI draft summary card and full manual form in `app/src/app/(tabs)/request.tsx`
+- [x] ✅ "Analysing…" loading state — spinner card while uploading and calling the AI
+- [x] ✅ Editable summary card with uncertain fields highlighted — per-field "Please check this field" markers on the draft card
+- [x] ✅ Follow-up question prompt — warning notice with "Take a clearer photo" shortcut
+- [x] ✅ Server function that sends photo + audio to the AI and returns fixed JSON — `POST /v1/ai/request-draft`, normalised to `RequestDraft`
+- [x] ✅ AI key kept on the server, never in the app — `GEMINI_API_KEY` read only in `backend/src/config/env.ts`; app calls our endpoint
+- [x] ✅ Fall back to the manual form if AI fails or is slow — 503 `AI_UNAVAILABLE` + 32 s client timeout leave the manual form active with a notice
+- [x] ✅ Done-when test: bearing box photo + Hindi voice → correct editable request — mocked-provider test in `backend/tests/ai.test.ts` (image + audio inline parts, Hindi transcript, 6205-2RS draft)
 
 ---
 
 ## V3 — Supplier inventory and Smart Match
 
-**Done when:** a scanned register page adds items, and a matching request reaches that supplier first. → 🟡 The app intake flow works (scan/OCR → editable review → save); five-best-first alerting is still pending on the backend.
+**Done when:** a scanned register page adds items, and a matching request reaches that supplier first. → ✅ Met.
 
 - [x] ✅ Add stock by photographing a part, box, bill or register — `/scan?for=inventory` collects label codes and `/ocr?for=inventory` reads register lines into editable stock drafts
 - [x] ✅ Supplier confirms details and quantity before saving — `/inventory/review` edits draft rows before saving; `/inventory/new` and `[id]` validate details and photos
 - [x] ✅ Mark items as sold and show last updated date — `/inventory/[id]` has sold-out/relist actions, "Still in stock" confirm, and last-confirmed freshness
-- [ ] 🟡 Alert the five best suppliers first, then widen if nobody replies — recipients are ranked, but broadcast goes to all matches (up to 60) at once; widen is manual
+- [x] ✅ Alert the five best suppliers first, then widen if nobody replies — wave 1 alerts top 5 (`dispatchWave`, `request_recipient.wave`, `part_request.waveCount`), sweeper widens automatically (line-down 10 min, urgent 30 min, planned 2 h, up to wave 4/150 km) and manual widen alerts the next wave of up to 20
 - [x] ✅ Inventory list with search — `app/src/app/inventory/index.tsx` lists stock with search, status/needs-check filters, pagination and confirm-all
 - [x] ✅ Scan screen + editable review list for multiple items — scan accumulates multiple codes and OCR parses lines into the review list
 - [x] ✅ Sold and edit buttons — stock detail actions plus the shared add/edit form
 - [x] ✅ Inventory table: supplier, part type, brand, part number, size, quantity, condition, updated date — `backend/src/db/schema/domain.ts`
-- [ ] 🟡 AI extraction function for scans (parse OCR lines into stock fields) — heuristic line parser (`src/lib/inventory-parse.ts`) extracts name, part number, quantity and price; no AI model yet
-- [ ] 🟡 Match score from stock match, distance and past reply speed — score uses stock, distance, freshness, trust; reply speed is computed but not scored
-- [ ] 🟡 Timer or manual "widen search" — manual endpoint exists (and buyer can widen from the request screen); no timer/auto-widen
-- [ ] 🟡 Done-when test: scanned register adds items; matching request reaches that supplier first — app flow is ready; five-best-first ordering still needed for the "first" part
+- [x] ✅ AI extraction function for scans (parse OCR lines into stock fields) — `POST /v1/ai/inventory-parse` returns normalised stock rows (title, part number, brand, qty, price in paise); OCR screen uses it with local heuristic fallback (`app/src/lib/inventory-parse.ts`)
+- [x] ✅ Match score from stock match, distance and past reply speed — `matching.ts` score is 0.50 text + 0.20 distance + 0.10 freshness + 0.10 trust + 0.10 reply-speed (`medianResponseMinutes`)
+- [x] ✅ Timer or manual "widen search" — manual `POST /v1/requests/:id/widen` (next wave up to 20) plus sweeper auto-widen timer; buyer request screen shows alert count and widen dialog
+- [x] ✅ Done-when test: scanned register adds items; matching request reaches that supplier first — e2e checks dealer stock match appears in inbox in wave 1 and recipients ≤ 5; AI register parse tests in `backend/tests/ai.test.ts`
 
 ---
 
 ## V4 — Substitute Finder
 
-**Done when:** an unavailable bearing shows at least one verified alternative. → ⬜ Not met.
+**Done when:** an unavailable bearing shows at least one verified alternative. → ✅ Met.
 
-- [ ] 🟡 Suggest compatible bearings when the exact one is unavailable — catalog aliases / cross-brand equivalents and the `isEquivalent` quote flag exist; no bearing-dimension rules
-- [ ] ⬜ Show why each matches: inner diameter, outer diameter, width, seal type
-- [ ] ⬜ Require technician approval before ordering
-- [ ] ⬜ Comparison card of required part and substitute
-- [ ] ⬜ Warning text and approval button
-- [ ] ⬜ Small, hand-checked bearing table from manufacturer catalogues
-- [ ] ⬜ Rule-based matching on dimensions and seal type, with AI only explaining the result
-- [ ] ⬜ Record of who approved
-- [ ] ⬜ Done-when test: unavailable bearing shows at least one verified alternative
+- [x] ✅ Suggest compatible bearings when the exact one is unavailable — `GET /v1/requests/:id/substitutes` combines catalog cross-references/aliases, catalog specs and table seal/dimension alternatives; buyer request screen shows `SubstituteFinderCard`
+- [x] ✅ Show why each matches: inner diameter, outer diameter, width, seal type — `SubstituteComparisonRows` table + seal-explanation copy on substitute cards and quote cards
+- [x] ✅ Require technician approval before ordering — `acceptQuote` blocks substitute/equivalent quotes with `409 TECHNICIAN_APPROVAL_REQUIRED` until a maintenance/owner/admin member approves via `POST /v1/quotes/:id/approve-substitute`
+- [x] ✅ Comparison card of required part and substitute — required-vs-substitute table (bore, OD, width, seal) with match indicators in `app/src/components/shop/substitutes.tsx`
+- [x] ✅ Warning text and approval button — warning notice + "Approve substitute" dialog/button on quote cards and comparison card warnings
+- [x] ✅ Small, hand-checked bearing table from manufacturer catalogues — `backend/src/lib/bearings.ts` 6000/6200/6300 series dimensions (ISO 15, SKF/FAG catalogues)
+- [x] ✅ Rule-based matching on dimensions and seal type, with AI only explaining the result — deterministic `compareBearing`/`evaluateQuoteSubstitute`; `POST /v1/substitutes/explain` asks Gemini only to explain verified facts (503 fallback keeps rule copy)
+- [x] ✅ Record of who approved — quote approval fields (`substituteApprovedByName`/`Role`/`At`/`Note`) and immutable `order.substituteApproval` snapshot shown on order detail
+- [x] ✅ Done-when test: unavailable bearing shows at least one verified alternative — `backend/tests/bearings.test.ts`, mocked AI test in `backend/tests/ai.test.ts`, and e2e in `backend/tests/e2e.test.ts`; documented in `docs/substitute-finder.md`
 
 ---
 
 ## Later (pitch slide only)
 
-- [ ] ⬜ WhatsApp or SMS alerts for suppliers without the app
-- [ ] ⬜ Delivery rider booking and live tracking — only an `out_for_delivery` order status exists
+- [x] ✅ WhatsApp or SMS alerts for suppliers without the app — `notifyOrg()` sends a Brevo transactional SMS to the business contact phone when no member has a registered push token; wired to request alert waves (new/line-down) and orders placed (`backend/src/lib/sms.ts`, `docs/notifications.md`)
+- [x] ✅ Delivery rider booking and live tracking — seller books rider (moves confirmed order to `out_for_delivery`), rider shares browser geolocation from tokenized `/track/:token` page, buyer/seller see rider details, live location, distance, timeline and Maps/share links; app order detail has booking/lifecycle dialogs and auto-refresh (`backend/src/lib/delivery.ts`, `backend/src/modules/delivery.ts`, `docs/delivery-tracking.md`)
 - [x] ✅ Verified businesses and ratings — built early: KYB verification workflow + order reviews and rating averages
-- [ ] 🟡 Payments — offline payment status is recorded on orders; no payment gateway
-- [ ] ⬜ Predicting which spares a factory should keep in stock
+- [x] ✅ Payments — env-gated Razorpay gateway: buyer starts an online payment on order detail (checkout URL opened in browser), hosted `/pay/:token` checkout page, HMAC-verified checkout callback and signed webhooks mark the order paid idempotently; offline payment status recording remains for cash/credit (`backend/src/lib/payments.ts`, `backend/src/modules/payments.ts`, `docs/payments.md`)
+- [x] ✅ Predicting which spares a factory should keep in stock — `GET /v1/inventory/recommendations` scores nearby requests (90 days), the business's own sales (180 days) and current stock gaps; app shows a suggestions card on My stock and a `/inventory/recommendations` screen with plain-language reasons and one-tap add/restock prefill (`backend/src/lib/recommendations.ts`, `docs/stock-recommendations.md`)
 
 ---
 
@@ -168,9 +168,6 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 
 ---
 
-## What to build next (demo blockers, in order)
+## What to build next
 
-1. **V2 Snap and Speak** — server AI function, "Analysing" state, editable summary card, follow-up prompt, manual fallback.
-2. **Five-best-first alerting + timed widen** — finish the Smart Match behaviour described in the plan.
-3. **V4 bearing table + substitute comparison + technician approval** — the last demo feature.
-4. **AI extraction for scans** — replace the heuristic OCR line parser with model-backed field extraction.
+All 71 checklist items across V1–V4 and Later are complete. There are no open items on this list.

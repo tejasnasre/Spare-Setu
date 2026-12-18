@@ -2,7 +2,7 @@
  * Embed every active listing and listing photo now, instead of waiting for the jobs tick.
  * Safe to re-run: unchanged listings are skipped. Usage: bun run db:embed (prod: bun run prod:embed)
  */
-import { pool } from "../db";
+import { client } from "../db";
 import { semanticEnabled } from "../lib/embeddings";
 import { indexListingImages, indexListingText } from "../jobs/embeddings";
 
@@ -24,4 +24,4 @@ for (let round = 1; ; round++) {
   await Bun.sleep(1000); // stay gentle with free-tier rate limits
 }
 console.log("done", total);
-await pool.end();
+await client.close();

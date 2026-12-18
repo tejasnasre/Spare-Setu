@@ -12,6 +12,7 @@ import { http } from "../plugins/http";
 import { normalizePartNumber, slugify, toTsQuery } from "../lib/parts";
 import { parseCsv } from "../lib/csv";
 import { findStock } from "../lib/matching";
+import { getStockRecommendations } from "../lib/recommendations";
 import { audit } from "../lib/audit";
 import { badRequest, conflict, notFound, unprocessable } from "../lib/errors";
 import { Condition, GstRate, Id, Pagination, Paise, ShortText, Unit, page, oneOf } from "./_shared";
@@ -332,6 +333,24 @@ export const inventoryModule = new Elysia({ prefix: "/v1/inventory", tags: ["Inv
       return { confirmed: r.length };
     },
     { business: { can: { inventory: ["update"] } }, body: t.Object({ ids: t.Optional(t.Array(Id, { maxItems: 1000 })) }) },
+  )
+  /**
+   * Stock recommendations: what this business should keep on the shelf, scored from
+   * nearby requests (90 days), its own sales (180 days) and current stock gaps.
+   */
+  .get(
+    "/recommendations",
+    async ({ query, biz }) =>
+      getStockRecommendations(
+        biz.id,
+        { lat: biz.profile.lat, lng: biz.profile.lng, deliveryRadiusKm: biz.profile.deliveryRadiusKm },
+        { limit: query.limit },
+      ),
+    {
+      business: { can: { inventory: ["read"] } },
+      rateLimit: { max: 60, windowSec: 60, scope: "inv.recommendations" },
+      query: t.Object({ limit: t.Optional(t.Numeric({ minimum: 1, maximum: 30, default: 10 })) }),
+    },
   )
   .get(
     "/:id",

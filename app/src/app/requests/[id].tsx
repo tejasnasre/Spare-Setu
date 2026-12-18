@@ -4,9 +4,11 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Chip, ConfirmDialog, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { EmptyState, ErrorBox, Loading, QuoteCard } from "@/components/shop";
+import { SubstituteComparisonRows, SubstituteFinderCard, substituteWarning } from "@/components/shop/substitutes";
 import { MediaGallery } from "@/components/media/attachments";
 import {
   useAcceptQuote,
+  useApproveSubstitute,
   useCancelRequest,
   useDeclineRequest,
   useRejectQuote,
@@ -17,6 +19,7 @@ import {
   type DeclineReason,
   type RequestDetail as RequestDetailData,
 } from "@/lib/queries";
+import { useViewer } from "@/lib/session";
 import { ago, conditionLabel, km, label, num, requestStatusLabel, rupees, sellerTypeLabel, shortDate, qty, urgencyLabel } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { PartRequest, Quote, RequestRouting } from "@/lib/types";
@@ -73,13 +76,20 @@ function BuyerRequestDetail({
   const tr = useTranslation();
   const accept = useAcceptQuote(id);
   const reject = useRejectQuote(id);
+  const approveSubstitute = useApproveSubstitute(id);
   const widen = useWidenRequest(id);
   const cancel = useCancelRequest(id);
   const startThread = useStartThread();
+  const viewer = useViewer();
+  const canApproveSubstitute = (viewer.business?.role ?? "")
+    .split(",")
+    .some((r) => ["owner", "admin", "maintenance"].includes(r.trim()));
   const [code, setCode] = useState<{ code: string; orderId: string } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [pendingReject, setPendingReject] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [pendingApprove, setPendingApprove] = useState<string | null>(null);
+  const [approveNote, setApproveNote] = useState("");
   const [widenOpen, setWidenOpen] = useState(false);
   const [widenRadius, setWidenRadius] = useState<number | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -93,6 +103,19 @@ function BuyerRequestDetail({
     .slice(0, 5);
   const chosenRadius = widenRadius ?? widenOptions[0] ?? null;
   const pendingQuote = quotes.find((x) => x.id === pending);
+  const approvingQuote = quotes.find((x) => x.id === pendingApprove);
+  const approvalWarning = approvingQuote?.substituteCheck ? substituteWarning(approvingQuote.substituteCheck, tr) : null;
+
+  async function confirmApproveSubstitute() {
+    if (!pendingApprove) return;
+    try {
+      await approveSubstitute.mutateAsync({ quoteId: pendingApprove, note: approveNote.trim() || undefined });
+      setPendingApprove(null);
+      setApproveNote("");
+    } catch {
+      // Shown in the dialog via approveSubstitute.error
+    }
+  }
 
   async function confirmAccept() {
     if (!pending) return;
@@ -176,6 +199,11 @@ function BuyerRequestDetail({
         <Text variant="caption" color="muted">
           {tr("requestDetail.postedLine", { code: r.code, ago: ago(r.createdAt), radius: num(currentRadius) })}
         </Text>
+        {open && (r.recipientsCount ?? 0) > 0 ? (
+          <Text variant="caption" color="muted">
+            {tr((r.recipientsCount ?? 0) === 1 ? "requestDetail.waveLine_one" : "requestDetail.waveLine_other", { count: num(r.recipientsCount ?? 0) })}
+          </Text>
+        ) : null}
         {r.neededBy ? (
           <Text variant="caption" color="muted">
             {tr("requestDetail.neededBy", { date: shortDate(r.neededBy) })}
@@ -195,6 +223,8 @@ function BuyerRequestDetail({
       </View>
 
       <MediaGallery media={r.media} />
+
+      {open && <SubstituteFinderCard requestId={id} />}
 
       {open && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: t.spacing.sm }}>
@@ -247,6 +277,17 @@ function BuyerRequestDetail({
                   }
                 : undefined
             }
+            onApproveSubstitute={
+              open
+                ? () => {
+                    approveSubstitute.reset();
+                    setApproveNote("");
+                    setPendingApprove(qt.id);
+                  }
+                : undefined
+            }
+            approvingSubstitute={approveSubstitute.isPending && approveSubstitute.variables?.quoteId === qt.id}
+            canApproveSubstitute={canApproveSubstitute}
           />
         ))
       )}
@@ -271,6 +312,42 @@ function BuyerRequestDetail({
       >
         <Input label={tr("requestDetail.reasonOptional")} value={rejectReason} onChangeText={setRejectReason} placeholder={tr("requestDetail.declineReasonPlaceholder")} />
         {reject.error ? <Notice tone="destructive" title={tr("requestDetail.couldntDeclineOffer")}>{reject.error.message}</Notice> : null}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={!!pendingApprove}
+        onOpenChange={(o) => {
+          if (!o) setPendingApprove(null);
+        }}
+        title={tr("substitutes.approveDialogTitle")}
+        description={
+          approvingQuote
+            ? tr("substitutes.approveDialogDescription", { part: approvingQuote.partNumber ?? approvingQuote.partDescription })
+            : undefined
+        }
+        confirmLabel={tr("substitutes.approveButton")}
+        loading={approveSubstitute.isPending}
+        onConfirm={() => void confirmApproveSubstitute()}
+      >
+        <View style={{ gap: t.spacing.sm }}>
+          <Notice tone="warning" title={tr("substitutes.warningTitle")}>
+            {approvalWarning ?? tr("substitutes.approveDialogWarning")}
+          </Notice>
+          {approvingQuote?.substituteCheck?.comparison ? (
+            <SubstituteComparisonRows comparison={approvingQuote.substituteCheck.comparison} />
+          ) : null}
+          <Input
+            label={tr("substitutes.approveNote")}
+            value={approveNote}
+            onChangeText={setApproveNote}
+            placeholder={tr("substitutes.approveNotePlaceholder")}
+          />
+          {approveSubstitute.error ? (
+            <Notice tone="destructive" title={tr("substitutes.couldntApprove")}>
+              {approveSubstitute.error.message}
+            </Notice>
+          ) : null}
+        </View>
       </ConfirmDialog>
 
       <ConfirmDialog

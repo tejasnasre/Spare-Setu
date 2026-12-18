@@ -1,0 +1,11 @@
+# Heroku container deploy for the backend only (the app/ folder is not part of the image).
+# Build context is backend/ (the Dockerfile's directory).
+build:
+  docker:
+    web: backend/Dockerfile
+# Apply drizzle migrations before each new release goes live; a failed migration stops the deploy.
+release:
+  image: web
+  command:
+    # One string per command: Heroku runs only the first list item, so splitting args runs bare `bun`.
+    - bun src/scripts/migrate.ts

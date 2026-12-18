@@ -1,6 +1,20 @@
 /** Response shapes from docs/api.md (only the fields the app reads). */
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
+/** Snap and Speak AI: editable request draft extracted from a photo and/or voice note. */
+export type RequestDraft = {
+  title: string;
+  rawPartNumber: string | null;
+  brandText: string | null;
+  size: string | null;
+  quantity: number;
+  urgency: "line_down" | "urgent" | "planned";
+  description: string | null;
+  transcript: string | null;
+  uncertain: ("title" | "partNumber" | "brand" | "size" | "quantity" | "urgency")[];
+  followUpQuestion: string | null;
+};
+
 export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean; acceptsRequests?: boolean | null };
 
 /** Private business profile returned by `GET /v1/businesses/me`. */
@@ -111,6 +125,10 @@ export type PartRequest = {
   urgency: "line_down" | "urgent" | "planned";
   status: string;
   quotesCount: number;
+  recipientsCount?: number;
+  /** Smart Match alert waves sent so far (wave 1 = five best suppliers first). */
+  waveCount?: number;
+  lastWaveAt?: string;
   createdAt: string;
   expiresAt: string;
   description?: string | null;
@@ -220,6 +238,81 @@ export type InventoryItem = {
   media?: { id: string; url: string }[];
 };
 
+/** V4: exact dimension/seal comparison produced by the rule engine (never by AI). */
+export type SubstituteComparison = {
+  boreMm: { requested: number; candidate: number; matches: boolean };
+  odMm: { requested: number; candidate: number; matches: boolean };
+  widthMm: { requested: number; candidate: number; matches: boolean };
+  seal: {
+    requested: string;
+    candidate: string;
+    requestedLabel: string;
+    candidateLabel: string;
+    requestedRaw: string | null;
+    candidateRaw: string | null;
+    matches: boolean;
+    compatible: boolean;
+    note: string;
+  };
+};
+
+export type SubstituteCheck = {
+  requiresApproval: boolean;
+  verified: boolean | null;
+  comparison: SubstituteComparison | null;
+  why: string[];
+  warning: string | null;
+};
+
+export type SubstituteStock = {
+  itemId: string;
+  sellerId: string;
+  sellerName: string;
+  title: string;
+  condition: string;
+  available: number;
+  unitPricePaise: number | null;
+  distanceKm: number;
+  lastConfirmedAt: string;
+};
+
+export type SubstituteAlternative = {
+  partNumber: string;
+  brand: string | null;
+  designation: string;
+  boreMm: number;
+  odMm: number;
+  widthMm: number;
+  seal: "2RS" | "ZZ" | "open";
+  sealRaw: string | null;
+  matchType: string;
+  verified: boolean;
+  comparison: SubstituteComparison;
+  why: string[];
+  warning: string | null;
+  stockCount: number;
+  stock: SubstituteStock[];
+};
+
+export type SubstitutesResult = {
+  found: boolean;
+  requested: {
+    partNumber: string | null;
+    title: string;
+    brand: string | null;
+    designation: string;
+    series: string;
+    boreMm: number;
+    odMm: number;
+    widthMm: number;
+    seal: string;
+    sealRaw: string | null;
+    exactInStockNearby: boolean;
+  } | null;
+  alternatives: SubstituteAlternative[];
+  disclaimer: string;
+};
+
 export type Quote = {
   id: string;
   requestId?: string;
@@ -246,6 +339,44 @@ export type Quote = {
   status: string;
   distanceKm?: number | null;
   seller?: { name: string; ratingAvg?: string | number; ratingCount?: number; verificationStatus?: string };
+  /** V4 technician approval flow for substitute / equivalent offers. */
+  requiresApproval?: boolean;
+  substituteCheck?: SubstituteCheck | null;
+  substituteApprovedByUserId?: string | null;
+  substituteApprovedByName?: string | null;
+  substituteApproverRole?: string | null;
+  substituteApprovedAt?: string | null;
+  substituteApprovalNote?: string | null;
+};
+
+export type DeliveryStatus = "booked" | "picked_up" | "in_transit" | "delivered" | "cancelled";
+
+export type Delivery = {
+  id: string;
+  orderId: string;
+  status: DeliveryStatus;
+  riderName: string;
+  riderPhone: string;
+  vehicleNumber: string | null;
+  pickupLabel: string | null;
+  pickupLat: number | null;
+  pickupLng: number | null;
+  dropLabel: string | null;
+  dropLat: number | null;
+  dropLng: number | null;
+  currentLat: number | null;
+  currentLng: number | null;
+  lastLocationAt: string | null;
+  locationNote: string | null;
+  distanceRemainingKm: number | null;
+  trackingToken: string;
+  trackingUrl: string;
+  bookedByUserId?: string | null;
+  startedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type Order = {
@@ -265,8 +396,59 @@ export type Order = {
   paymentStatus: string;
   createdAt: string;
   partSnapshot: { description: string; partNumber: string | null; brand: string | null; condition: string };
+  substituteApproval?: { approvedByUserId: string | null; approvedByName: string; approverRole: string; approvedAt: string; note: string | null } | null;
   buyerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
   sellerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
+};
+
+/** Heuristic stock suggestion for a business (nearby demand + sales history + stock gap). */
+export type StockRecommendation = {
+  key: string;
+  title: string;
+  partNumber: string | null;
+  brandText: string | null;
+  unit: string;
+  suggestedQuantity: number;
+  availableQuantity: number;
+  gapQuantity: number;
+  score: number;
+  source: "nearby_demand" | "sales_history" | "demand_and_sales";
+  listingStatus: "none" | "out_of_stock" | "low" | "in_stock";
+  inventoryItemId: string | null;
+  signals: {
+    requestsLast90d: number;
+    ownRequestsLast90d: number;
+    lineDownRequests: number;
+    unmetRequests: number;
+    requestedQuantity: number;
+    ordersLast180d: number;
+    unitsSoldLast180d: number;
+  };
+};
+
+export type StockRecommendations = {
+  generatedAt: string;
+  radiusKm: number;
+  demandWindowDays: number;
+  salesWindowDays: number;
+  items: StockRecommendation[];
+};
+
+/** An online payment attempt created with the payment gateway (Razorpay). */
+export type OnlinePayment = {
+  id: string;
+  orderId: string;
+  provider: string;
+  status: "created" | "paid" | "failed";
+  amountPaise: number;
+  currency: string;
+  providerOrderId: string;
+  providerPaymentId: string | null;
+  method: string | null;
+  checkoutUrl: string;
+  verifiedAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
 };
 
 export type AppNotification = {

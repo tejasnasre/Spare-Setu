@@ -26,7 +26,7 @@
     "auth:generate": "bunx @better-auth/cli@latest generate --config src/lib/auth.ts --output src/db/schema/auth.ts -y",
     "prod:check": "NODE_ENV=production bun --env-file=.env.prod -e \"await import('./src/config/env.ts'); console.log('.env.prod OK')\"",
     "prod:migrate": "bun --env-file=.env.prod src/scripts/migrate.ts",
-    "prod:seed": "bun --env-file=.env.prod src/scripts/seed.ts",
+    "prod:seed": "bun --env-file=.env.prod src/scripts/seed.ts --reference-only",
     "prod:embed": "bun --env-file=.env.prod src/scripts/embed-backfill.ts",
     "prod:make-admin": "bun --env-file=.env.prod src/scripts/make-admin.ts"
   },
@@ -44,7 +44,6 @@
     "@better-auth/expo": "^1.7.30",
     "@elysiajs/cors": "^1.4.3",
     "@langchain/core": "^1.5.5",
-    "@neondatabase/serverless": "^1.2.2",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "elysia": "^1.4.32"

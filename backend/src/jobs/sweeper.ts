@@ -3,27 +3,29 @@
  * API instances only one runs each tick.
  */
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
-import { db, pool } from "../db";
+import { client, db } from "../db";
 import { order, partRequest, quote } from "../db/schema";
 import { transition, DISPUTE_WINDOW_H } from "../lib/orders";
 import { checkPushReceipts, notifyOrg } from "../lib/notify";
 import { log } from "../lib/logger";
+import { AUTO_WIDEN_DELAY_MS, MAX_AUTO_WAVES, autoWiden } from "../modules/requests";
 import { indexEmbeddings } from "./embeddings";
 
 const LOCK_KEY = 72_731_001;
 
 async function withLock(fn: () => Promise<void>) {
-  const client = await pool.connect();
+  // Advisory locks are per session, so lock and unlock on one reserved connection.
+  const conn = await client.reserve();
   try {
-    const r = await client.query("select pg_try_advisory_lock($1) as ok", [LOCK_KEY]);
-    if (!r.rows[0]?.ok) return;
+    const [r] = await conn`select pg_try_advisory_lock(${LOCK_KEY}) as ok`;
+    if (!r?.ok) return;
     try {
       await fn();
     } finally {
-      await client.query("select pg_advisory_unlock($1)", [LOCK_KEY]);
+      await conn`select pg_advisory_unlock(${LOCK_KEY})`;
     }
   } finally {
-    client.release();
+    conn.release();
   }
 }
 
@@ -59,7 +61,33 @@ export async function sweep() {
       log.warn("sweep.autocomplete_failed", { orderId: o.id, err: String(e) }),
     );
   }
-  if (expired.length || due.length) log.info("sweep", { expiredRequests: expired.length, autoCompleted: due.length });
+
+  // 4. Smart Match auto-widen: still no quote after the urgency-specific wait → alert the next wave.
+  const now = Date.now();
+  const waiting = await db
+    .select()
+    .from(partRequest)
+    .where(
+      and(
+        inArray(partRequest.status, ["open", "quoted"]),
+        eq(partRequest.quotesCount, 0),
+        lt(partRequest.waveCount, MAX_AUTO_WAVES),
+        sql`${partRequest.expiresAt} > now()`,
+      ),
+    )
+    .limit(50);
+  let widened = 0;
+  for (const req of waiting) {
+    if (now - new Date(req.lastWaveAt).getTime() < AUTO_WIDEN_DELAY_MS[req.urgency]) continue;
+    await autoWiden(req)
+      .then((r) => {
+        if (r.inserted) widened += 1;
+      })
+      .catch((e) => log.warn("sweep.auto_widen_failed", { requestId: req.id, err: String(e) }));
+  }
+  if (expired.length || due.length || widened) {
+    log.info("sweep", { expiredRequests: expired.length, autoCompleted: due.length, autoWidened: widened });
+  }
 }
 
 /** Supplier responsiveness, shown on profiles and used for ranking later. */

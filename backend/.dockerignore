@@ -1,0 +1,8 @@
+node_modules
+.env
+.env.*
+tests
+.agents
+.cursor
+*.md
+docker-compose.dev.yml

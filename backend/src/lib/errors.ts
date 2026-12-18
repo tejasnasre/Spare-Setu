@@ -17,11 +17,17 @@ export const conflict = (msg: string, details?: unknown) => new AppError(409, "C
 export const unprocessable = (msg: string, details?: unknown) => new AppError(422, "UNPROCESSABLE", msg, details);
 export const tooMany = (retryAfterSec: number) => new AppError(429, "RATE_LIMITED", "Too many requests, slow down", { retryAfterSec });
 
-/** Extract Postgres error code from a (possibly Drizzle-wrapped) error. */
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+
+/**
+ * Extract the Postgres SQLSTATE from a (possibly Drizzle-wrapped) error.
+ * Bun.sql puts it on `errno` (its `code` is ERR_POSTGRES_SERVER_ERROR); pg-style drivers use `code`.
+ */
 export function pgCode(err: unknown): { code?: string; constraint?: string } {
   let e: any = err;
   for (let i = 0; i < 4 && e; i++) {
-    if (typeof e.code === "string" && /^[0-9A-Z]{5}$/.test(e.code)) return { code: e.code, constraint: e.constraint };
+    if (typeof e.errno === "string" && SQLSTATE.test(e.errno)) return { code: e.errno, constraint: e.constraint };
+    if (typeof e.code === "string" && SQLSTATE.test(e.code)) return { code: e.code, constraint: e.constraint };
     e = e.cause;
   }
   return {};

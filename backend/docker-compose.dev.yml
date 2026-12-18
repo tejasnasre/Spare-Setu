@@ -1,4 +1,4 @@
-# Local Postgres + Neon WebSocket proxy (so the Neon serverless driver works offline) + Redis + Mailpit.
+# Local Postgres (pgvector) + Redis + Mailpit.
 #   bun run docker:up      start (waits until Postgres is healthy)
 #   bun run docker:down    stop (data kept in the "pgdata" volume)
 #   bun run docker:reset   wipe data and start fresh
@@ -17,16 +17,6 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
-  wsproxy:
-    image: ghcr.io/neondatabase/wsproxy:latest
-    environment:
-      APPEND_PORT: "postgres:5432"
-      ALLOW_ADDR_REGEX: ".*"
-      LOG_TRAFFIC: "false"
-    ports: ["4444:80"]
-    depends_on:
-      postgres:
-        condition: service_healthy
   redis:
     image: redis:7-alpine
     # AOF persistence; evict nothing (rate-limit keys all carry TTLs).

@@ -321,7 +321,7 @@ export const adminModule = new Elysia({ prefix: "/v1/admin", tags: ["Admin"] })
         })
         .from(order)
         .where(sql`${order.createdAt} > ${since}`);
-      const row = (r: { rows: any[] }) => r.rows[0] ?? {};
+      const row = (r: any[]) => r[0] ?? {};
       return {
         windowDays: days,
         businesses,

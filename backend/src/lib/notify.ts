@@ -4,11 +4,12 @@
  */
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { db } from "../db";
-import { member, notification, pushReceipt, pushToken, user } from "../db/schema";
+import { businessProfile, member, notification, pushReceipt, pushToken, user } from "../db/schema";
 import { roleAllows, type PermissionCheck } from "./permissions";
 import { layout, escapeHtml, queueEmail } from "./email";
 import { isPlaceholderEmail } from "./identity";
 import { log } from "./logger";
+import { maskPhone, queueSms, type SmsInput } from "./sms";
 import { env } from "../config/env";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
@@ -40,6 +41,8 @@ export type NotifyInput = {
   body: string;
   data?: Record<string, string>;
   email?: { subject: string; html?: string; ctaUrl?: string; ctaLabel?: string };
+  /** SMS text sent to the business contact phone only when no member of the org has the app (no push token). */
+  sms?: { text: string; tag?: string };
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,6 +103,47 @@ export function buildPushMessages(tokens: string[], input: NotifyInput): ExpoPus
   }));
 }
 
+/**
+ * SMS fallback for businesses that have not installed the app: if none of the
+ * target users has a registered Expo push token, text the business contact
+ * phone on file. Safe to call for every notification — it is a no-op when the
+ * org has push tokens, when no phone is on file, or when the caller gave no SMS copy.
+ */
+export async function notifyOrgSmsFallback(
+  organizationId: string,
+  userIds: string[],
+  sms: { text: string; tag?: string },
+  deps: {
+    hasPush?: (userIds: string[]) => Promise<boolean>;
+    contactPhone?: (organizationId: string) => Promise<string | null>;
+    send?: (input: SmsInput) => void;
+  } = {},
+) {
+  const hasPush =
+    deps.hasPush ??
+    (async (ids: string[]) => {
+      if (!ids.length) return false;
+      const rows = await db.select({ id: pushToken.id }).from(pushToken).where(inArray(pushToken.userId, ids)).limit(1);
+      return rows.length > 0;
+    });
+  if (await hasPush(userIds)) return false;
+  const phone =
+    deps.contactPhone ??
+    (async (orgId: string) => {
+      const [row] = await db
+        .select({ phone: businessProfile.contactPhone })
+        .from(businessProfile)
+        .where(eq(businessProfile.organizationId, orgId));
+      return row?.phone ?? null;
+    });
+  const to = await phone(organizationId);
+  if (!to) return false;
+  const send = deps.send ?? queueSms;
+  send({ to, text: sms.text, tag: sms.tag });
+  log.info("sms.fallback_queued", { organizationId, to: maskPhone(to), tag: sms.tag });
+  return true;
+}
+
 /** Notify members of an org who hold a given permission (e.g. everyone who can quote). */
 export async function notifyOrg(organizationId: string, perm: PermissionCheck | null, input: NotifyInput) {
   const members = await db
@@ -109,6 +153,13 @@ export async function notifyOrg(organizationId: string, perm: PermissionCheck | 
     .where(eq(member.organizationId, organizationId));
   const targets = perm ? members.filter((m) => roleAllows(m.role, perm)) : members;
   await notifyUsers(targets, organizationId, input);
+  if (input.sms) {
+    void notifyOrgSmsFallback(
+      organizationId,
+      targets.map((t) => t.userId),
+      input.sms,
+    ).catch((e) => log.warn("sms.fallback_error", { organizationId, err: String(e) }));
+  }
 }
 
 export async function notifyUsers(

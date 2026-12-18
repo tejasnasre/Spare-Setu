@@ -8,9 +8,12 @@
  * - Inventory items across those businesses
  *
  * Idempotent — safe to run repeatedly.  Usage: bun run db:seed
+ *
+ * --reference-only (used by `prod:seed`, and forced when NODE_ENV=production) stops
+ * after the reference data, so production never gets demo users with known passwords.
  */
 import { eq, sql } from "drizzle-orm";
-import { db, pool } from "../db";
+import { client, db } from "../db";
 import {
   account,
   brand,
@@ -352,6 +355,8 @@ async function hashPassword(pwd: string): Promise<string> {
   return baHash(pwd);
 }
 
+const REFERENCE_ONLY = process.argv.includes("--reference-only") || process.env.NODE_ENV === "production";
+
 async function main() {
   console.log("Seeding reference data...");
 
@@ -395,6 +400,12 @@ async function main() {
     }
   }
   console.log(`Seeded ${AREAS.length} areas, ${catIds.size} categories, ${brandIds.size} brands, ${PARTS.length} parts`);
+
+  if (REFERENCE_ONLY) {
+    console.log("Reference data only: skipped demo users, businesses, inventory and media.");
+    await client.close();
+    return;
+  }
 
   // ---- industrial area ID for Hingna
   const [hingna] = await db.select().from(industrialArea).where(eq(industrialArea.slug, "midc-hingna"));
@@ -591,8 +602,9 @@ async function main() {
     )
     where i.part_id is null and i.normalized_part_number is not null
       and (exists (select 1 from part p where p.normalized_part_number = i.normalized_part_number)
-        or exists (select 1 from part_alias a where a.normalized_alias = i.normalized_part_number))`);
-  console.log(`Linked ${linked.rowCount ?? 0} listings to catalog parts`);
+        or exists (select 1 from part_alias a where a.normalized_alias = i.normalized_part_number))
+    returning i.id`);
+  console.log(`Linked ${linked.length} listings to catalog parts`);
 
   // ================================================================ media for inventory
   // Real factory/parts photos per category (./seed-images.ts). Existing seed
@@ -700,7 +712,7 @@ async function main() {
   console.log("  anita@sparesetu.test — Admin");
   console.log("  deepak@sparesetu.test — Verifier");
 
-  await pool.end();
+  await client.close();
 }
 
 await main();

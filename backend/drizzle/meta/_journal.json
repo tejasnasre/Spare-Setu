@@ -57,6 +57,34 @@
       "when": 1797525062300,
       "tag": "0007_phone_number_otp",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797610127063,
+      "tag": "0008_zippy_human_fly",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797610963001,
+      "tag": "0009_purple_malcolm_colcord",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797611844894,
+      "tag": "0010_goofy_power_pack",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797612686334,
+      "tag": "0011_marvelous_stick",
+      "breakpoints": true
     }
   ]
 }

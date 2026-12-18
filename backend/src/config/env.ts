@@ -48,6 +48,30 @@ export const env = {
   embeddings: {
     geminiApiKey: optional("GEMINI_API_KEY"),
   },
+  /**
+   * Server-side Gemini calls for AI request drafting, inventory extraction and
+   * substitute explanations. The key never leaves the server; missing key = 503 AI_UNAVAILABLE.
+   */
+  ai: {
+    geminiApiKey: optional("GEMINI_API_KEY"),
+    geminiModel: optional("GEMINI_MODEL", "gemini-3.7-flash"),
+    geminiBaseUrl: optional("GEMINI_API_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, ""),
+    timeoutMs: Number(optional("AI_TIMEOUT_MS", "25000")) || 25000,
+  },
+  /**
+   * Online payment gateway (env-gated). Without RAZORPAY_KEY_ID/SECRET online
+   * payments stay disabled and orders use offline payment status only. Webhooks
+   * additionally require RAZORPAY_WEBHOOK_SECRET.
+   */
+  payments: {
+    razorpay: {
+      keyId: optional("RAZORPAY_KEY_ID"),
+      keySecret: optional("RAZORPAY_KEY_SECRET"),
+      webhookSecret: optional("RAZORPAY_WEBHOOK_SECRET"),
+      apiBaseUrl: optional("RAZORPAY_API_BASE_URL", "https://api.razorpay.com").replace(/\/$/, ""),
+      timeoutMs: Number(optional("PAYMENT_TIMEOUT_MS", "15000")) || 15000,
+    },
+  },
   expo: {
     /** Optional Expo access token, required when Enhanced Push Security is enabled in the Expo dashboard. */
     accessToken: optional("EXPO_ACCESS_TOKEN"),
@@ -62,7 +86,10 @@ if (isProd) {
   if (!/^https:\/\//.test(env.authUrl) || /localhost|127\.0\.0\.1/.test(env.authUrl)) {
     throw new Error("BETTER_AUTH_URL must be the public https URL of the API in production (email links and cookies depend on it)");
   }
-  if (process.env.NEON_LOCAL_PROXY) throw new Error("NEON_LOCAL_PROXY must not be set in production");
+  // Supabase transaction pooler (6543) breaks the jobs' session-level advisory lock; use the session pooler (5432).
+  if (/\.pooler\.supabase\.com:6543\b/.test(env.databaseUrl)) {
+    throw new Error("DATABASE_URL must use Supabase's session pooler (port 5432), not the transaction pooler (6543)");
+  }
   if (env.authSecret.length < 32) throw new Error("BETTER_AUTH_SECRET must be >= 32 chars in production");
   if (!env.brevo.apiKey) throw new Error("BREVO_API_KEY is required in production");
   if (!env.imagekit.privateKey) throw new Error("IMAGEKIT_PRIVATE_KEY is required in production");

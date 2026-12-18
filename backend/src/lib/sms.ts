@@ -46,3 +46,27 @@ export function maskPhone(p: string) {
   const digits = p.replace(/\D/g, "");
   return digits.length > 4 ? `***${digits.slice(-4)}` : "***";
 }
+
+/** Concise supplier alert for a new request / Smart Match wave (keep within two SMS segments). */
+export function requestAlertSms(args: {
+  code: string;
+  title: string;
+  quantity: number;
+  unit: string;
+  urgency: string;
+  stockMatch?: boolean;
+  requestId: string;
+  appUrl: string;
+}) {
+  const urgent = args.urgency === "line_down";
+  const title = args.title.length > 60 ? `${args.title.slice(0, 57)}...` : args.title;
+  const base = args.appUrl.replace(/\/$/, "");
+  return `${urgent ? "LINE DOWN" : "Spare Setu"}: ${args.quantity} ${args.unit} ${title}${args.stockMatch ? " (matches your stock)" : ""}. Quote now: ${base}/incoming/${args.requestId}`;
+}
+
+/** Concise seller alert when a buyer places an order. */
+export function orderPlacedSms(args: { code: string; quantity: number; description: string; orderId: string; appUrl: string }) {
+  const description = args.description.length > 48 ? `${args.description.slice(0, 45)}...` : args.description;
+  const base = args.appUrl.replace(/\/$/, "");
+  return `Spare Setu order ${args.code}: ${args.quantity} x ${description}. Confirm now: ${base}/orders/${args.orderId}`;
+}

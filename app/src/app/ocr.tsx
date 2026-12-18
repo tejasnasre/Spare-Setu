@@ -6,7 +6,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { models, useOpticalCharacterRecognizer, type OcrDetection } from "react-native-executorch";
 import { Button, Card, Icon, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { pickOcrImage, type OcrImage } from "@/lib/ocr";
-import { linesToDrafts } from "@/lib/inventory-parse";
+import { linesToDrafts, type ParsedDraft } from "@/lib/inventory-parse";
+import { api } from "@/lib/api";
 import { useInventoryDraftStore } from "@/stores/inventory-draft";
 import { useAppTheme } from "@/theme";
 import { num } from "@/lib/format";
@@ -34,6 +35,9 @@ export default function OcrScreen() {
   const [busy, setBusy] = useState(false);
   const [latency, setLatency] = useState<number | null>(null);
   const [copied, setCopied] = useState<"all" | number | null>(null);
+  const [aiItems, setAiItems] = useState<ParsedDraft[] | null>(null);
+  const [aiParsing, setAiParsing] = useState(false);
+  const [aiFailed, setAiFailed] = useState(false);
 
   const { recognizeCharacters, isReady: modelReady, error: modelFailure, downloadProgress: downloadPercent } = ocr;
 
@@ -57,12 +61,31 @@ export default function OcrScreen() {
       setLines(null);
       setLatency(null);
       setCopied(null);
+      setAiItems(null);
+      setAiParsing(false);
+      setAiFailed(false);
       const started = Date.now();
       try {
         const found = await recognizeCharacters(photo.buffer, { confidenceThreshold: 0.5 });
         if (runId.current !== id) return;
         setLines(found);
         setLatency(Date.now() - started);
+        if (inventoryMode && found.length) {
+          // V3: ask the server AI to extract stock fields; fall back to the local parser on failure.
+          setAiParsing(true);
+          try {
+            const res = await api<{ items: ParsedDraft[] }>("/v1/ai/inventory-parse", {
+              body: { lines: found.map((l) => ({ text: l.text })) },
+              timeoutMs: 32_000,
+            });
+            if (runId.current !== id) return;
+            setAiItems(res.items);
+          } catch {
+            if (runId.current === id) setAiFailed(true);
+          } finally {
+            if (runId.current === id) setAiParsing(false);
+          }
+        }
       } catch (cause) {
         if (runId.current !== id) return;
         setError(cause instanceof Error ? cause.message : String(cause));
@@ -70,7 +93,7 @@ export default function OcrScreen() {
         if (runId.current === id) setBusy(false);
       }
     },
-    [recognizeCharacters],
+    [recognizeCharacters, inventoryMode],
   );
 
   const pick = async (source: "camera" | "library") => {
@@ -98,7 +121,7 @@ export default function OcrScreen() {
 
   const downloadProgress = Math.round(downloadPercent);
   const modelError = modelFailure?.message;
-  const parsedDrafts = inventoryMode && lines ? linesToDrafts(lines) : [];
+  const parsedDrafts: ParsedDraft[] = inventoryMode && lines ? (aiItems ?? linesToDrafts(lines)) : [];
 
   return (
     <Screen scroll header={<ScreenHeader title={inventoryMode ? tr("ocr.titleInventory") : tr("ocr.titleScan")} />} style={{ gap: t.spacing.lg }}>
@@ -236,16 +259,33 @@ export default function OcrScreen() {
             />
             {inventoryMode && (
               <View style={{ gap: t.spacing.xs }}>
+                {aiParsing && (
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: t.spacing.sm }}>
+                    <ActivityIndicator color={t.colors.accent} />
+                    <Text variant="caption" color="muted">
+                      {tr("ocr.aiParsing")}
+                    </Text>
+                  </View>
+                )}
+                {aiFailed && (
+                  <Notice tone="warning" title={tr("ocr.aiFallback")} />
+                )}
                 <Button
-                  title={parsedDrafts.length ? tr(parsedDrafts.length === 1 ? "ocr.useForInventory_one" : "ocr.useForInventory_other", { count: num(parsedDrafts.length) }) : tr("ocr.noRowsDetected")}
-                  disabled={!parsedDrafts.length}
+                  title={
+                    aiParsing
+                      ? tr("ocr.aiParsing")
+                      : parsedDrafts.length
+                        ? tr(parsedDrafts.length === 1 ? "ocr.useForInventory_one" : "ocr.useForInventory_other", { count: num(parsedDrafts.length) })
+                        : tr("ocr.noRowsDetected")
+                  }
+                  disabled={aiParsing || !parsedDrafts.length}
                   onPress={() => {
                     useInventoryDraftStore.getState().setDrafts(parsedDrafts, "photo");
                     router.replace("/inventory/review");
                   }}
                 />
                 <Text variant="caption" color="muted" style={{ textAlign: "center" }}>
-                  {tr("ocr.editHint")}
+                  {aiItems && !aiParsing ? tr("ocr.aiExtracted") : tr("ocr.editHint")}
                 </Text>
               </View>
             )}

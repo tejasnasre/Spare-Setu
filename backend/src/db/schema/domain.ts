@@ -103,8 +103,10 @@ export const orderStatus = pgEnum("order_status", [
   "cancelled",
   "disputed",
 ]);
+export const deliveryStatus = pgEnum("delivery_status", ["booked", "picked_up", "in_transit", "delivered", "cancelled"]);
 export const paymentTerms = pgEnum("payment_terms", ["advance", "cash_on_delivery", "upi_on_delivery", "credit_7", "credit_15", "credit_30"]);
 export const paymentStatus = pgEnum("payment_status", ["unpaid", "partially_paid", "paid"]);
+export const paymentRecordStatus = pgEnum("payment_record_status", ["created", "paid", "failed"]);
 export const disputeReason = pgEnum("dispute_reason", ["wrong_part", "damaged", "not_delivered", "counterfeit", "quantity_mismatch", "price_mismatch", "other"]);
 export const disputeStatus = pgEnum("dispute_status", ["open", "under_review", "resolved", "rejected"]);
 export const legalDocument = pgEnum("legal_document", ["terms_of_service", "privacy_policy", "seller_agreement"]);
@@ -483,6 +485,10 @@ export const partRequest = pgTable(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     recipientsCount: integer().notNull().default(0),
     quotesCount: integer().notNull().default(0),
+    /** Alert waves sent so far: wave 1 = top 5 suppliers; later waves widen to more suppliers. */
+    waveCount: integer().notNull().default(1),
+    /** When the latest alert wave went out — the sweeper widens if no quote arrives after a delay. */
+    lastWaveAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     searchVector: tsvector().generatedAlwaysAs(
       sql`to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(raw_part_number,'') || ' ' || coalesce(normalized_part_number,'') || ' ' || coalesce(brand_text,'') || ' ' || coalesce(description,'') || ' ' || coalesce(machine_info,''))`,
     ),
@@ -519,6 +525,8 @@ export const requestRecipient = pgTable(
     matchScore: real().notNull().default(0),
     distanceKm: real().notNull(),
     matchedItemId: text().references(() => inventoryItem.id, { onDelete: "set null" }),
+    /** Which alert wave reached this supplier (1 = five best first). */
+    wave: smallint().notNull().default(1),
     notifiedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     seenAt: timestamp({ withTimezone: true }),
     declinedAt: timestamp({ withTimezone: true }),
@@ -556,6 +564,12 @@ export const quote = pgTable(
     validUntil: timestamp({ withTimezone: true }).notNull(),
     status: quoteStatus().notNull().default("submitted"),
     rejectionReason: text(),
+    /** V4: technician approval for a substitute/equivalent quote, recorded before ordering. */
+    substituteApprovedByUserId: text().references(() => user.id, { onDelete: "set null" }),
+    substituteApprovedByName: text(),
+    substituteApproverRole: text(),
+    substituteApprovedAt: timestamp({ withTimezone: true }),
+    substituteApprovalNote: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -587,6 +601,15 @@ export type PartSnapshot = {
   condition: string;
   hsnCode: string | null;
   isEquivalent: boolean;
+};
+
+/** Immutable record of the technician who approved a substitute before ordering. */
+export type SubstituteApproval = {
+  approvedByUserId: string | null;
+  approvedByName: string;
+  approverRole: string;
+  approvedAt: string;
+  note: string | null;
 };
 
 export const order = pgTable(
@@ -623,6 +646,8 @@ export const order = pgTable(
     buyerSnapshot: jsonb().$type<PartySnapshot>().notNull(),
     sellerSnapshot: jsonb().$type<PartySnapshot>().notNull(),
     partSnapshot: jsonb().$type<PartSnapshot>().notNull(),
+    /** Snapshot of the technician approval when a substitute was ordered. */
+    substituteApproval: jsonb().$type<SubstituteApproval>(),
     deliveryAddress: text(),
     deliveryLat: doublePrecision(),
     deliveryLng: doublePrecision(),
@@ -665,6 +690,88 @@ export const orderEvent = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.orderId, t.createdAt)],
+);
+
+/**
+ * Delivery rider booking + live tracking for one order (1:1). The token in
+ * `tracking_token` is a capability URL a rider can open in a browser to share
+ * live location without installing the app.
+ */
+export const orderDelivery = pgTable(
+  "order_delivery",
+  {
+    id: id(),
+    orderId: text().notNull().unique().references(() => order.id, { onDelete: "cascade" }),
+    status: deliveryStatus().notNull().default("booked"),
+    riderName: text().notNull(),
+    riderPhone: text().notNull(),
+    vehicleNumber: text(),
+    trackingToken: text().notNull().unique(),
+    pickupLabel: text(),
+    pickupLat: doublePrecision(),
+    pickupLng: doublePrecision(),
+    dropLabel: text(),
+    dropLat: doublePrecision(),
+    dropLng: doublePrecision(),
+    currentLat: doublePrecision(),
+    currentLng: doublePrecision(),
+    lastLocationAt: timestamp({ withTimezone: true }),
+    locationNote: text(),
+    bookedByUserId: text().references(() => user.id, { onDelete: "set null" }),
+    startedAt: timestamp({ withTimezone: true }),
+    deliveredAt: timestamp({ withTimezone: true }),
+    cancelledAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.status)],
+);
+
+/** Status changes (booked / picked up / in transit / delivered) shown on the tracking timeline. */
+export const deliveryEvent = pgTable(
+  "delivery_event",
+  {
+    id: id(),
+    deliveryId: text().notNull().references(() => orderDelivery.id, { onDelete: "cascade" }),
+    status: deliveryStatus().notNull(),
+    lat: doublePrecision(),
+    lng: doublePrecision(),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.deliveryId, t.createdAt)],
+);
+
+/**
+ * Online payment attempts against a payment gateway (Razorpay, env-gated).
+ * Offline payments (cash/UPI on delivery, credit) are still recorded on the
+ * order directly; this table only exists for gateway orders and their
+ * signature-verified captures. `pay_token` powers the hosted checkout page.
+ */
+export const payment = pgTable(
+  "payment",
+  {
+    id: id(),
+    orderId: text().notNull().references(() => order.id, { onDelete: "restrict" }),
+    provider: text().notNull().default("razorpay"),
+    providerOrderId: text().notNull().unique(),
+    providerPaymentId: text(),
+    status: paymentRecordStatus().notNull().default("created"),
+    amountPaise: money().notNull(),
+    currency: text().notNull().default("INR"),
+    payToken: text().notNull().unique(),
+    method: text(),
+    failureReason: text(),
+    verifiedAt: timestamp({ withTimezone: true }),
+    paidAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index().on(t.orderId, t.createdAt),
+    index().on(t.status),
+    check("payment_amount_positive", sql`${t.amountPaise} >= 100`),
+  ],
 );
 
 export const review = pgTable(

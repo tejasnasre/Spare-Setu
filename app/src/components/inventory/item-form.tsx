@@ -19,18 +19,29 @@ const captureTarget = "inventory-photo";
 
 type LocalPhoto = PickedFile & { key: string };
 
+/** Optional prefill for starting a new stock item from a recommendation. */
+export type InventoryDraft = {
+  title?: string;
+  rawPartNumber?: string;
+  brandText?: string;
+  quantity?: number;
+  unit?: string;
+};
+
 /**
  * Shared add/edit stock form: only a title and quantity are required. Photos are
  * uploaded on save and linked to the item.
  */
 export function InventoryItemForm({
   initial,
+  initialDraft,
   submitLabel,
   saving,
   error,
   onSubmit,
 }: {
   initial?: InventoryItem;
+  initialDraft?: InventoryDraft;
   submitLabel: string;
   saving: boolean;
   error?: string | null;
@@ -38,13 +49,13 @@ export function InventoryItemForm({
 }) {
   const t = useAppTheme();
   const tr = useTranslation();
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [partNumber, setPartNumber] = useState(initial?.rawPartNumber ?? "");
-  const [brand, setBrand] = useState(initial?.brandText ?? "");
+  const [title, setTitle] = useState(initial?.title ?? initialDraft?.title ?? "");
+  const [partNumber, setPartNumber] = useState(initial?.rawPartNumber ?? initialDraft?.rawPartNumber ?? "");
+  const [brand, setBrand] = useState(initial?.brandText ?? initialDraft?.brandText ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [condition, setCondition] = useState<Condition>(initial?.condition ?? "new");
-  const [quantityText, setQuantityText] = useState(String(initial?.quantity ?? 1));
-  const [unit, setUnit] = useState<string>(initial?.unit ?? "piece");
+  const [quantityText, setQuantityText] = useState(String(initial?.quantity ?? initialDraft?.quantity ?? 1));
+  const [unit, setUnit] = useState<string>(initial?.unit ?? initialDraft?.unit ?? "piece");
   const [priceOnRequest, setPriceOnRequest] = useState(initial ? initial.unitPricePaise == null : false);
   const [priceText, setPriceText] = useState(initial?.unitPricePaise != null ? String(initial.unitPricePaise / 100) : "");
   const [gst, setGst] = useState<number>(initial?.gstRatePercent != null ? Number(initial.gstRatePercent) : 18);

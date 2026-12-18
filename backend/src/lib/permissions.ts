@@ -26,8 +26,8 @@ export const businessStatements = {
   request: ["read", "create", "update", "cancel"],
   /** Supplier side: respond to a buyer's request. */
   quote: ["read", "create", "withdraw"],
-  /** Buyer side: accept/reject a supplier's quote (commits money). */
-  purchase: ["accept_quote", "reject_quote", "place_order"],
+  /** Buyer side: accept/reject a supplier's quote (commits money), pay online, approve substitute parts. */
+  purchase: ["accept_quote", "reject_quote", "place_order", "pay_order", "approve_substitute"],
   /** Order lifecycle on both sides. */
   order: ["read", "fulfil", "receive", "cancel", "dispute"],
   review: ["create"],
@@ -41,7 +41,7 @@ const all = {
   inventory: ["read", "create", "update", "delete", "import"],
   request: ["read", "create", "update", "cancel"],
   quote: ["read", "create", "withdraw"],
-  purchase: ["accept_quote", "reject_quote", "place_order"],
+  purchase: ["accept_quote", "reject_quote", "place_order", "pay_order", "approve_substitute"],
   order: ["read", "fulfil", "receive", "cancel", "dispute"],
   review: ["create"],
   message: ["read", "send"],
@@ -56,17 +56,18 @@ export const businessRoles = {
     inventory: ["read"],
     request: ["read", "create", "update", "cancel"],
     quote: ["read"],
-    purchase: ["accept_quote", "reject_quote", "place_order"],
+    purchase: ["accept_quote", "reject_quote", "place_order", "pay_order"],
     order: ["read", "receive", "cancel", "dispute"],
     review: ["create"],
     message: ["read", "send"],
   }),
-  /** Maintenance engineer on the shop floor: raises breakdown requests, cannot spend. */
+  /** Maintenance engineer on the shop floor: raises breakdown requests, approves substitute parts, cannot spend. */
   maintenance: businessAc.newRole({
     ...memberAc.statements,
     inventory: ["read"],
     request: ["read", "create", "update"],
     quote: ["read"],
+    purchase: ["approve_substitute"],
     order: ["read", "receive"],
     message: ["read", "send"],
   }),

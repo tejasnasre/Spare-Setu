@@ -107,7 +107,7 @@ export const verificationStatusLabel = (status: string) =>
     ? translate(`format.verStatus_${status}` as const)
     : label(status);
 
-const ROLES = ["owner", "admin", "member"] as const;
+const ROLES = ["owner", "admin", "member", "maintenance", "procurement", "store_keeper", "sales", "viewer"] as const;
 
 export const roleLabel = (role: string) =>
   (ROLES as readonly string[]).includes(role) ? translate(`format.role_${role}` as const) : label(role);

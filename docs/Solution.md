@@ -92,7 +92,7 @@ The acting business comes from the `X-Organization-Id` header, or else the sessi
 ## 5. Architecture
 
 - **Runtime:** Bun + Elysia (typed routes, schema validation on every input).
-- **DB:** Neon Postgres through `@neondatabase/serverless` **Pool** (WebSocket), which gives real transactions with `SELECT … FOR UPDATE` for stock and order safety. Drizzle ORM with snake_case columns. Extension: `pg_trgm`.
+- **DB:** Supabase Postgres through Bun's built-in client (`Bun.sql`, Drizzle `bun-sql` driver), which gives real transactions with `SELECT … FOR UPDATE` for stock and order safety. Drizzle ORM with snake_case columns. Extensions: `pg_trgm`, `vector`. Production connects through Supabase's **session pooler (port 5432)**; the transaction pooler (6543) is rejected at startup because the jobs sweeper holds a session-level advisory lock. The backend talks to Postgres directly and never uses Supabase's Data API (PostgREST), so that API should stay disabled.
 - **Auth:** Better Auth with email OTP or Indian mobile OTP for app sign-in/sign-up (6-digit code, 10 min expiry), email+password kept for compatibility, verified email or mobile required, the emailOTP, phoneNumber, organization (businesses), admin (staff) and Expo plugins. Phone-verified accounts use an internal placeholder email (`@phone.sparesetu.in`).
 - **Email & SMS:** Brevo transactional API (sign-in OTP, verification, password reset, invites, line-down alerts, order and KYB updates); Brevo transactional SMS for the mobile OTP (logged in dev); Mailpit locally for email.
 - **Storage:** ImageKit with direct uploads from the app using short-lived signed params. The server then verifies folder, MIME type and size before recording the file. KYB documents, invoices and dispute evidence are **private** and served through signed URLs that expire in 10–15 minutes, only to authorised viewers.
@@ -127,22 +127,22 @@ Trust: `legal_acceptance` · `report` · `audit_log` · `media_asset` · `rate_l
 1. **Pilot (MIDC Hingna):** onboard 10–15 factories and 5–8 dealers in person. Import their spreadsheets for them. Staff verify KYB the same day.
 2. **Density:** factories list their *idle* spares, which makes every buyer a potential seller. Track fill rate and minutes to first quote per area.
 3. **Next areas:** flip `is_live` for Butibori and MIHAN. Radius matching naturally connects neighbouring areas for rare parts.
-4. **Network effects:** every request with no supply is a demand signal we can show dealers ("23 requests for Fanuc spindle parts nearby").
+4. **Network effects:** every request with no supply is a demand signal we can show dealers ("23 requests for Fanuc spindle parts nearby"). Stock recommendations turn nearby requests, sales history and stock gaps into a ranked "what to keep on the shelf" list with plain-language reasons (`docs/stock-recommendations.md`).
 
 ## 8. Roadmap: MVP → advanced
 
 | Phase | Feature |
 |---|---|
-| **Next** | Realtime via WebSocket/SSE (quote arrives, order status). Saved "part alerts" (notify me when listed). WhatsApp notifications (Business API). Hindi/Marathi copy. Porter/Dunzo-style delivery booking. |
+| **Next** | Realtime via WebSocket/SSE (quote arrives, order status). Saved "part alerts" (notify me when listed). WhatsApp notifications (Business API). Hindi/Marathi copy. Rider marketplace integrations on top of the in-app rider booking + live tracking (`docs/delivery-tracking.md`). |
 | **AI/ML** | **Photo → part identification** (vision model reads nameplates and bearing markings). **Voice request** in Hindi/Marathi turned into a structured request. LLM cleanup of messy CSV and Tally exports. Learned ranking (who actually wins and fulfils). Equivalent-part suggestions from spec similarity (`part.specs`). Supplier response-likelihood prediction to route line-down requests to people who answer. |
-| **Trust** | Live GSTIN lookup through a GSP API (registration status, legal name match). Penny-drop bank verification. Escrow / UPI payments through a payment aggregator. Counterfeit reporting with brand partners. |
+| **Trust** | Live GSTIN lookup through a GSP API (registration status, legal name match). Penny-drop bank verification. Env-gated Razorpay online payments with hosted checkout, HMAC-verified callbacks and webhooks (`docs/payments.md`). Counterfeit reporting with brand partners. |
 | **Scale** | PostGIS for geo. Read replicas. Moving jobs to a queue (e.g. BullMQ on Redis). Per-area sharding of the matching cache. |
 
 ## 9. Running it
 
 All commands run from `backend/`. **Env files:** `.env` = local dev only (docker services), `.env.prod` = production. Both are gitignored. Plain commands use `.env`; `start` and `prod:*` load only `.env.prod` (`bun --env-file`), so prod never picks up local values.
 
-**Local (Docker: Postgres, Neon wsproxy, Redis, Mailpit)**
+**Local (Docker: Postgres, Redis, Mailpit)**
 
 ```bash
 bun install
@@ -153,7 +153,7 @@ bun run test:e2e        # unit + full marketplace e2e tests
 
 | Script | What it does |
 |---|---|
-| `docker:up` / `docker:down` | Start/stop Postgres 17 (`:55432`), Neon wsproxy (`:4444`), Redis 7 (`:56379`), Mailpit (`:8025` UI). Data persists in volumes. |
+| `docker:up` / `docker:down` | Start/stop Postgres 17 + pgvector (`:55432`), Redis 7 (`:56379`), Mailpit (`:8025` UI). Data persists in volumes. |
 | `docker:reset` | Wipe local DB/Redis and start fresh |
 | `docker:logs` / `redis:cli` | Container logs / `redis-cli` |
 | `db:migrate` / `db:seed` / `make-admin <email>` | Against the local DB |
@@ -164,8 +164,8 @@ Local emails (verification, reset, invites, order alerts) are delivered to **Mai
 
 ```bash
 bun run prod:check      # validates .env.prod (https BETTER_AUTH_URL, secret length, Brevo/ImageKit keys) — no DB access
-bun run prod:migrate    # drizzle/0000_extensions.sql (pg_trgm) + 0001_init.sql on Neon
-bun run prod:seed       # Nagpur areas, categories, brands, starter catalog (idempotent)
+bun run prod:migrate    # all drizzle/ migrations on Supabase (pg_trgm, vector, schema)
+bun run prod:seed       # reference data only: Nagpur areas, categories, brands, starter catalog (idempotent, never demo users)
 bun run start           # NODE_ENV=production, loads only .env.prod
 bun run prod:make-admin you@company.com admin
 ```

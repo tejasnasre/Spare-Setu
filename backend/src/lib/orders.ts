@@ -8,10 +8,11 @@
  */
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, type Tx } from "../db";
-import { businessProfile, inventoryItem, order, orderEvent, organization, partRequest, quote, thread } from "../db/schema";
+import { businessProfile, deliveryEvent, inventoryItem, order, orderDelivery, orderEvent, organization, partRequest, quote, thread } from "../db/schema";
 import type { PartySnapshot } from "../db/schema";
 import { computeTotals } from "./money";
 import { handoverCode, sha256, shortCode } from "./ids";
+import { evaluateQuoteSubstitute } from "./bearings";
 import { AppError, conflict, forbidden, notFound, unprocessable } from "./errors";
 
 type OrderRow = typeof order.$inferSelect;
@@ -95,6 +96,16 @@ export async function acceptQuote(input: { quoteId: string; buyerOrgId: string; 
     if (q.validUntil.getTime() < Date.now()) throw conflict("Quote has expired");
     if (!["open", "quoted"].includes(req.status)) throw conflict(`Request is ${req.status}`);
 
+    // V4: substitute / equivalent quotes need a technician's approval before money is committed.
+    const substitute = evaluateQuoteSubstitute({ request: req, quote: q });
+    if (substitute.requiresApproval && !q.substituteApprovedAt) {
+      throw new AppError(
+        409,
+        "TECHNICIAN_APPROVAL_REQUIRED",
+        "A technician must approve this substitute before ordering",
+      );
+    }
+
     const { buyer, seller } = await profiles(tx, input.buyerOrgId, q.organizationId);
     if (q.inventoryItemId) await reserve(tx, q.inventoryItemId, q.organizationId, q.quantity);
 
@@ -135,6 +146,16 @@ export async function acceptQuote(input: { quoteId: string; buyerOrgId: string; 
           hsnCode: q.hsnCode,
           isEquivalent: q.isEquivalent,
         },
+        substituteApproval:
+          substitute.requiresApproval && q.substituteApprovedAt
+            ? {
+                approvedByUserId: q.substituteApprovedByUserId,
+                approvedByName: q.substituteApprovedByName ?? "Technician",
+                approverRole: q.substituteApproverRole ?? "",
+                approvedAt: q.substituteApprovedAt.toISOString(),
+                note: q.substituteApprovalNote ?? null,
+              }
+            : null,
         deliveryAddress: input.deliveryAddress ?? snapshot(buyer.p, buyer.name).address,
         deliveryLat: req.lat,
         deliveryLng: req.lng,
@@ -267,6 +288,19 @@ export async function transition(input: {
     }
     await tx.update(order).set(patch).where(eq(order.id, o.id));
     await tx.insert(orderEvent).values({ orderId: o.id, actorUserId: input.actorUserId, actorOrganizationId: input.actorOrgId, fromStatus: o.status, toStatus: input.to, note: input.note });
+
+    // ---- rider delivery sync: delivered/cancelled order closes its delivery and timeline
+    if (input.to === "delivered" || input.to === "cancelled") {
+      const next = input.to === "delivered" ? "delivered" : "cancelled";
+      const closed = await tx
+        .update(orderDelivery)
+        .set(next === "delivered" ? { status: "delivered", deliveredAt: new Date() } : { status: "cancelled", cancelledAt: new Date() })
+        .where(and(eq(orderDelivery.orderId, o.id), inArray(orderDelivery.status, ["booked", "picked_up", "in_transit"])))
+        .returning({ id: orderDelivery.id });
+      if (closed.length) {
+        await tx.insert(deliveryEvent).values({ deliveryId: closed[0]!.id, status: next, note: input.note ?? null });
+      }
+    }
 
     // ---- stock effects
     if (o.inventoryItemId) {

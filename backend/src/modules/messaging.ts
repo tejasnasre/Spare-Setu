@@ -60,7 +60,7 @@ export const messagingModule = new Elysia({ prefix: "/v1/threads", tags: ["Messa
       let buyer: string, seller: string;
       if (req.organizationId === biz.id) {
         if (!body.sellerOrganizationId) throw unprocessable("sellerOrganizationId is required");
-        const [q] = await db.execute(sql`select 1 from request_recipient where request_id = ${req.id} and organization_id = ${body.sellerOrganizationId}`).then((r) => r.rows);
+        const [q] = await db.execute(sql`select 1 from request_recipient where request_id = ${req.id} and organization_id = ${body.sellerOrganizationId}`);
         if (!q) throw forbidden("You can only message suppliers this request was sent to");
         buyer = biz.id;
         seller = body.sellerOrganizationId;

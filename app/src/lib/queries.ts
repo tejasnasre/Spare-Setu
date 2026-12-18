@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Delivery, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, OnlinePayment, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, StockRecommendations, SubstitutesResult, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -11,11 +11,13 @@ export const keys = {
   search: (q: string) => ["search", q] as const,
   requests: ["requests"] as const,
   request: (id: string) => ["request", id] as const,
+  requestSubstitutes: (id: string) => ["request", id, "substitutes"] as const,
   orders: (side: string) => ["orders", side] as const,
   order: (id: string) => ["order", id] as const,
   incoming: (all: boolean) => ["incoming", all] as const,
   inventory: (filters: InventoryFilters) => ["inventory", filters] as const,
   inventoryItem: (id: string) => ["inventory", "item", id] as const,
+  stockRecommendations: ["inventory", "recommendations"] as const,
   notifications: ["notifications"] as const,
   me: ["me"] as const,
   threads: ["threads"] as const,
@@ -282,6 +284,14 @@ export const useInventoryItem = (id: string, enabled = true) =>
     enabled: enabled && !!id,
   });
 
+/** Smart stock suggestions: nearby requests + sales history + stock gaps. */
+export const useStockRecommendations = (enabled = true, limit?: number) =>
+  useQuery({
+    queryKey: [...keys.stockRecommendations, limit ?? null],
+    queryFn: () => api<StockRecommendations>("/v1/inventory/recommendations", { query: { limit } }),
+    enabled,
+  });
+
 export function useCreateInventory() {
   const qc = useQueryClient();
   return useMutation({
@@ -352,10 +362,73 @@ export const useOrder = (id: string) =>
   useQuery({
     queryKey: keys.order(id),
     queryFn: () =>
-      api<{ order: Order; counterparty: Order["sellerSnapshot"]; events?: { id: string; status: string; note: string | null; createdAt: string }[]; disputes?: Dispute[] }>(
-        `/v1/orders/${id}`,
-      ),
+      api<{
+        order: Order;
+        counterparty: Order["sellerSnapshot"];
+        delivery?: Delivery | null;
+        events?: { id: string; status: string; note: string | null; createdAt: string }[];
+        disputes?: Dispute[];
+        onlinePaymentsEnabled?: boolean;
+      }>(`/v1/orders/${id}`),
+    // Live tracking: refresh every 15s while a delivery is being fulfilled.
+    refetchInterval: (q) => {
+      const data = q.state.data;
+      if (!data) return false;
+      const activeDelivery = !!data.delivery && ["booked", "picked_up", "in_transit"].includes(data.delivery.status);
+      return activeDelivery || data.order.status === "out_for_delivery" ? 15_000 : false;
+    },
   });
+
+/** V4 Later: seller books / updates a delivery rider (first booking dispatches the order). */
+export function useBookRider(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { riderName: string; riderPhone: string; vehicleNumber?: string }) =>
+      api<{ delivery: Delivery; orderStatus: string }>(`/v1/orders/${orderId}/delivery`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+export function useUpdateDeliveryLocation(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { lat?: number; lng?: number; status?: "picked_up" | "in_transit"; note?: string }) =>
+      api<{ delivery: Delivery }>(`/v1/orders/${orderId}/delivery/location`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+    },
+  });
+}
+
+/** Buyer starts (or resumes) an online payment attempt; open `checkoutUrl` in the browser. */
+export function useCreateOnlinePayment(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<OnlinePayment>(`/v1/orders/${orderId}/payments`, { body: {} }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+    },
+  });
+}
+
+export function useUpdateOrderStatus(orderId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { status: "confirmed" | "ready_for_pickup" | "out_for_delivery" | "delivered" | "completed" | "cancelled"; note?: string; handoverCode?: string }) =>
+      api<Order>(`/v1/orders/${orderId}/status`, { body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.order(orderId) });
+      qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: keys.requests });
+      qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
 
 export function useRaiseDispute(orderId: string) {
   const qc = useQueryClient();
@@ -388,6 +461,56 @@ export function useCreateRequest() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: keys.requests });
       qc.invalidateQueries({ queryKey: keys.dashboard });
+    },
+  });
+}
+
+/** Snap and Speak AI: photo + voice note → editable request draft. Slow calls fall back after 32 s. */
+export function useRequestDraft() {
+  return useMutation({
+    mutationFn: (body: { imageMediaId?: string; audioMediaId?: string }) =>
+      api<{ draft: RequestDraft; provider: string }>("/v1/ai/request-draft", { body, timeoutMs: 32_000 }),
+  });
+}
+
+/** V3 smart intake: OCR register lines → AI stock rows. */
+export function useInventoryAiParse() {
+  return useMutation({
+    mutationFn: (lines: { text: string }[]) =>
+      api<{ items: { title: string; rawPartNumber?: string; brandText?: string; quantity: number; unitPricePaise?: number | null }[]; provider: string }>(
+        "/v1/ai/inventory-parse",
+        { body: { lines }, timeoutMs: 32_000 },
+      ),
+  });
+}
+
+// ---------------------------------------------------------------- V4 substitute finder & technician approval
+
+/** Rule-based bearing substitutes (dimensions + seal) for a buyer's request. */
+export const useRequestSubstitutes = (requestId: string, enabled = true) =>
+  useQuery({
+    queryKey: keys.requestSubstitutes(requestId),
+    queryFn: () => api<SubstitutesResult>(`/v1/requests/${requestId}/substitutes`),
+    enabled: !!requestId && enabled,
+  });
+
+/** AI plain-language explanation of an already rule-verified alternative. */
+export function useExplainSubstitute() {
+  return useMutation({
+    mutationFn: (body: { requestId: string; partNumber: string }) =>
+      api<{ explanation: string; partNumber: string; provider: string }>("/v1/substitutes/explain", { body, timeoutMs: 24_000 }),
+  });
+}
+
+/** Technician (maintenance role, owner or admin) approves a substitute quote before ordering. */
+export function useApproveSubstitute(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ quoteId, note }: { quoteId: string; note?: string }) =>
+      api<Quote>(`/v1/quotes/${quoteId}/approve-substitute`, { body: { note: note?.trim() || undefined } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(requestId) });
+      qc.invalidateQueries({ queryKey: keys.requests });
     },
   });
 }

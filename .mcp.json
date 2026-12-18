@@ -6,7 +6,14 @@
     },
     "reacticx": {
       "command": "sh",
-      "args": ["-c", "cd app && exec npx -y @reacticx/mcp"]
+      "args": [
+        "-c",
+        "cd app && exec npx -y @reacticx/mcp"
+      ]
+    },
+    "supabase": {
+      "type": "http",
+      "url": "https://mcp.supabase.com/mcp?project_ref=pgqcoojuaotlwgsdghaw&features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching%2Cfeedback%2Cnotebooks"
     }
   }
 }

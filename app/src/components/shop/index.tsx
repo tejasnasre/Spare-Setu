@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Icon, Text, type IconName } from "@/components/ui";
-import { ago, conditionLabel, eta, km, num, orderStatusLabel, requestStatusLabel, rupees, qty, urgencyLabel } from "@/lib/format";
+import { ago, conditionLabel, eta, km, num, orderStatusLabel, requestStatusLabel, roleLabel, rupees, qty, urgencyLabel } from "@/lib/format";
+import { SubstituteComparisonRows, substituteWarning } from "./substitutes";
 import { isDevanagariLocale, useTranslation, useEffectiveLocale, type TranslationKey } from "@/lib/i18n";
 import { fontFamilyForWeight } from "@/theme/fonts";
 import type { Order, PartRequest, Quote, StockHit } from "@/lib/types";
@@ -224,6 +225,9 @@ export function QuoteCard({
   rejecting,
   onMessage,
   messaging,
+  onApproveSubstitute,
+  approvingSubstitute,
+  canApproveSubstitute,
 }: {
   q: Quote;
   best?: boolean;
@@ -233,9 +237,15 @@ export function QuoteCard({
   rejecting?: boolean;
   onMessage?: () => void;
   messaging?: boolean;
+  /** V4: open the technician approval dialog for a substitute quote. */
+  onApproveSubstitute?: () => void;
+  approvingSubstitute?: boolean;
+  canApproveSubstitute?: boolean;
 }) {
   const t = useAppTheme();
   const tr = useTranslation();
+  const needsApproval = !!q.requiresApproval && !q.substituteApprovedAt;
+  const checkWarning = q.substituteCheck ? substituteWarning(q.substituteCheck, tr) : null;
   return (
     <Card style={best ? { borderWidth: 1.5, borderColor: t.colors.accent } : undefined}>
       <View style={{ flexDirection: "row", gap: t.spacing.sm, alignItems: "center" }}>
@@ -267,10 +277,72 @@ export function QuoteCard({
           {q.fulfilmentMode === "pickup" ? tr("shop.pickupInEta", { eta: eta(q.etaMinutes) }) : tr("shop.deliveryInEta", { eta: eta(q.etaMinutes) })}
         </Text>
       </View>
+      {!!q.requiresApproval && q.status === "submitted" && (
+        <View
+          style={{
+            gap: t.spacing.xs,
+            padding: t.spacing.sm,
+            borderRadius: t.radius.md,
+            borderWidth: 1,
+            borderColor: t.colors.warning,
+            backgroundColor: t.colors.default,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
+            <Icon name="warning" size={16} color="warning" />
+            <Text variant="label" style={{ flex: 1, fontWeight: "600" }}>
+              {tr("substitutes.technicianRequired")}
+            </Text>
+          </View>
+          {q.substituteCheck?.comparison ? <SubstituteComparisonRows comparison={q.substituteCheck.comparison} /> : null}
+          {q.substituteApprovedAt ? (
+            <View style={{ gap: t.spacing.xxs }}>
+              <Text variant="caption" color="successForeground" style={{ fontWeight: "600" }}>
+                {tr("substitutes.approvedBy", {
+                  name: q.substituteApprovedByName ?? "",
+                  role: roleLabel(q.substituteApproverRole ?? ""),
+                  ago: ago(q.substituteApprovedAt),
+                })}
+              </Text>
+              {q.substituteApprovalNote ? (
+                <Text variant="caption" color="muted">
+                  {q.substituteApprovalNote}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              {checkWarning ? (
+                <Text variant="caption" color="warningForeground" style={{ fontWeight: "600" }}>
+                  {checkWarning}
+                </Text>
+              ) : null}
+              <Text variant="caption" color="muted">
+                {tr("substitutes.quoteWarning")}
+              </Text>
+              {onApproveSubstitute && canApproveSubstitute ? (
+                <Button title={tr("substitutes.approveButton")} variant="secondary" size="sm" loading={approvingSubstitute} onPress={onApproveSubstitute} />
+              ) : (
+                <Text variant="caption" color="muted">
+                  {tr("substitutes.onlyTechnician")}
+                </Text>
+              )}
+            </>
+          )}
+        </View>
+      )}
       {q.status === "submitted" && (onAccept || onReject) && (
         <View style={{ flexDirection: "row", gap: t.spacing.sm }}>
           {onReject && <Button title={tr("shop.decline")} variant="secondary" loading={rejecting} onPress={onReject} style={{ flex: onAccept ? 0 : 1 }} />}
-          {onAccept && <Button title={tr("shop.acceptLine", { quantity: num(q.quantity), total: rupees(q.unitPricePaise * q.quantity) })} loading={accepting} onPress={onAccept} style={{ flex: 1 }} />}
+          {onAccept && (
+            <Button
+              title={needsApproval ? tr("substitutes.approveFirst") : tr("shop.acceptLine", { quantity: num(q.quantity), total: rupees(q.unitPricePaise * q.quantity) })}
+              disabled={needsApproval}
+              loading={accepting}
+              onPress={onAccept}
+              style={{ flex: 1 }}
+            />
+          )}
         </View>
       )}
       {onMessage && <Button title={tr("messages.messageSeller")} variant="ghost" size="sm" loading={messaging} onPress={onMessage} style={{ alignSelf: "flex-start" }} />}
