@@ -7,5 +7,5 @@ build:
 release:
   image: web
   command:
-    - bun
-    - src/scripts/migrate.ts
+    # One string per command: Heroku runs only the first list item, so splitting args runs bare `bun`.
+    - bun src/scripts/migrate.ts
