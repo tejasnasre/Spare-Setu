@@ -106,6 +106,9 @@ class SpareSetuApiClient:
             "Accept": "application/json",
             "X-Request-Id": str(uuid.uuid4()),
         }
+        if path.startswith("/api/auth/"):
+            # Better Auth rejects state-changing /api/auth/* requests with missing/null Origin.
+            headers["Origin"] = self.base_url
         if json_body is not None:
             headers["Content-Type"] = "application/json"
         if include_org_header and self.active_organization_id:

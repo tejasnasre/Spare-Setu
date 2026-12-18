@@ -11,6 +11,7 @@
 - **Content-Type:** `application/json`
 - **Authentication Transport:**
   - Better Auth session cookie (`sparesetu.*`) persisted inside a `requests.Session` cookie jar, **or** bearer session token if returned/configured via Better Auth (`Authorization: Bearer <token>`).
+  - `/api/auth/*` requests include `Origin: <base_url>` (required by Better Auth's CSRF origin check so state-changing calls like `/api/auth/organization/set-active` and `/api/auth/sign-out` do not fail with `403 Missing or null Origin`).
   - Session lifetime: 30 days (refreshed after 1 day).
 - **Acting Shop / Organization Header:**
   - `X-Organization-Id: <organizationId>` sent on every `/v1/*` business-scoped call (fallback on server is `session.activeOrganizationId`).

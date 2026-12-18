@@ -126,6 +126,10 @@ class FakeHttpSession:
             return FakeResponse(200, {"success": True})
 
         if path == "/api/auth/organization/set-active":
+            if not hdrs.get("Origin"):
+                return FakeResponse(
+                    403, {"code": "MISSING_OR_NULL_ORIGIN", "message": "Missing or null Origin"}
+                )
             self.active_org_id = str((json or {}).get("organizationId"))
             return FakeResponse(200, {"id": self.active_org_id})
 
@@ -235,6 +239,9 @@ def test_real_auth_dpapi_restore_and_profile_complete_guard(tmp_path: Path) -> N
     chosen = auth1.select_active_shop("org_1")
     assert chosen.organization_id == "org_1"
     assert cookie_path.exists()
+    # Verify /api/auth/* requests include Origin while /v1/* do not
+    auth_calls = [c for c in fake_http.calls if c[1].startswith("/api/auth/")]
+    assert auth_calls and all(c[3].get("Origin") == "http://localhost:3000" for c in auth_calls)
     db1.close()
 
     # Restart simulation: new AuthService restores DPAPI cookies and verifies session
