@@ -127,7 +127,7 @@ Trust: `legal_acceptance` · `report` · `audit_log` · `media_asset` · `rate_l
 1. **Pilot (MIDC Hingna):** onboard 10–15 factories and 5–8 dealers in person. Import their spreadsheets for them. Staff verify KYB the same day.
 2. **Density:** factories list their *idle* spares, which makes every buyer a potential seller. Track fill rate and minutes to first quote per area.
 3. **Next areas:** flip `is_live` for Butibori and MIHAN. Radius matching naturally connects neighbouring areas for rare parts.
-4. **Network effects:** every request with no supply is a demand signal we can show dealers ("23 requests for Fanuc spindle parts nearby").
+4. **Network effects:** every request with no supply is a demand signal we can show dealers ("23 requests for Fanuc spindle parts nearby"). Stock recommendations turn nearby requests, sales history and stock gaps into a ranked "what to keep on the shelf" list with plain-language reasons (`docs/stock-recommendations.md`).
 
 ## 8. Roadmap: MVP → advanced
 

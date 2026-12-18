@@ -12,10 +12,10 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 | V2 — Snap and Speak AI | 11 | 0 | 0 | 11 |
 | V3 — Inventory and Smart Match | 12 | 0 | 0 | 12 |
 | V4 — Substitute Finder | 9 | 0 | 0 | 9 |
-| Later (pitch slide) | 4 | 0 | 1 | 5 |
-| **Total** | **54** | **8** | **10** | **71** |
+| Later (pitch slide) | 5 | 0 | 0 | 5 |
+| **Total** | **71** | **0** | **0** | **71** |
 
-**Bottom line:** the V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done, and Later now has SMS fallback, delivery rider booking + live tracking, and env-gated Razorpay online payments. What remains is the Later item: predicting which spares a factory should keep in stock.
+**Bottom line:** every checklist feature is done. The V1 request flow works from the app on both phones (post request with photo/voice → supplier inbox → quote → accept → track order), V2 Snap and Speak AI drafting is in, V3 inventory + Smart Match (AI register extraction, five-best-first alert waves, auto-widen, reply-speed scoring) is done, V4 Substitute Finder (hand-checked bearing table, rule-based dimension/seal matching, comparison card, technician approval with approver record) is done, and Later has SMS fallback, delivery rider booking + live tracking, env-gated Razorpay online payments, and heuristic stock recommendations for factories and dealers.
 
 ---
 
@@ -139,7 +139,7 @@ Source: [`FEATURE.md`](./FEATURE.md) · Audited against the codebase on 15 Dec 2
 - [x] ✅ Delivery rider booking and live tracking — seller books rider (moves confirmed order to `out_for_delivery`), rider shares browser geolocation from tokenized `/track/:token` page, buyer/seller see rider details, live location, distance, timeline and Maps/share links; app order detail has booking/lifecycle dialogs and auto-refresh (`backend/src/lib/delivery.ts`, `backend/src/modules/delivery.ts`, `docs/delivery-tracking.md`)
 - [x] ✅ Verified businesses and ratings — built early: KYB verification workflow + order reviews and rating averages
 - [x] ✅ Payments — env-gated Razorpay gateway: buyer starts an online payment on order detail (checkout URL opened in browser), hosted `/pay/:token` checkout page, HMAC-verified checkout callback and signed webhooks mark the order paid idempotently; offline payment status recording remains for cash/credit (`backend/src/lib/payments.ts`, `backend/src/modules/payments.ts`, `docs/payments.md`)
-- [ ] ⬜ Predicting which spares a factory should keep in stock
+- [x] ✅ Predicting which spares a factory should keep in stock — `GET /v1/inventory/recommendations` scores nearby requests (90 days), the business's own sales (180 days) and current stock gaps; app shows a suggestions card on My stock and a `/inventory/recommendations` screen with plain-language reasons and one-tap add/restock prefill (`backend/src/lib/recommendations.ts`, `docs/stock-recommendations.md`)
 
 ---
 
@@ -170,6 +170,4 @@ These are not in FEATURE.md but exist today, mostly backend-first:
 
 ## What to build next
 
-All V1–V4 features are complete, and Later has only one pitch-slide item left:
-
-1. **Stock recommendations** — predict which spares a factory should keep based on requests/orders.
+All 71 checklist items across V1–V4 and Later are complete. There are no open items on this list.
