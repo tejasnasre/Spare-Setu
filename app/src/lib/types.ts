@@ -238,6 +238,81 @@ export type InventoryItem = {
   media?: { id: string; url: string }[];
 };
 
+/** V4: exact dimension/seal comparison produced by the rule engine (never by AI). */
+export type SubstituteComparison = {
+  boreMm: { requested: number; candidate: number; matches: boolean };
+  odMm: { requested: number; candidate: number; matches: boolean };
+  widthMm: { requested: number; candidate: number; matches: boolean };
+  seal: {
+    requested: string;
+    candidate: string;
+    requestedLabel: string;
+    candidateLabel: string;
+    requestedRaw: string | null;
+    candidateRaw: string | null;
+    matches: boolean;
+    compatible: boolean;
+    note: string;
+  };
+};
+
+export type SubstituteCheck = {
+  requiresApproval: boolean;
+  verified: boolean | null;
+  comparison: SubstituteComparison | null;
+  why: string[];
+  warning: string | null;
+};
+
+export type SubstituteStock = {
+  itemId: string;
+  sellerId: string;
+  sellerName: string;
+  title: string;
+  condition: string;
+  available: number;
+  unitPricePaise: number | null;
+  distanceKm: number;
+  lastConfirmedAt: string;
+};
+
+export type SubstituteAlternative = {
+  partNumber: string;
+  brand: string | null;
+  designation: string;
+  boreMm: number;
+  odMm: number;
+  widthMm: number;
+  seal: "2RS" | "ZZ" | "open";
+  sealRaw: string | null;
+  matchType: string;
+  verified: boolean;
+  comparison: SubstituteComparison;
+  why: string[];
+  warning: string | null;
+  stockCount: number;
+  stock: SubstituteStock[];
+};
+
+export type SubstitutesResult = {
+  found: boolean;
+  requested: {
+    partNumber: string | null;
+    title: string;
+    brand: string | null;
+    designation: string;
+    series: string;
+    boreMm: number;
+    odMm: number;
+    widthMm: number;
+    seal: string;
+    sealRaw: string | null;
+    exactInStockNearby: boolean;
+  } | null;
+  alternatives: SubstituteAlternative[];
+  disclaimer: string;
+};
+
 export type Quote = {
   id: string;
   requestId?: string;
@@ -264,6 +339,14 @@ export type Quote = {
   status: string;
   distanceKm?: number | null;
   seller?: { name: string; ratingAvg?: string | number; ratingCount?: number; verificationStatus?: string };
+  /** V4 technician approval flow for substitute / equivalent offers. */
+  requiresApproval?: boolean;
+  substituteCheck?: SubstituteCheck | null;
+  substituteApprovedByUserId?: string | null;
+  substituteApprovedByName?: string | null;
+  substituteApproverRole?: string | null;
+  substituteApprovedAt?: string | null;
+  substituteApprovalNote?: string | null;
 };
 
 export type Order = {
@@ -283,6 +366,7 @@ export type Order = {
   paymentStatus: string;
   createdAt: string;
   partSnapshot: { description: string; partNumber: string | null; brand: string | null; condition: string };
+  substituteApproval?: { approvedByUserId: string | null; approvedByName: string; approverRole: string; approvedAt: string; note: string | null } | null;
   buyerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
   sellerSnapshot: { legalName: string; tradeName: string | null; phone?: string; address: string };
 };

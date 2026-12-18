@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, Suggestion, Thread } from "./types";
+import type { AppNotification, BrowseCategory, BusinessProfile, BusinessProfileResponse, BusinessProfileUpdate, CartPrice, Category, ChatMessage, CheckoutResult, Condition, Dashboard, Dispute, Featured, ImportJob, IncomingRequest, InventoryItem, InventoryStatus, ItemDetail, ListingPage, Me, MyBusiness, Order, Page, PartRequest, PublicBusiness, Quote, RequestDraft, RequestRouting, SellerType, Sort, StockHit, SubstitutesResult, Suggestion, Thread } from "./types";
 
 /** Server data lives in React Query, not zustand (see docs/state-and-storage.md). */
 export const keys = {
@@ -11,6 +11,7 @@ export const keys = {
   search: (q: string) => ["search", q] as const,
   requests: ["requests"] as const,
   request: (id: string) => ["request", id] as const,
+  requestSubstitutes: (id: string) => ["request", id, "substitutes"] as const,
   orders: (side: string) => ["orders", side] as const,
   order: (id: string) => ["order", id] as const,
   incoming: (all: boolean) => ["incoming", all] as const,
@@ -408,6 +409,37 @@ export function useInventoryAiParse() {
         "/v1/ai/inventory-parse",
         { body: { lines }, timeoutMs: 32_000 },
       ),
+  });
+}
+
+// ---------------------------------------------------------------- V4 substitute finder & technician approval
+
+/** Rule-based bearing substitutes (dimensions + seal) for a buyer's request. */
+export const useRequestSubstitutes = (requestId: string, enabled = true) =>
+  useQuery({
+    queryKey: keys.requestSubstitutes(requestId),
+    queryFn: () => api<SubstitutesResult>(`/v1/requests/${requestId}/substitutes`),
+    enabled: !!requestId && enabled,
+  });
+
+/** AI plain-language explanation of an already rule-verified alternative. */
+export function useExplainSubstitute() {
+  return useMutation({
+    mutationFn: (body: { requestId: string; partNumber: string }) =>
+      api<{ explanation: string; partNumber: string; provider: string }>("/v1/substitutes/explain", { body, timeoutMs: 24_000 }),
+  });
+}
+
+/** Technician (maintenance role, owner or admin) approves a substitute quote before ordering. */
+export function useApproveSubstitute(requestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ quoteId, note }: { quoteId: string; note?: string }) =>
+      api<Quote>(`/v1/quotes/${quoteId}/approve-substitute`, { body: { note: note?.trim() || undefined } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.request(requestId) });
+      qc.invalidateQueries({ queryKey: keys.requests });
+    },
   });
 }
 

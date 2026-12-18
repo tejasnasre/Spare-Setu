@@ -6,7 +6,7 @@ import { Badge, Button, Card, Chip, ConfirmDialog, Divider, Icon, Input, Notice,
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
 import { useOrder, useRaiseDispute } from "@/lib/queries";
 import { pickDocumentFromFiles, uploadMedia, type PickedFile } from "@/lib/media";
-import { conditionLabel, num, orderStatusLabel, rupees, shortDate } from "@/lib/format";
+import { ago, conditionLabel, num, orderStatusLabel, roleLabel, rupees, shortDate } from "@/lib/format";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import type { Dispute } from "@/lib/types";
 
@@ -99,6 +99,26 @@ export default function OrderDetail() {
       </View>
 
       {notice ? <Notice tone={notice.tone} title={notice.title} /> : null}
+
+      {o.substituteApproval ? (
+        <Card>
+          <Text variant="label" color="muted">
+            {tr("substitutes.approvalRecord")}
+          </Text>
+          <Text>
+            {tr("substitutes.approvedBy", {
+              name: o.substituteApproval.approvedByName,
+              role: roleLabel(o.substituteApproval.approverRole),
+              ago: ago(o.substituteApproval.approvedAt),
+            })}
+          </Text>
+          {o.substituteApproval.note ? (
+            <Text variant="caption" color="muted">
+              {o.substituteApproval.note}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
 
       {at >= 0 && (
         <Card>
