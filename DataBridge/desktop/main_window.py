@@ -1,8 +1,8 @@
-"""Main application window with mandatory Shop Login gate and Phase 1-3 navigation."""
+"""Main application window with DPAPI session restore, cloud pull, and Phase 1-3 flow."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -16,8 +16,10 @@ from PySide6.QtWidgets import (
 )
 
 from config.settings import APP_NAME, APP_VERSION
+from core.sync_engine import CloudPullReport, InventorySyncEngine
 from database.local_db import LocalDatabase
 from database.models import (
+    ImportMode,
     InventorySourceRecord,
     SheetPreview,
     SourceColumnMappingRecord,
@@ -29,17 +31,53 @@ from desktop.product_matching import ProductMatchingWidget
 from desktop.settings_view import SettingsWidget
 from desktop.shop_login import ShopLoginWidget
 from desktop.theme import APP_STYLESHEET
-from services.auth_service import AuthService, AuthSessionState
+from services.api_client import ApiConnectionError, ApiError
+from services.auth_service import AuthService, AuthSessionState, ShopMembership
+
+
+class CloudPullWorker(QThread):
+    """Background worker pulling existing Spare Setu shop inventory on login."""
+
+    pull_finished = Signal(object)
+    pull_failed = Signal(str)
+
+    def __init__(
+        self, db: LocalDatabase, auth: AuthService, shop: ShopMembership
+    ) -> None:
+        super().__init__()
+        self._db = db
+        self._auth = auth
+        self._shop = shop
+
+    def run(self) -> None:
+        engine = InventorySyncEngine(self._db, self._auth.api)
+        try:
+            self._auth.api.active_organization_id = self._shop.organization_id
+            report = engine.pull_cloud_inventory(
+                self._shop.organization_id, self._shop.name
+            )
+        except (ApiError, Exception) as exc:
+            self.pull_failed.emit(str(exc))
+            return
+        self.pull_finished.emit(report)
 
 
 class MainWindow(QMainWindow):
     """Top-level desktop window: Shop Login gate -> Authenticated Workspace shell."""
 
-    def __init__(self, db: LocalDatabase, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        db: LocalDatabase,
+        *,
+        auth_service: AuthService | None = None,
+        auto_restore_session: bool = True,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self._db = db
-        self._auth = AuthService(db)
+        self._auth = auth_service or AuthService(db)
         self._session: AuthSessionState | None = None
+        self._pull_worker: CloudPullWorker | None = None
 
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.resize(1240, 780)
@@ -82,6 +120,9 @@ class MainWindow(QMainWindow):
         self.matching_screen.identity_saved.connect(
             lambda _c, _u: self.import_screen.refresh_activity_log()
         )
+        self.matching_screen.sync_completed.connect(
+            lambda _rep: self.import_screen.refresh_activity_log()
+        )
         self.matching_screen.toast_requested.connect(self.show_toast)
         self.settings_screen.activity_cleared.connect(
             self.import_screen.refresh_activity_log
@@ -90,8 +131,21 @@ class MainWindow(QMainWindow):
 
         self._set_active_nav("inventory")
         self.statusBar().setVisible(False)
-        # Always start at the mandatory Shop Login gate
         self.root_stack.setCurrentWidget(self.login_screen)
+
+        if auto_restore_session:
+            self._try_restore_session()
+
+    def _try_restore_session(self) -> None:
+        try:
+            restored = self._auth.restore_saved_session()
+        except ApiConnectionError as exc:
+            self.login_screen.show_connection_warning(
+                f"Saved session found, but server is unreachable: {exc.message}"
+            )
+            return
+        if restored is not None:
+            self._on_login_completed(restored)
 
     def _build_workspace_shell(self) -> QWidget:
         shell = QWidget()
@@ -114,7 +168,7 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.import_screen = ExcelImportWidget(self._db)
         self.mapping_screen = ColumnMappingWidget(self._db)
-        self.matching_screen = ProductMatchingWidget(self._db)
+        self.matching_screen = ProductMatchingWidget(self._db, self._auth.api)
         self.settings_screen = SettingsWidget(self._db)
 
         self.stack.addWidget(self.import_screen)
@@ -163,7 +217,7 @@ class MainWindow(QMainWindow):
             "font-size: 12px; font-weight: 700; color: #171717;"
         )
         self.workspace_shop_label.setWordWrap(True)
-        self.workspace_role_label = QLabel("Preview Mode")
+        self.workspace_role_label = QLabel("Disconnected")
         self.workspace_role_label.setObjectName("MutedText")
         ws_layout.addWidget(ws_cap)
         ws_layout.addWidget(self.workspace_shop_label)
@@ -237,7 +291,7 @@ class MainWindow(QMainWindow):
         self.sidebar_user_name.setStyleSheet(
             "font-size: 12px; font-weight: 700; color: #171717;"
         )
-        self.sidebar_user_sub = QLabel("API Preview")
+        self.sidebar_user_sub = QLabel("Not connected")
         self.sidebar_user_sub.setObjectName("MutedText")
         user_info.addWidget(self.sidebar_user_name)
         user_info.addWidget(self.sidebar_user_sub)
@@ -271,6 +325,13 @@ class MainWindow(QMainWindow):
         self.breadcrumb_current = QLabel("Inventory sync")
         self.breadcrumb_current.setObjectName("BreadcrumbCurrent")
 
+        self.pull_cloud_button = QPushButton("Pull Shop Stock")
+        self.pull_cloud_button.setIcon(make_svg_icon("cloud", "#171717", 14))
+        self.pull_cloud_button.setToolTip(
+            "Fetch latest inventory items from Spare Setu for the active shop"
+        )
+        self.pull_cloud_button.clicked.connect(self.trigger_cloud_pull)
+
         self.notif_button = QPushButton()
         self.notif_button.setObjectName("IconButton")
         self.notif_button.setIcon(make_svg_icon("bell", "#374151", 16))
@@ -289,6 +350,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(crumb_sep)
         layout.addWidget(self.breadcrumb_current)
         layout.addStretch(1)
+        layout.addWidget(self.pull_cloud_button)
         layout.addWidget(self.notif_button)
         layout.addWidget(self.top_avatar)
         return topbar
@@ -297,11 +359,14 @@ class MainWindow(QMainWindow):
         self._session = session
         shop = session.active_shop
         self.workspace_shop_label.setText(shop.name)
-        mode_tag = "Preview Mode" if session.is_preview_mode else "Connected"
-        self.workspace_role_label.setText(f"Role: {shop.role} · {mode_tag}")
+        self.workspace_role_label.setText(
+            f"Role: {shop.role} · {shop.verification_status}"
+        )
         self.sidebar_user_name.setText(session.user_name)
         self.sidebar_user_sub.setText(session.identifier)
-        initials = "".join(part[0].upper() for part in session.user_name.split()[:2]) or "DB"
+        initials = (
+            "".join(part[0].upper() for part in session.user_name.split()[:2]) or "DB"
+        )
         self.sidebar_avatar.setText(initials)
         self.top_avatar.setText(initials)
 
@@ -309,7 +374,34 @@ class MainWindow(QMainWindow):
         self.import_screen.refresh_activity_log()
         self.root_stack.setCurrentWidget(self.workspace_shell)
         self._go_to_import()
-        self.show_toast(f"Connected to {shop.name} ({shop.role})")
+        self.trigger_cloud_pull()
+
+    def trigger_cloud_pull(self) -> None:
+        """Pull the active shop's cloud inventory in a background QThread."""
+        if self._session is None:
+            return
+        if self._pull_worker is not None and self._pull_worker.isRunning():
+            return
+        shop = self._session.active_shop
+        self.pull_cloud_button.setEnabled(False)
+        self._pull_worker = CloudPullWorker(self._db, self._auth, shop)
+        self._pull_worker.pull_finished.connect(self._on_cloud_pull_finished)
+        self._pull_worker.pull_failed.connect(self._on_cloud_pull_failed)
+        self._pull_worker.start()
+
+    def _on_cloud_pull_finished(self, report: CloudPullReport) -> None:
+        self.pull_cloud_button.setEnabled(True)
+        self.import_screen.refresh_activity_log()
+        if self.matching_screen.has_context:
+            self.matching_screen.run_matching()
+        self.show_toast(
+            f"Synced {report.total_cloud_items} cloud item(s) from Spare Setu "
+            f"({report.linked_existing} linked, {report.imported_new} pulled)"
+        )
+
+    def _on_cloud_pull_failed(self, err: str) -> None:
+        self.pull_cloud_button.setEnabled(True)
+        self.show_toast(f"Cloud pull warning: {err}")
 
     def sign_out(self) -> None:
         """Sign out of the current shop session and return to the login gate."""
@@ -330,6 +422,13 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self.import_screen._stop_watching()
+        if self._pull_worker is not None and self._pull_worker.isRunning():
+            self._pull_worker.wait(2000)
+        if (
+            self.matching_screen._sync_worker is not None
+            and self.matching_screen._sync_worker.isRunning()
+        ):
+            self.matching_screen._sync_worker.wait(2000)
         super().closeEvent(event)
 
     def _on_workbook_reloaded(
@@ -338,7 +437,7 @@ class MainWindow(QMainWindow):
         preview: SheetPreview,
         saved_source: InventorySourceRecord | None,
     ) -> None:
-        """Keep Column Mapping and Product Matching synced when the Excel file changes on disk."""
+        """Keep Column Mapping and Product Matching synced when Excel changes on disk."""
         if self.mapping_screen.has_loaded_sheet:
             self.mapping_screen.load_sheet_context(file_path, preview, saved_source)
         if (
@@ -351,6 +450,7 @@ class MainWindow(QMainWindow):
                 preview=preview,
                 selections=self.mapping_screen.current_selections(),
                 active_shop=self._session.active_shop,
+                import_mode=self.mapping_screen.selected_sync_mode,
             )
         elif self.matching_screen.has_context:
             self.matching_screen._preview = preview
@@ -466,6 +566,7 @@ class MainWindow(QMainWindow):
         self,
         source: InventorySourceRecord,
         _mappings: list[SourceColumnMappingRecord],
+        sync_mode: ImportMode = "initial_import",
     ) -> None:
         if self._session is None or self.import_screen._current_preview is None:
             return
@@ -476,6 +577,7 @@ class MainWindow(QMainWindow):
             preview=self.import_screen._current_preview,
             selections=self.mapping_screen.current_selections(),
             active_shop=self._session.active_shop,
+            import_mode=sync_mode,
         )
         self.stack.setCurrentWidget(self.matching_screen)
         self._set_active_nav("matching")

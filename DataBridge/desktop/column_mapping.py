@@ -36,6 +36,7 @@ from database.local_db import LocalDatabase
 from database.models import (
     ColumnInfo,
     ColumnMappingSelection,
+    ImportMode,
     InventorySourceRecord,
     MappingSuggestion,
     MappingValidationResult,
@@ -155,10 +156,10 @@ class NormalizedPreviewDialog(QDialog):
 
 
 class ColumnMappingWidget(QWidget):
-    """Column Mapping view: match Excel columns to standard inventory fields."""
+    """Column Mapping view: pick mapping style & match Excel columns to standard fields."""
 
     back_requested = Signal()
-    continue_to_matching_requested = Signal(object, list)
+    continue_to_matching_requested = Signal(object, list, str)
     mapping_saved = Signal(int, int)
     toast_requested = Signal(str)
 
@@ -175,6 +176,7 @@ class ColumnMappingWidget(QWidget):
         self._confirm_buttons: dict[str, QPushButton] = {}
         self._sample_labels: dict[str, QLabel] = {}
         self._is_populating = False
+        self._is_updating_style = False
 
         self._build_ui()
 
@@ -243,6 +245,47 @@ class ColumnMappingWidget(QWidget):
         header_row.addWidget(self.mode_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         header_row.addWidget(self.reset_button, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(header_row)
+
+        # Mapping Style & Sync Mode selector card (for initial link / stock updates)
+        style_card = QFrame()
+        style_card.setObjectName("Card")
+        apply_card_shadow(style_card)
+        style_layout = QHBoxLayout(style_card)
+        style_layout.setContentsMargins(16, 10, 16, 10)
+        style_layout.setSpacing(10)
+
+        ms_lbl = QLabel("Mapping Style:")
+        ms_lbl.setStyleSheet("font-weight: 700; color: #171717;")
+        self.mapping_style_combo = QComboBox()
+        self.mapping_style_combo.addItem("Auto-Detect & Suggest", userData="auto")
+        self.mapping_style_combo.addItem("Manual Mapping (Start Blank)", userData="manual")
+        self.mapping_style_combo.addItem("Reuse Saved Mapping", userData="template")
+        self.mapping_style_combo.currentIndexChanged.connect(
+            self._on_mapping_style_changed
+        )
+
+        self.template_source_combo = QComboBox()
+        self.template_source_combo.setMinimumWidth(180)
+        self.template_source_combo.setVisible(False)
+        self.template_source_combo.currentIndexChanged.connect(
+            self._on_template_source_changed
+        )
+
+        sm_lbl = QLabel("Sync Mode:")
+        sm_lbl.setStyleSheet("font-weight: 700; color: #171717;")
+        self.sync_mode_combo = QComboBox()
+        self.sync_mode_combo.addItem("Initial Import", userData="initial_import")
+        self.sync_mode_combo.addItem(
+            "Stock Reconciliation", userData="stock_reconciliation"
+        )
+
+        style_layout.addWidget(ms_lbl)
+        style_layout.addWidget(self.mapping_style_combo)
+        style_layout.addWidget(self.template_source_combo)
+        style_layout.addStretch(1)
+        style_layout.addWidget(sm_lbl)
+        style_layout.addWidget(self.sync_mode_combo)
+        root.addWidget(style_card)
 
         # Validation & Feedback banners
         self.error_banner = QLabel()
@@ -427,6 +470,8 @@ class ColumnMappingWidget(QWidget):
         finally:
             self._is_populating = False
 
+        self._refresh_template_sources()
+
         restored = False
         if saved_source is not None:
             saved_mappings = self._db.get_column_mappings(saved_source.id)
@@ -434,12 +479,89 @@ class ColumnMappingWidget(QWidget):
                 self._apply_saved_mappings(preview.columns, saved_mappings)
                 restored = True
 
-        if not restored:
+        self._is_updating_style = True
+        try:
+            if restored:
+                self.mapping_style_combo.setCurrentIndex(0)
+                self.template_source_combo.setVisible(False)
+                self.mode_badge.setText("Saved Mapping Loaded")
+            else:
+                self.mapping_style_combo.setCurrentIndex(0)
+                self.template_source_combo.setVisible(False)
+                self._apply_suggestions()
+                self.mode_badge.setText("Auto-Suggested")
+        finally:
+            self._is_updating_style = False
+
+        self._refresh_state()
+
+    @property
+    def selected_sync_mode(self) -> ImportMode:
+        """Return currently chosen ImportMode ('initial_import' or 'stock_reconciliation')."""
+        mode = self.sync_mode_combo.currentData()
+        return mode if mode in ("initial_import", "stock_reconciliation") else "initial_import"
+
+    def select_mapping_style(self, style_key: str) -> None:
+        """Switch mapping style ('auto', 'manual', or 'template')."""
+        idx = self.mapping_style_combo.findData(style_key)
+        if idx >= 0:
+            self.mapping_style_combo.setCurrentIndex(idx)
+
+    def _refresh_template_sources(self) -> None:
+        self._is_updating_style = True
+        try:
+            self.template_source_combo.clear()
+            self.template_source_combo.addItem("Choose saved source...", userData=None)
+            for src in self._db.list_recent_sources(limit=20):
+                if self._saved_source is not None and src.id == self._saved_source.id:
+                    continue
+                self.template_source_combo.addItem(
+                    f"{src.source_name} [{src.worksheet_name}]", userData=src.id
+                )
+        finally:
+            self._is_updating_style = False
+
+    def _apply_blank_manual_mapping(self) -> None:
+        self._confirmed_fields.clear()
+        self._is_populating = True
+        try:
+            for combo in self._combos.values():
+                combo.setCurrentIndex(0)
+        finally:
+            self._is_populating = False
+
+    def _on_mapping_style_changed(self, _index: int) -> None:
+        if self._is_updating_style or self._preview is None:
+            return
+        style = self.mapping_style_combo.currentData()
+        self.success_banner.setVisible(False)
+        if style == "manual":
+            self.template_source_combo.setVisible(False)
+            self._apply_blank_manual_mapping()
+            self.mode_badge.setText("Manual Mapping")
+            self._refresh_state()
+        elif style == "template":
+            self._refresh_template_sources()
+            self.template_source_combo.setVisible(True)
+            if self.template_source_combo.count() > 1:
+                self.template_source_combo.setCurrentIndex(1)
+            else:
+                self.mode_badge.setText("No Saved Template")
+        else:
+            self.template_source_combo.setVisible(False)
             self._apply_suggestions()
             self.mode_badge.setText("Auto-Suggested")
-        else:
-            self.mode_badge.setText("Saved Mapping Loaded")
+            self._refresh_state()
 
+    def _on_template_source_changed(self, _index: int) -> None:
+        if self._is_updating_style or self._preview is None:
+            return
+        src_id = self.template_source_combo.currentData()
+        if src_id is None:
+            return
+        template_maps = self._db.get_column_mappings(int(src_id))
+        self._apply_saved_mappings(self._preview.columns, template_maps)
+        self.mode_badge.setText("Reused Template")
         self._refresh_state()
 
     def _apply_saved_mappings(
@@ -736,4 +858,6 @@ class ColumnMappingWidget(QWidget):
         if result is None:
             return
         source, saved_records = result
-        self.continue_to_matching_requested.emit(source, saved_records)
+        self.continue_to_matching_requested.emit(
+            source, saved_records, self.selected_sync_mode
+        )

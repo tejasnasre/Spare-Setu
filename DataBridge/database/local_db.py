@@ -697,6 +697,102 @@ class LocalDatabase:
 
         return (created, updated_count)
 
+    def set_remote_item_id(
+        self, local_product_id: int, remote_item_id: str | None
+    ) -> None:
+        """Link a local_products row to its Spare Setu inventory_item.id."""
+        now = utc_now_iso()
+        with self._connection(write=True) as conn:
+            conn.execute(
+                """
+                UPDATE local_products
+                SET remote_item_id = ?, updated_at = ?
+                WHERE id = ?;
+                """,
+                (remote_item_id, now, local_product_id),
+            )
+
+    def mark_source_synced(self, source_id: int) -> None:
+        """Update last_sync_at timestamp on inventory_sources after a successful sync."""
+        now = utc_now_iso()
+        with self._connection(write=True) as conn:
+            conn.execute(
+                """
+                UPDATE inventory_sources
+                SET last_sync_at = ?, updated_at = ?, status = 'synced'
+                WHERE id = ?;
+                """,
+                (now, now, source_id),
+            )
+
+    def upsert_cloud_products_batch(
+        self,
+        *,
+        company_id: str,
+        new_cloud_products: Sequence[dict[str, object]],
+        linked_updates: Sequence[dict[str, object]],
+    ) -> tuple[int, int]:
+        """Persist cloud inventory items pulled from Spare Setu into local_products."""
+        now = utc_now_iso()
+        inserted = 0
+        linked = 0
+        with self._connection(write=True) as conn:
+            for item in new_cloud_products:
+                conn.execute(
+                    """
+                    INSERT INTO local_products (
+                        internal_product_id, company_id, remote_item_id,
+                        product_name, sku, brand, unit, barcode,
+                        last_quantity, last_selling_price, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?);
+                    """,
+                    (
+                        item["internal_product_id"],
+                        company_id,
+                        item["remote_item_id"],
+                        item["product_name"],
+                        item.get("sku", ""),
+                        item.get("brand", ""),
+                        item.get("unit", ""),
+                        item.get("last_quantity"),
+                        item.get("last_selling_price"),
+                        now,
+                        now,
+                    ),
+                )
+                inserted += 1
+
+            for upd in linked_updates:
+                conn.execute(
+                    """
+                    UPDATE local_products
+                    SET remote_item_id = ?,
+                        product_name = ?,
+                        sku = ?,
+                        brand = ?,
+                        unit = ?,
+                        last_quantity = ?,
+                        last_selling_price = ?,
+                        updated_at = ?
+                    WHERE id = ? AND company_id = ?;
+                    """,
+                    (
+                        upd["remote_item_id"],
+                        upd["product_name"],
+                        upd.get("sku", ""),
+                        upd.get("brand", ""),
+                        upd.get("unit", ""),
+                        upd.get("last_quantity"),
+                        upd.get("last_selling_price"),
+                        now,
+                        upd["local_product_id"],
+                        company_id,
+                    ),
+                )
+                linked += 1
+        return (inserted, linked)
+
     # ------------------------------------------------- Auth session metadata
     def save_auth_session(
         self,

@@ -14,7 +14,7 @@ Run all commands from inside `DataBridge/` using the local virtual environment (
 
 ## Architecture Rules
 
-- Keep UI (`desktop/`), business logic (`core/`), persistence (`database/`), and configuration (`config/`) strictly separated.
+- Keep UI (`desktop/`), business logic (`core/`), persistence (`database/`), API/auth services (`services/`), and configuration (`config/`) strictly separated.
 - Use Python type hints, explicit error handling, and `logging` (configured in `config/settings.py`).
 - Never silently discard user data or modify source Excel files during read/mapping operations.
 - Use SQLite transactions for all state writes.

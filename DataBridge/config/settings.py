@@ -8,11 +8,13 @@ import os
 from pathlib import Path
 
 APP_NAME = "DataBridge"
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 LOG_DIR = BASE_DIR / "logs"
+
+DEFAULT_API_BASE_URL = os.environ.get("DATABRIDGE_API_URL", "http://localhost:3000")
 
 PREVIEW_ROW_LIMIT = 100
 HEADER_SCAN_LIMIT = 30
@@ -23,6 +25,14 @@ def get_db_path() -> Path:
     """Return the configured SQLite database path, ensuring parent directory exists."""
     env_override = os.environ.get("DATABRIDGE_DB_PATH")
     path = Path(env_override) if env_override else DATA_DIR / "databridge.db"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def get_session_store_path() -> Path:
+    """Return the protected session cookie store path."""
+    env_override = os.environ.get("DATABRIDGE_SESSION_PATH")
+    path = Path(env_override) if env_override else DATA_DIR / "session.dpapi"
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

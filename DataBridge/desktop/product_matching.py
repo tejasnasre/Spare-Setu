@@ -1,4 +1,4 @@
-"""Phase 3 PySide6 screen: Product matching, part-00001 ID assignment, and API sync preview."""
+"""Phase 3 PySide6 screen: Product matching, part-00001 IDs, and live Spare Setu sync."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QMessageBox,
+    QProgressBar,
     QPushButton,
     QStackedWidget,
     QTableWidget,
@@ -30,6 +31,11 @@ from core.data_mapper import normalize_rows
 from core.excel_reader import ExcelReaderError, iter_data_rows
 from core.product_id_generator import ProductIdGenerator
 from core.product_matcher import ProductMatcher
+from core.sync_engine import (
+    InventorySyncEngine,
+    SyncExecutionReport,
+    build_inventory_item_payload,
+)
 from database.local_db import LocalDatabase
 from database.models import (
     ColumnMappingSelection,
@@ -41,42 +47,55 @@ from database.models import (
 )
 from desktop.icons import make_svg_icon
 from desktop.theme import apply_card_shadow
+from services.api_client import ApiError, SpareSetuApiClient
 from services.auth_service import ShopMembership
 
 logger = logging.getLogger("databridge.ui.product_matching")
 
 
-def _to_spare_setu_item_payload(res: ProductMatchResult) -> dict[str, Any]:
-    """Build a sample Spare Setu inventory_item payload matching API_ENDPOINTS.md."""
-    d = res.normalized_data
-    qty = d.get("quantity")
-    selling = d.get("selling_price")
-    payload: dict[str, Any] = {
-        "title": str(d.get("product_name", ""))[:200],
-        "quantity": int(round(float(qty))) if qty is not None else 0,
-        "condition": d.get("condition") or "new",
-        "unit": d.get("unit") or "piece",
-        "source": "manual",
-    }
-    if d.get("sku"):
-        payload["rawPartNumber"] = str(d["sku"])[:80]
-    if d.get("brand"):
-        payload["brandText"] = str(d["brand"])[:80]
-    if d.get("description"):
-        payload["description"] = str(d["description"])[:2000]
-    if selling is not None:
-        payload["unitPricePaise"] = int(round(float(selling) * 100))
-    if d.get("gst_rate") is not None:
-        payload["gstRatePercent"] = float(d["gst_rate"])
-    if d.get("hsn_code"):
-        payload["hsnCode"] = str(d["hsn_code"])
-    if d.get("warehouse"):
-        payload["storeLocation"] = str(d["warehouse"])[:60]
-    return payload
+class SyncExecutionWorker(QThread):
+    """Background worker executing live POST/PATCH/confirm calls against Spare Setu."""
+
+    progress_changed = Signal(int, int, str)
+    sync_finished = Signal(object)
+    sync_failed = Signal(str)
+
+    def __init__(
+        self,
+        *,
+        db: LocalDatabase,
+        api: SpareSetuApiClient,
+        shop: ShopMembership,
+        source_id: int,
+        filename: str,
+        results: list[ProductMatchResult],
+    ) -> None:
+        super().__init__()
+        self._db = db
+        self._api = api
+        self._shop = shop
+        self._source_id = source_id
+        self._filename = filename
+        self._results = results
+
+    def run(self) -> None:
+        engine = InventorySyncEngine(self._db, self._api)
+        try:
+            report = engine.sync_to_backend(
+                shop=self._shop,
+                source_id=self._source_id,
+                filename=self._filename,
+                results=self._results,
+                on_progress=lambda d, t, m: self.progress_changed.emit(d, t, m),
+            )
+        except (ApiError, PermissionError, Exception) as exc:
+            self.sync_failed.emit(str(exc))
+            return
+        self.sync_finished.emit(report)
 
 
 class SyncPreviewDialog(QDialog):
-    """Dry-run summary of Spare Setu API calls that will run once API wiring is enabled."""
+    """Dry-run summary of Spare Setu API calls before listing inventory."""
 
     def __init__(
         self,
@@ -85,7 +104,7 @@ class SyncPreviewDialog(QDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Spare Setu Backend Sync Preview (Dry Run)")
+        self.setWindowTitle("Spare Setu Backend Sync Preview")
         self.resize(820, 520)
         self.setStyleSheet("QDialog { background-color: #eef1f5; }")
 
@@ -99,10 +118,9 @@ class SyncPreviewDialog(QDialog):
         skip_rows = [r for r in results if r.sync_action in ("skip", "error")]
 
         notice = QLabel(
-            f"Dry-run preview for {shop.name} ({shop.organization_id}) · Role: {shop.role}. "
-            "Live HTTP requests are paused until DataBridge/API_ENDPOINTS.md is approved."
+            f"Sync plan for {shop.name} ({shop.organization_id}) · Role: {shop.role}."
         )
-        notice.setObjectName("WarningBanner")
+        notice.setObjectName("InfoPill")
         notice.setWordWrap(True)
         layout.addWidget(notice)
 
@@ -131,7 +149,7 @@ class SyncPreviewDialog(QDialog):
                     else "POST /v1/inventory/confirm"
                 ),
                 "headers": {"X-Organization-Id": shop.organization_id},
-                "body": _to_spare_setu_item_payload(r),
+                "body": build_inventory_item_payload(r),
             }
             for r in (create_rows + update_rows)[:5]
         ]
@@ -158,16 +176,23 @@ class SyncPreviewDialog(QDialog):
 
 
 class ProductMatchingWidget(QWidget):
-    """Phase 3 screen: review matched/new/uncertain products and assign part-00001 IDs."""
+    """Phase 3 screen: match products, assign part-00001 IDs, and list to Spare Setu."""
 
     back_to_mapping_requested = Signal()
     go_to_import_requested = Signal()
     identity_saved = Signal(int, int)
+    sync_completed = Signal(object)
     toast_requested = Signal(str)
 
-    def __init__(self, db: LocalDatabase, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        db: LocalDatabase,
+        api_client: SpareSetuApiClient,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self._db = db
+        self._api = api_client
         self._matcher = ProductMatcher(db)
         self._id_gen = ProductIdGenerator(db)
         self._active_shop: ShopMembership | None = None
@@ -178,6 +203,7 @@ class ProductMatchingWidget(QWidget):
         self._results: list[ProductMatchResult] = []
         self._summary: MatchSummary | None = None
         self._status_filter: str = "all"
+        self._sync_worker: SyncExecutionWorker | None = None
 
         self._build_ui()
 
@@ -228,7 +254,7 @@ class ProductMatchingWidget(QWidget):
         header_row = QHBoxLayout()
         title_col = QVBoxLayout()
         title_col.setSpacing(4)
-        title = QLabel("Product matching & sync preview")
+        title = QLabel("Product matching && shop listing")
         title.setObjectName("PageTitle")
         self.meta_label = QLabel("")
         self.meta_label.setObjectName("PageSubtitle")
@@ -257,12 +283,11 @@ class ProductMatchingWidget(QWidget):
         apply_card_shadow(strip_card)
         strip_layout = QHBoxLayout(strip_card)
         strip_layout.setContentsMargins(16, 10, 16, 10)
-        strip_layout.setSpacing(16)
+        strip_layout.setSpacing(12)
         self.summary_strip_label = QLabel("0 rows")
         self.summary_strip_label.setStyleSheet("font-weight: 600; color: #171717;")
         strip_layout.addWidget(self.summary_strip_label, 1)
 
-        # Filter pills
         self.filter_buttons: dict[str, QPushButton] = {}
         for key, label in [
             ("all", "All"),
@@ -279,18 +304,40 @@ class ProductMatchingWidget(QWidget):
             strip_layout.addWidget(btn)
         root.addWidget(strip_card)
 
-        # Missing / Warning / Success banners
+        # Banners & live progress
         self.warning_banner = QLabel()
         self.warning_banner.setObjectName("WarningBanner")
         self.warning_banner.setWordWrap(True)
         self.warning_banner.setVisible(False)
         root.addWidget(self.warning_banner)
 
+        self.error_banner = QLabel()
+        self.error_banner.setObjectName("ErrorBanner")
+        self.error_banner.setWordWrap(True)
+        self.error_banner.setVisible(False)
+        root.addWidget(self.error_banner)
+
         self.success_banner = QLabel()
         self.success_banner.setObjectName("SuccessBanner")
         self.success_banner.setWordWrap(True)
         self.success_banner.setVisible(False)
         root.addWidget(self.success_banner)
+
+        self.progress_card = QFrame()
+        self.progress_card.setObjectName("Card")
+        self.progress_card.setVisible(False)
+        prog_layout = QHBoxLayout(self.progress_card)
+        prog_layout.setContentsMargins(16, 10, 16, 10)
+        prog_layout.setSpacing(12)
+        self.progress_label = QLabel("Syncing...")
+        self.progress_label.setStyleSheet("font-weight: 600; color: #171717;")
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setObjectName("AmberProgress")
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setFixedWidth(220)
+        prog_layout.addWidget(self.progress_label, 1)
+        prog_layout.addWidget(self.progress_bar)
+        root.addWidget(self.progress_card)
 
         # Matching table card
         table_card = QFrame()
@@ -358,15 +405,20 @@ class ProductMatchingWidget(QWidget):
         self.assign_ids_button.setIcon(make_svg_icon("save", "#171717", 14))
         self.assign_ids_button.clicked.connect(self.assign_and_save_identities)
 
-        self.sync_preview_button = QPushButton("Preview Backend Sync")
-        self.sync_preview_button.setObjectName("PrimaryButton")
-        self.sync_preview_button.setIcon(make_svg_icon("cloud", "#000000", 14))
+        self.sync_preview_button = QPushButton("Preview Payloads")
+        self.sync_preview_button.setIcon(make_svg_icon("eye", "#171717", 14))
         self.sync_preview_button.clicked.connect(self._on_sync_preview_clicked)
+
+        self.list_inventory_button = QPushButton("List Inventory to Shop")
+        self.list_inventory_button.setObjectName("PrimaryButton")
+        self.list_inventory_button.setIcon(make_svg_icon("cloud", "#000000", 15))
+        self.list_inventory_button.clicked.connect(self.start_live_sync)
 
         footer.addWidget(self.back_button)
         footer.addStretch(1)
         footer.addWidget(self.assign_ids_button)
         footer.addWidget(self.sync_preview_button)
+        footer.addWidget(self.list_inventory_button)
         root.addLayout(footer)
 
         self._view_stack.addWidget(empty_page)
@@ -395,13 +447,22 @@ class ProductMatchingWidget(QWidget):
         preview: SheetPreview,
         selections: list[ColumnMappingSelection],
         active_shop: ShopMembership,
+        import_mode: ImportMode = "initial_import",
     ) -> None:
         """Load mapped workbook rows and run company-scoped product matching."""
         self._source = source
         self._preview = preview
         self._selections = selections
         self._active_shop = active_shop
+        self._import_mode = import_mode
+        mode_idx = self.mode_combo.findData(import_mode)
+        if mode_idx >= 0:
+            self.mode_combo.blockSignals(True)
+            self.mode_combo.setCurrentIndex(mode_idx)
+            self.mode_combo.blockSignals(False)
+
         self.success_banner.setVisible(False)
+        self.error_banner.setVisible(False)
         self.shop_badge.setText(f"{active_shop.name} · {active_shop.role}")
         self.meta_label.setText(
             f"Workbook: {Path(source.file_path).name}  ·  Worksheet: {source.worksheet_name}  ·  "
@@ -470,7 +531,7 @@ class ProductMatchingWidget(QWidget):
         warnings: list[str] = []
         if s.uncertain_count > 0:
             warnings.append(
-                f"{s.uncertain_count} row(s) have uncertain product matches — confirm before saving."
+                f"{s.uncertain_count} row(s) have uncertain product matches — confirm before listing."
             )
         if s.missing_from_excel:
             names = ", ".join(p.product_name for p in s.missing_from_excel[:4])
@@ -574,11 +635,15 @@ class ProductMatchingWidget(QWidget):
                 wl.addWidget(skip_btn)
                 self.match_table.setCellWidget(row_idx, 8, wrap)
             else:
-                self.match_table.setItem(
-                    row_idx,
-                    8,
-                    QTableWidgetItem("Duplicate in sheet" if res.is_duplicate_in_sheet else "—"),
+                cloud_tag = (
+                    "Cloud Linked"
+                    if (
+                        res.matched_product is not None
+                        and res.matched_product.remote_item_id
+                    )
+                    else ("Duplicate in sheet" if res.is_duplicate_in_sheet else "Local only")
                 )
+                self.match_table.setItem(row_idx, 8, QTableWidgetItem(cloud_tag))
 
     def _resolve_existing(self, res: ProductMatchResult, local_product_id: int) -> None:
         prod = self._db.get_local_product_by_id(local_product_id)
@@ -632,6 +697,13 @@ class ProductMatchingWidget(QWidget):
     def _on_sync_preview_clicked(self) -> None:
         if self._active_shop is None:
             return
+        dlg = SyncPreviewDialog(self._active_shop, self._results, parent=self)
+        dlg.exec()
+
+    def start_live_sync(self) -> None:
+        """Assign local IDs if needed, then push inventory changes to Spare Setu."""
+        if self._source is None or self._active_shop is None:
+            return
         if not self._active_shop.can_sync_inventory:
             QMessageBox.warning(
                 self,
@@ -639,5 +711,76 @@ class ProductMatchingWidget(QWidget):
                 f"Your role ({self._active_shop.role}) only has read access to inventory.",
             )
             return
-        dlg = SyncPreviewDialog(self._active_shop, self._results, parent=self)
-        dlg.exec()
+        if self._sync_worker is not None and self._sync_worker.isRunning():
+            return
+
+        # Ensure local part-xxxxx IDs are assigned & uncertain rows resolved first
+        saved = self.assign_and_save_identities()
+        if saved is None:
+            return
+
+        self.error_banner.setVisible(False)
+        self.progress_card.setVisible(True)
+        self.progress_bar.setRange(0, max(1, len(self._results)))
+        self.progress_bar.setValue(0)
+        self.progress_label.setText(
+            f"Listing inventory to {self._active_shop.name}..."
+        )
+        self._set_busy(True)
+
+        self._sync_worker = SyncExecutionWorker(
+            db=self._db,
+            api=self._api,
+            shop=self._active_shop,
+            source_id=self._source.id,
+            filename=Path(self._source.file_path).name,
+            results=self._results,
+        )
+        self._sync_worker.progress_changed.connect(self._on_sync_progress)
+        self._sync_worker.sync_finished.connect(self._on_sync_finished)
+        self._sync_worker.sync_failed.connect(self._on_sync_failed)
+        self._sync_worker.start()
+
+    def _set_busy(self, busy: bool) -> None:
+        self.back_button.setEnabled(not busy)
+        self.assign_ids_button.setEnabled(not busy)
+        self.sync_preview_button.setEnabled(not busy)
+        self.list_inventory_button.setEnabled(not busy)
+        self.mode_combo.setEnabled(not busy)
+
+    def _on_sync_progress(self, done: int, total: int, message: str) -> None:
+        self.progress_bar.setRange(0, max(1, total))
+        self.progress_bar.setValue(done)
+        self.progress_label.setText(f"{message} ({done}/{total})")
+
+    def _on_sync_finished(self, report: SyncExecutionReport) -> None:
+        self._set_busy(False)
+        self.progress_card.setVisible(False)
+
+        if report.failed_count > 0:
+            preview_errs = " | ".join(report.errors[:3])
+            self.error_banner.setText(
+                f"Sync completed with {report.failed_count} error(s): {preview_errs}"
+            )
+            self.error_banner.setVisible(True)
+        else:
+            self.error_banner.setVisible(False)
+
+        self.success_banner.setText(
+            f"Listed to Spare Setu ({self._active_shop.name if self._active_shop else ''}): "
+            f"{report.created_count} created, {report.updated_count} updated, "
+            f"{report.confirmed_count} confirmed."
+        )
+        self.success_banner.setVisible(True)
+        self.run_matching()
+        self.sync_completed.emit(report)
+        self.toast_requested.emit(
+            f"Shop inventory updated ({report.created_count} created, {report.updated_count} updated)"
+        )
+
+    def _on_sync_failed(self, error_msg: str) -> None:
+        self._set_busy(False)
+        self.progress_card.setVisible(False)
+        self.error_banner.setText(f"Backend sync failed: {error_msg}")
+        self.error_banner.setVisible(True)
+        self.toast_requested.emit("Backend sync failed")

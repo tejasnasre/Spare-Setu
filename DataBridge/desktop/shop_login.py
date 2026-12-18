@@ -1,4 +1,4 @@
-"""Mandatory Shop Login Gate UI (Phone OTP, Email OTP, Email+Password, Shop Picker)."""
+"""Mandatory Shop Login Gate UI wired to Spare Setu Better Auth."""
 
 from __future__ import annotations
 
@@ -16,18 +16,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from config.settings import DEFAULT_API_BASE_URL
 from desktop.icons import make_svg_icon, make_svg_pixmap
 from desktop.theme import apply_card_shadow
+from services.api_client import ApiError
 from services.auth_service import (
     AuthService,
     AuthSessionState,
     AuthValidationError,
-    DEFAULT_API_BASE_URL,
 )
 
 
 class ShopLoginWidget(QWidget):
-    """Gate screen requiring shop sign-in and active business selection."""
+    """Gate screen requiring live Spare Setu shop sign-in and active business selection."""
 
     login_completed = Signal(object)
 
@@ -37,8 +38,6 @@ class ShopLoginWidget(QWidget):
         super().__init__(parent)
         self._auth = auth_service
         self._active_method: str = "phone_otp"
-        self._otp_sent_phone: str | None = None
-        self._otp_sent_email: str | None = None
         self._pending_session: AuthSessionState | None = None
         self._build_ui()
 
@@ -71,7 +70,7 @@ class ShopLoginWidget(QWidget):
         title = QLabel("Connect your Spare Setu shop")
         title.setStyleSheet("font-size: 19px; font-weight: 700; color: #171717;")
         sub = QLabel(
-            "Sign in with your shop account so inventory updates sync to the right business."
+            "Sign in with your Spare Setu shop account to sync inventory directly to your business."
         )
         sub.setObjectName("MutedText")
         sub.setWordWrap(True)
@@ -81,16 +80,7 @@ class ShopLoginWidget(QWidget):
         brand_row.addLayout(brand_text, 1)
         card_layout.addLayout(brand_row)
 
-        # Preview mode notice
-        preview_banner = QLabel(
-            "API Preview Mode — Live HTTP endpoints are listed in DataBridge/API_ENDPOINTS.md for review. "
-            "Sign in locally below to select a shop and prepare Phase 3 inventory matching."
-        )
-        preview_banner.setObjectName("WarningBanner")
-        preview_banner.setWordWrap(True)
-        card_layout.addWidget(preview_banner)
-
-        # Error banner
+        # Error / Info banners
         self.error_banner = QLabel()
         self.error_banner.setObjectName("ErrorBanner")
         self.error_banner.setWordWrap(True)
@@ -117,7 +107,7 @@ class ShopLoginWidget(QWidget):
         url_lbl = QLabel("Server:")
         url_lbl.setObjectName("MutedText")
         url_lbl.setFixedWidth(55)
-        self.base_url_edit = QLineEdit(DEFAULT_API_BASE_URL)
+        self.base_url_edit = QLineEdit(self._auth.base_url or DEFAULT_API_BASE_URL)
         self.base_url_edit.setPlaceholderText("https://api.sparesetu.in")
         url_row.addWidget(url_lbl)
         url_row.addWidget(self.base_url_edit, 1)
@@ -172,7 +162,7 @@ class ShopLoginWidget(QWidget):
         p_layout.addLayout(phone_input_row)
         p_layout.addWidget(QLabel("6-Digit OTP Code"))
         self.phone_otp_edit = QLineEdit()
-        self.phone_otp_edit.setPlaceholderText("Enter 6-digit code (e.g. 123456)")
+        self.phone_otp_edit.setPlaceholderText("Enter 6-digit SMS code")
         self.phone_otp_edit.setMaxLength(6)
         p_layout.addWidget(self.phone_otp_edit)
         p_layout.addStretch(1)
@@ -194,7 +184,7 @@ class ShopLoginWidget(QWidget):
         eo_layout.addLayout(eo_input_row)
         eo_layout.addWidget(QLabel("6-Digit Email Code"))
         self.email_otp_code_edit = QLineEdit()
-        self.email_otp_code_edit.setPlaceholderText("Enter 6-digit code (e.g. 123456)")
+        self.email_otp_code_edit.setPlaceholderText("Enter 6-digit email code")
         self.email_otp_code_edit.setMaxLength(6)
         eo_layout.addWidget(self.email_otp_code_edit)
         eo_layout.addStretch(1)
@@ -277,6 +267,10 @@ class ShopLoginWidget(QWidget):
         self._pending_session = None
         self.step_stack.setCurrentIndex(0)
 
+    def show_connection_warning(self, message: str) -> None:
+        """Display a server connectivity error banner on the login screen."""
+        self._show_error(message)
+
     def select_auth_method(self, method: str) -> None:
         """Switch between 'phone_otp', 'email_otp', and 'password'."""
         self._active_method = method
@@ -307,33 +301,40 @@ class ShopLoginWidget(QWidget):
         self.info_banner.setText(msg)
         self.info_banner.setVisible(True)
 
+    def _apply_server_url(self) -> None:
+        url = self.base_url_edit.text().strip() or DEFAULT_API_BASE_URL
+        self._auth.base_url = url
+
     def _on_send_phone_otp(self) -> None:
+        self._apply_server_url()
+        self.send_phone_otp_btn.setEnabled(False)
         try:
             normalized = self._auth.request_phone_otp(self.phone_edit.text())
-        except AuthValidationError as exc:
+        except (AuthValidationError, ApiError) as exc:
             self._show_error(str(exc))
             return
-        self._otp_sent_phone = normalized
+        finally:
+            self.send_phone_otp_btn.setEnabled(True)
         self.phone_edit.setText(normalized)
-        self._show_info(
-            f"Preview OTP ready for {normalized} (enter any 6 digits, e.g. 123456)."
-        )
+        self._show_info(f"OTP sent to {normalized}. Enter the 6-digit code.")
 
     def _on_send_email_otp(self) -> None:
+        self._apply_server_url()
+        self.send_email_otp_btn.setEnabled(False)
         try:
             email = self._auth.request_email_otp(self.email_otp_addr_edit.text())
-        except AuthValidationError as exc:
+        except (AuthValidationError, ApiError) as exc:
             self._show_error(str(exc))
             return
-        self._otp_sent_email = email
+        finally:
+            self.send_email_otp_btn.setEnabled(True)
         self.email_otp_addr_edit.setText(email)
-        self._show_info(
-            f"Preview OTP ready for {email} (enter any 6 digits, e.g. 123456)."
-        )
+        self._show_info(f"OTP sent to {email}. Check your inbox (or Mailpit in dev).")
 
     def _on_sign_in_clicked(self) -> None:
         self.error_banner.setVisible(False)
-        self._auth.base_url = self.base_url_edit.text().strip() or DEFAULT_API_BASE_URL
+        self._apply_server_url()
+        self.signin_button.setEnabled(False)
         try:
             if self._active_method == "phone_otp":
                 session = self._auth.verify_phone_otp(
@@ -347,9 +348,11 @@ class ShopLoginWidget(QWidget):
                 session = self._auth.sign_in_with_password(
                     self.pwd_email_edit.text(), self.pwd_edit.text()
                 )
-        except AuthValidationError as exc:
+        except (AuthValidationError, ApiError) as exc:
             self._show_error(str(exc))
             return
+        finally:
+            self.signin_button.setEnabled(True)
 
         self._pending_session = session
         self.signed_user_label.setText(
@@ -357,9 +360,12 @@ class ShopLoginWidget(QWidget):
         )
         self.shop_combo.clear()
         for shop in session.businesses:
-            label = f"{shop.name}  ·  {shop.role} ({shop.verification_status})"
+            kyb = shop.verification_status
+            if not shop.profile_complete:
+                kyb = "profile incomplete"
+            label = f"{shop.name}  ·  {shop.role} ({kyb})"
             self.shop_combo.addItem(label, userData=shop.organization_id)
-        self._show_info("Credentials verified in Preview Mode. Choose a shop to continue.")
+        self._show_info("Authenticated with Spare Setu. Choose a shop to continue.")
         self.step_stack.setCurrentIndex(1)
 
     def _on_back_to_auth(self) -> None:
@@ -372,9 +378,12 @@ class ShopLoginWidget(QWidget):
         if not org_id or self._pending_session is None:
             self._show_error("Select a shop to continue.")
             return
+        self.enter_workspace_btn.setEnabled(False)
         try:
             self._auth.select_active_shop(str(org_id))
-        except AuthValidationError as exc:
+        except (AuthValidationError, ApiError) as exc:
             self._show_error(str(exc))
             return
+        finally:
+            self.enter_workspace_btn.setEnabled(True)
         self.login_completed.emit(self._auth.current_session)
