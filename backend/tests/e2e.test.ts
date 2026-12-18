@@ -453,6 +453,55 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     expect((await call("POST", "/v1/payments/webhook/razorpay", { raw: mismatchRaw, headers: { "x-razorpay-signature": mismatchSig } })).status).toBe(422);
   });
 
+  test("stock recommendations: nearby demand suggests a new part, adding enough stock clears it", async () => {
+    const recPn = `RC-${run}`.toUpperCase();
+    const recKey = recPn.replace(/[^0-9A-Z]/g, "");
+    const reqRes = await call("POST", "/v1/requests", {
+      cookie: buyer.cookie, org: buyerOrg,
+      body: { title: "Line sensor for conveyor", rawPartNumber: recPn, brandText: "Omron", quantity: 3, urgency: "line_down" },
+    });
+    expect(reqRes.status).toBe(201);
+
+    const recs = await call("GET", "/v1/inventory/recommendations", { cookie: dealer.cookie, org: dealerOrg });
+    expect(recs.status).toBe(200);
+    expect(recs.json.radiusKm).toBeGreaterThanOrEqual(25);
+    expect(recs.json.demandWindowDays).toBe(90);
+    expect(recs.json.salesWindowDays).toBe(180);
+    const rec = recs.json.items.find((i: any) => i.key === `pn:${recKey}`);
+    expect(rec).toMatchObject({
+      title: "Line sensor for conveyor",
+      partNumber: recPn,
+      brandText: "Omron",
+      suggestedQuantity: 2,
+      availableQuantity: 0,
+      gapQuantity: 2,
+      listingStatus: "none",
+      source: "nearby_demand",
+      inventoryItemId: null,
+    });
+    expect(rec.signals).toMatchObject({ requestsLast90d: 1, lineDownRequests: 1, unmetRequests: 1, requestedQuantity: 3, ordersLast180d: 0 });
+    // The 6205 bearing already has 3 in stock (suggested 2), so it is not recommended.
+    expect(recs.json.items.some((i: any) => i.key === "pn:62052RS")).toBe(false);
+    const limited = await call("GET", "/v1/inventory/recommendations?limit=1", { cookie: dealer.cookie, org: dealerOrg });
+    expect(limited.json.items).toHaveLength(1);
+
+    // The buyer factory sees its own request counted as own demand.
+    const buyerRecs = await call("GET", "/v1/inventory/recommendations", { cookie: buyer.cookie, org: buyerOrg });
+    expect(buyerRecs.status).toBe(200);
+    const ownRec = buyerRecs.json.items.find((i: any) => i.key === `pn:${recKey}`);
+    expect(ownRec?.signals.ownRequestsLast90d).toBe(1);
+
+    // Dealer stocks 2 (matching the suggestion); the recommendation clears.
+    const add = await call("POST", "/v1/inventory", {
+      cookie: dealer.cookie, org: dealerOrg,
+      body: { title: "Line sensor for conveyor", rawPartNumber: recPn.toLowerCase(), brandText: "Omron", quantity: 2, unitPricePaise: 250000, gstRatePercent: 18 },
+    });
+    expect(add.status).toBe(201);
+    const after = await call("GET", "/v1/inventory/recommendations", { cookie: dealer.cookie, org: dealerOrg });
+    expect(after.json.items.some((i: any) => i.key === `pn:${recKey}`)).toBe(false);
+    expect((await call("GET", "/v1/inventory/recommendations", { cookie: buyer.cookie })).status).toBe(400);
+  });
+
   test("review updates seller reputation; one review per side", async () => {
     const r = await call("POST", `/v1/orders/${orderId}/reviews`, { cookie: buyer.cookie, org: buyerOrg, body: { rating: 5, onTime: true, partAsDescribed: true, comment: "Line running in 1 hour!" } });
     expect(r.status).toBe(201);
