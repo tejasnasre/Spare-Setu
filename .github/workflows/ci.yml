@@ -44,13 +44,14 @@ jobs:
       DISABLE_JOBS: "true"
       LOG_LEVEL: warn
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run db:migrate
+      - run: bun run db:seed # e2e relies on the seeded catalog (cross-references)
       - run: bun run test:e2e
 
   app:
@@ -59,7 +60,7 @@ jobs:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
@@ -75,7 +76,7 @@ jobs:
       group: heroku-deploy
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # Heroku rejects pushes from shallow clones
       - name: Check for backend changes
