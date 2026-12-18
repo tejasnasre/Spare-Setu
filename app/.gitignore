@@ -42,3 +42,6 @@ example
 /ios
 /android
 .env
+
+# argent local secrets
+.argent/secrets.env
