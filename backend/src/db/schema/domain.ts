@@ -483,6 +483,10 @@ export const partRequest = pgTable(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     recipientsCount: integer().notNull().default(0),
     quotesCount: integer().notNull().default(0),
+    /** Alert waves sent so far: wave 1 = top 5 suppliers; later waves widen to more suppliers. */
+    waveCount: integer().notNull().default(1),
+    /** When the latest alert wave went out — the sweeper widens if no quote arrives after a delay. */
+    lastWaveAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     searchVector: tsvector().generatedAlwaysAs(
       sql`to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(raw_part_number,'') || ' ' || coalesce(normalized_part_number,'') || ' ' || coalesce(brand_text,'') || ' ' || coalesce(description,'') || ' ' || coalesce(machine_info,''))`,
     ),
@@ -519,6 +523,8 @@ export const requestRecipient = pgTable(
     matchScore: real().notNull().default(0),
     distanceKm: real().notNull(),
     matchedItemId: text().references(() => inventoryItem.id, { onDelete: "set null" }),
+    /** Which alert wave reached this supplier (1 = five best first). */
+    wave: smallint().notNull().default(1),
     notifiedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     seenAt: timestamp({ withTimezone: true }),
     declinedAt: timestamp({ withTimezone: true }),

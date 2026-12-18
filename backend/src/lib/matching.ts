@@ -1,12 +1,13 @@
 /**
  * Matching engine (MVP: transparent, rule-based scoring in SQL — no ML yet).
  *
- * score = 0.55·text + 0.25·distance + 0.10·freshness + 0.10·trust
+ * score = 0.50·text + 0.20·distance + 0.10·freshness + 0.10·trust + 0.10·speed
  *   text      exact part / normalised part number = 1.0, catalog cross-reference = 0.95,
  *             else max(trigram similarity of part numbers, full-text rank)
  *   distance  1 at 0 km → 0 at the search radius
  *   freshness 1 if stock confirmed in the last 7 days, decays to 0 at 90 days
  *   trust     rating (0–5 → 0–1), small bonus for completed orders
+ *   speed     past reply speed: 1/(1 + medianResponseMinutes/30), neutral 0.5 until known
  */
 import { and, eq, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "../db";
@@ -53,7 +54,8 @@ export async function findStock(q: MatchQuery) {
   )`;
   const fresh = sql<number>`greatest(0, least(1, 1 - (extract(epoch from (now() - ${inventoryItem.lastConfirmedAt})) / 86400 - 7) / 83))`;
   const trust = sql<number>`(${businessProfile.ratingAvg}::float / 5) * 0.8 + least(${businessProfile.ordersCompleted}, 20)::float / 100`;
-  const score = sql<number>`(0.55 * ${text} + 0.25 * greatest(0, 1 - ${dist} / ${q.radiusKm}) + 0.10 * ${fresh} + 0.10 * ${trust})`;
+  const speed = sql<number>`case when ${businessProfile.medianResponseMinutes} is null then 0.5 else 1.0 / (1.0 + ${businessProfile.medianResponseMinutes}::float / 30.0) end`;
+  const score = sql<number>`(0.50 * ${text} + 0.20 * greatest(0, 1 - ${dist} / ${q.radiusKm}) + 0.10 * ${fresh} + 0.10 * ${trust} + 0.10 * ${speed})`;
 
   const textMatch = sql`(
     ${q.partId ? sql`${inventoryItem.partId} = ${q.partId} or` : sql``}

@@ -8,6 +8,7 @@ import { order, partRequest, quote } from "../db/schema";
 import { transition, DISPUTE_WINDOW_H } from "../lib/orders";
 import { checkPushReceipts, notifyOrg } from "../lib/notify";
 import { log } from "../lib/logger";
+import { AUTO_WIDEN_DELAY_MS, MAX_AUTO_WAVES, autoWiden } from "../modules/requests";
 import { indexEmbeddings } from "./embeddings";
 
 const LOCK_KEY = 72_731_001;
@@ -60,7 +61,33 @@ export async function sweep() {
       log.warn("sweep.autocomplete_failed", { orderId: o.id, err: String(e) }),
     );
   }
-  if (expired.length || due.length) log.info("sweep", { expiredRequests: expired.length, autoCompleted: due.length });
+
+  // 4. Smart Match auto-widen: still no quote after the urgency-specific wait → alert the next wave.
+  const now = Date.now();
+  const waiting = await db
+    .select()
+    .from(partRequest)
+    .where(
+      and(
+        inArray(partRequest.status, ["open", "quoted"]),
+        eq(partRequest.quotesCount, 0),
+        lt(partRequest.waveCount, MAX_AUTO_WAVES),
+        sql`${partRequest.expiresAt} > now()`,
+      ),
+    )
+    .limit(50);
+  let widened = 0;
+  for (const req of waiting) {
+    if (now - new Date(req.lastWaveAt).getTime() < AUTO_WIDEN_DELAY_MS[req.urgency]) continue;
+    await autoWiden(req)
+      .then((r) => {
+        if (r.inserted) widened += 1;
+      })
+      .catch((e) => log.warn("sweep.auto_widen_failed", { requestId: req.id, err: String(e) }));
+  }
+  if (expired.length || due.length || widened) {
+    log.info("sweep", { expiredRequests: expired.length, autoCompleted: due.length, autoWidened: widened });
+  }
 }
 
 /** Supplier responsiveness, shown on profiles and used for ranking later. */

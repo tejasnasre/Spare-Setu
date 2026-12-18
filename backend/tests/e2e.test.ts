@@ -134,6 +134,12 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     expect(hit).toBeTruthy();
     expect(hit.textScore).toBeGreaterThanOrEqual(0.95); // matched through catalog cross-reference
     expect(r.json.request.recipientsCount).toBeGreaterThanOrEqual(1);
+    // Smart Match: wave 1 alerts at most the five best suppliers, recorded with wave 1.
+    expect(r.json.request.recipientsCount).toBeLessThanOrEqual(5);
+    expect(r.json.request.waveCount).toBe(1);
+    const recips = await db.select().from(S.requestRecipient).where(eq(S.requestRecipient.requestId, requestId));
+    expect(recips.length).toBe(r.json.request.recipientsCount);
+    expect(recips.every((x) => x.wave === 1)).toBe(true);
   });
 
   test("supplier sees it in the inbox; budget and exact location are hidden", async () => {

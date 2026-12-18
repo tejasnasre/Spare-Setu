@@ -42,6 +42,15 @@ const DEFAULT_RADIUS = { line_down: 30, urgent: 25, planned: 60 } as const;
 const MAX_RECIPIENTS = 60;
 const OPEN_LIMIT = { verified: 50, other: 3 };
 
+/** Smart Match alerting: five best suppliers first, then widen in waves if nobody replies. */
+export const FIRST_WAVE_SIZE = 5;
+const FOLLOWUP_WAVE_SIZE = 10;
+const MANUAL_WAVE_SIZE = 20;
+export const MAX_AUTO_WAVES = 4;
+export const MAX_AUTO_RADIUS_KM = 150;
+/** How long to wait after an alert wave with no quote before widening automatically. */
+export const AUTO_WIDEN_DELAY_MS = { line_down: 10 * 60_000, urgent: 30 * 60_000, planned: 120 * 60_000 } as const;
+
 type Req = typeof partRequest.$inferSelect;
 
 function strip(r: Req) {
@@ -49,8 +58,8 @@ function strip(r: Req) {
   return rest;
 }
 
-/** Route a request to suppliers. Idempotent: existing recipients are skipped. Returns stock matches. */
-export async function broadcast(req: Req) {
+/** Rank candidate suppliers for a request within a radius: stock matches first, then dealers by distance. */
+async function supplierCandidates(req: Req, radiusKm: number) {
   const [stock, likely] = await Promise.all([
     findStock({
       text: [req.title, req.brandText].filter(Boolean).join(" "),
@@ -58,7 +67,7 @@ export async function broadcast(req: Req) {
       partId: req.partId,
       lat: req.lat,
       lng: req.lng,
-      radiusKm: req.searchRadiusKm,
+      radiusKm,
       conditions: req.acceptableConditions,
       excludeOrgId: req.organizationId,
       limit: 50,
@@ -66,7 +75,7 @@ export async function broadcast(req: Req) {
     findLikelySuppliers({
       lat: req.lat,
       lng: req.lng,
-      radiusKm: req.searchRadiusKm,
+      radiusKm,
       categoryId: req.categoryId,
       brandId: req.brandId,
       excludeOrgId: req.organizationId,
@@ -74,12 +83,10 @@ export async function broadcast(req: Req) {
     }),
   ]);
 
-  // Best stock match per supplier first, then category/brand dealers by distance.
-  const recipients = new Map<string, typeof requestRecipient.$inferInsert>();
+  const recipients = new Map<string, Omit<typeof requestRecipient.$inferInsert, "requestId" | "wave">>();
   for (const s of stock) {
     if (s.textScore < 0.3 || recipients.has(s.sellerId)) continue;
     recipients.set(s.sellerId, {
-      requestId: req.id,
       organizationId: s.sellerId,
       reason: s.textScore >= 0.95 ? "stock_match" : "catalog_match",
       matchScore: s.score,
@@ -91,22 +98,16 @@ export async function broadcast(req: Req) {
     if (recipients.size >= MAX_RECIPIENTS) break;
     if (recipients.has(l.organizationId)) continue;
     recipients.set(l.organizationId, {
-      requestId: req.id,
       organizationId: l.organizationId,
       reason: req.categoryId || req.brandId ? "category_dealer" : "nearby_supplier",
       matchScore: 0.2,
       distanceKm: l.distanceKm,
     });
   }
-  const values = [...recipients.values()];
-  const inserted = values.length
-    ? await db.insert(requestRecipient).values(values).onConflictDoNothing().returning({ organizationId: requestRecipient.organizationId, reason: requestRecipient.reason })
-    : [];
-  if (inserted.length) {
-    await db.update(partRequest).set({ recipientsCount: sql`${partRequest.recipientsCount} + ${inserted.length}` }).where(eq(partRequest.id, req.id));
-  }
+  return { stock, ordered: [...recipients.values()] };
+}
 
-  // Notify suppliers asynchronously.
+function notifyWave(req: Req, inserted: { organizationId: string; reason: string }[]) {
   const lineDown = req.urgency === "line_down";
   void Promise.allSettled(
     inserted.map((r) =>
@@ -121,8 +122,57 @@ export async function broadcast(req: Req) {
       }),
     ),
   ).then((rs) => rs.forEach((r) => r.status === "rejected" && log.warn("notify.failed", { err: String(r.reason) })));
+}
 
-  return stock.filter((s) => s.textScore >= 0.3).slice(0, 20);
+/**
+ * Send one alert wave: pick the highest-ranked suppliers not contacted yet, record
+ * them with the wave number and notify them. Idempotent per supplier. Returns the
+ * request's in-stock matches for the buyer (not just the notified wave).
+ */
+export async function dispatchWave(req: Req, opts: { wave: number; limit: number; radiusKm?: number }) {
+  const radiusKm = opts.radiusKm ?? req.searchRadiusKm;
+  const { stock, ordered } = await supplierCandidates(req, radiusKm);
+  const existing = await db
+    .select({ organizationId: requestRecipient.organizationId })
+    .from(requestRecipient)
+    .where(eq(requestRecipient.requestId, req.id));
+  const seen = new Set(existing.map((e) => e.organizationId));
+  const picked = ordered.filter((r) => !seen.has(r.organizationId)).slice(0, opts.limit);
+  const inserted = picked.length
+    ? await db
+        .insert(requestRecipient)
+        .values(picked.map((p) => ({ ...p, requestId: req.id, wave: opts.wave })))
+        .onConflictDoNothing()
+        .returning({ organizationId: requestRecipient.organizationId, reason: requestRecipient.reason })
+    : [];
+  await db
+    .update(partRequest)
+    .set({
+      recipientsCount: sql`${partRequest.recipientsCount} + ${inserted.length}`,
+      waveCount: sql`greatest(${partRequest.waveCount}, ${opts.wave})`,
+      lastWaveAt: new Date(),
+      ...(opts.radiusKm !== undefined ? { searchRadiusKm: opts.radiusKm } : {}),
+    })
+    .where(eq(partRequest.id, req.id));
+  if (inserted.length) notifyWave(req, inserted);
+  log.info("request.wave", { requestId: req.id, wave: opts.wave, radiusKm, inserted: inserted.length });
+  return { inserted: inserted.length, stockMatches: stock.filter((s) => s.textScore >= 0.3).slice(0, 20) };
+}
+
+/** Initial broadcast on request creation: alert the five best suppliers first. */
+export async function broadcast(req: Req) {
+  const { stockMatches } = await dispatchWave(req, { wave: 1, limit: FIRST_WAVE_SIZE });
+  return stockMatches;
+}
+
+/**
+ * Sweeper auto-widen: alert the next batch of suppliers and stretch the radius on
+ * requests that are still open with no quote. Stops after MAX_AUTO_WAVES.
+ */
+export async function autoWiden(req: Req) {
+  if (req.waveCount >= MAX_AUTO_WAVES) return { inserted: 0, stockMatches: [] };
+  const radiusKm = Math.min(MAX_AUTO_RADIUS_KM, Math.max(req.searchRadiusKm + 5, Math.round(req.searchRadiusKm * 1.5)));
+  return dispatchWave(req, { wave: req.waveCount + 1, limit: FOLLOWUP_WAVE_SIZE, radiusKm });
 }
 
 async function loadOwn(id: string, orgId: string) {
@@ -487,10 +537,10 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
       const req = await loadOwn(params.id, biz.id);
       if (!["open", "quoted"].includes(req.status)) throw conflict("Request is closed");
       if (body.radiusKm <= req.searchRadiusKm) throw unprocessable("New radius must be larger than the current one");
-      const [u] = await db.update(partRequest).set({ searchRadiusKm: body.radiusKm }).where(eq(partRequest.id, req.id)).returning();
-      const matches = await broadcast(u!);
+      // Manual widen: alert the next wave of suppliers in the new radius right away.
+      const { stockMatches } = await dispatchWave(req, { wave: req.waveCount + 1, limit: MANUAL_WAVE_SIZE, radiusKm: body.radiusKm });
       const [fresh] = await db.select().from(partRequest).where(eq(partRequest.id, req.id));
-      return { request: strip(fresh!), inStockNearby: matches };
+      return { request: strip(fresh!), inStockNearby: stockMatches };
     },
     {
       business: { can: { request: ["update"] } },
