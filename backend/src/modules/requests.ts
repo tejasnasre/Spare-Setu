@@ -25,6 +25,7 @@ import { context, type BusinessCtx } from "../plugins/context";
 import { http } from "../plugins/http";
 import { findLikelySuppliers, findStock } from "../lib/matching";
 import { normalizePartNumber } from "../lib/parts";
+import { evaluateQuoteSubstitute } from "../lib/bearings";
 import { distanceKmSql, haversineKm } from "../lib/geo";
 import { shortCode } from "../lib/ids";
 import { notifyOrg } from "../lib/notify";
@@ -448,11 +449,16 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
         return {
           view: "buyer" as const,
           request: { ...strip(req), brandName, media },
-          quotes: quotes.map((r) => ({
-            ...r.q,
-            seller: { ...publicBusiness(r.seller, { name: r.sellerName, logo: null, slug: "" }) },
-            distanceKm: haversineKm(req.lat, req.lng, r.seller.lat, r.seller.lng),
-          })),
+          quotes: quotes.map((r) => {
+            const substituteCheck = evaluateQuoteSubstitute({ request: req, quote: r.q });
+            return {
+              ...r.q,
+              seller: { ...publicBusiness(r.seller, { name: r.sellerName, logo: null, slug: "" }) },
+              distanceKm: haversineKm(req.lat, req.lng, r.seller.lat, r.seller.lng),
+              requiresApproval: substituteCheck.requiresApproval,
+              substituteCheck,
+            };
+          }),
         };
       }
 

@@ -70,12 +70,12 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     acceptTerms: true,
   });
 
-  let buyer: Awaited<ReturnType<typeof signUp>>, dealer: typeof buyer, staff: typeof buyer;
+  let buyer: Awaited<ReturnType<typeof signUp>>, dealer: typeof buyer, staff: typeof buyer, tech: typeof buyer;
   let buyerOrg: string, dealerOrg: string, itemId: string, requestId: string, quoteId: string, orderId: string, code: string;
 
   beforeAll(async () => {
     // Roles must be set before sign-in: sessions are cookie-cached for 5 minutes.
-    [buyer, dealer, staff] = [await signUp("buyer"), await signUp("dealer"), await signUp("staff", "admin")];
+    [buyer, dealer, staff, tech] = [await signUp("buyer"), await signUp("dealer"), await signUp("staff", "admin"), await signUp("technician")];
   });
 
   test("unauthenticated and unverified access is refused", async () => {
@@ -91,6 +91,8 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     buyerOrg = b.json.organization.id;
     expect(b.json.business.pan).toHaveLength(10);
     expect(b.json.business.contactPhone).toBe("+919876543210");
+    // Shop-floor technician (maintenance role) in the buyer's business, for substitute approval.
+    await db.insert(S.member).values({ id: crypto.randomUUID(), organizationId: buyerOrg, userId: tech.id, role: "maintenance", createdAt: new Date() });
     const d2 = await call("POST", "/v1/businesses", { cookie: dealer.cookie, body: bizBody("dealer", "Hingna Bearing House", 21.11, 78.99) });
     expect(d2.status).toBe(201);
     dealerOrg = d2.json.organization.id;
@@ -180,11 +182,58 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     expect(dup.status).toBe(409); // one live quote per supplier
   });
 
+  test("V4 substitute finder verifies alternatives and requires technician approval", async () => {
+    // Unavailable bearing: the rule engine still returns verified alternatives with the dimension comparison.
+    const subs = await call("GET", `/v1/requests/${requestId}/substitutes`, { cookie: buyer.cookie, org: buyerOrg });
+    expect(subs.status).toBe(200);
+    expect(subs.json.found).toBe(true);
+    expect(subs.json.requested).toMatchObject({ designation: "6205", boreMm: 25, odMm: 52, widthMm: 15, seal: "2RS" });
+    const cross = subs.json.alternatives.find((a: any) => a.partNumber === "6205-2RSH");
+    expect(cross).toBeTruthy();
+    expect(cross.verified).toBe(true);
+    expect(cross.comparison).toMatchObject({
+      boreMm: { requested: 25, candidate: 25, matches: true },
+      odMm: { requested: 52, candidate: 52, matches: true },
+      widthMm: { requested: 15, candidate: 15, matches: true },
+    });
+    expect(cross.stockCount).toBeGreaterThanOrEqual(1);
+    const tableAlt = subs.json.alternatives.find((a: any) => a.partNumber === "6205-ZZ");
+    expect(tableAlt?.verified).toBe(true);
+    expect(tableAlt.warning).toContain("Metal shield");
+
+    // The equivalent quote carries the rule check and cannot be accepted before approval.
+    const det = await call("GET", `/v1/requests/${requestId}`, { cookie: buyer.cookie, org: buyerOrg });
+    const qView = det.json.quotes.find((x: any) => x.id === quoteId);
+    expect(qView.requiresApproval).toBe(true);
+    expect(qView.substituteCheck.verified).toBe(true);
+    const blocked = await call("POST", `/v1/quotes/${quoteId}/accept`, { cookie: buyer.cookie, org: buyerOrg, body: {} });
+    expect(blocked.status).toBe(409);
+    expect(blocked.json.error.code).toBe("TECHNICIAN_APPROVAL_REQUIRED");
+
+    // Another business can't approve it.
+    expect((await call("POST", `/v1/quotes/${quoteId}/approve-substitute`, { cookie: dealer.cookie, org: dealerOrg, body: {} })).status).toBe(404);
+
+    // The maintenance technician approves; who approved is recorded on the quote.
+    const appr = await call("POST", `/v1/quotes/${quoteId}/approve-substitute`, {
+      cookie: tech.cookie, org: buyerOrg,
+      body: { note: "Bore and OD checked against old bearing; shield OK for dry area" },
+    });
+    expect(appr.status).toBe(200);
+    expect(appr.json.substituteApprovedByName).toBe("technician");
+    expect(appr.json.substituteApproverRole).toBe("maintenance");
+    expect(appr.json.substituteApprovalNote).toContain("Bore and OD");
+  });
+
   test("buyer accepts → order with GST, snapshots, stock reserved", async () => {
     const a = await call("POST", `/v1/quotes/${quoteId}/accept`, { cookie: buyer.cookie, org: buyerOrg, body: { buyerPoNumber: "PO-778" } });
     expect(a.status).toBe(201);
     orderId = a.json.order.id;
     code = a.json.handoverCode;
+    expect(a.json.order.substituteApproval).toMatchObject({
+      approvedByName: "technician",
+      approverRole: "maintenance",
+      note: "Bore and OD checked against old bearing; shield OK for dry area",
+    });
     expect(code).toMatch(/^[0-9]{6}$/);
     expect(a.json.order.handoverCodeHash).toBeUndefined();
     expect(a.json.order.subtotalPaise).toBe(90000);

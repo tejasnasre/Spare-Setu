@@ -311,3 +311,53 @@ export async function extractInventoryRows(lines: string[], opts?: GeminiOptions
   });
   return normalizeInventoryRows(raw);
 }
+
+// ------------------------------------------------------------------ V4: substitute explanation
+
+const SUBSTITUTE_EXPLAIN_SCHEMA: Record<string, unknown> = {
+  type: "OBJECT",
+  properties: { explanation: { type: "STRING" } },
+  required: ["explanation"],
+};
+
+const SUBSTITUTE_EXPLAIN_SYSTEM = `You explain, in plain language for an Indian factory maintenance technician, why a bearing substitute was verified by Spare Setu's rule engine.
+Rules you must follow:
+- Only use the facts given below. Never invent dimensions, brands, clearances or part numbers.
+- Dimensions (bore, outer diameter, width) have already been matched exactly by the engine.
+- Mention the seal difference and any warning if present.
+- Keep it to 2–3 short sentences, simple English (the app translates other copy; write in English).
+- Do not give a final "safe to use" verdict — the technician must approve the substitute.`;
+
+export type BearingSubstituteExplanationInput = {
+  requested: {
+    partNumber: string;
+    designation: string;
+    boreMm: number;
+    odMm: number;
+    widthMm: number;
+    sealLabel: string;
+  };
+  alternative: {
+    partNumber: string;
+    brand: string | null;
+    designation: string;
+    boreMm: number;
+    odMm: number;
+    widthMm: number;
+    sealLabel: string;
+  };
+  why: string[];
+  warning: string | null;
+};
+
+export async function explainBearingSubstitute(input: BearingSubstituteExplanationInput, opts?: GeminiOptions): Promise<string> {
+  const raw = await geminiJson<Record<string, unknown>>({
+    system: SUBSTITUTE_EXPLAIN_SYSTEM,
+    userText: JSON.stringify(input),
+    schema: SUBSTITUTE_EXPLAIN_SCHEMA,
+    opts,
+  });
+  const explanation = cleanText(raw.explanation, 1200);
+  if (!explanation) throw aiUnavailable("Couldn't generate an explanation right now.");
+  return explanation;
+}

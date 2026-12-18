@@ -562,6 +562,12 @@ export const quote = pgTable(
     validUntil: timestamp({ withTimezone: true }).notNull(),
     status: quoteStatus().notNull().default("submitted"),
     rejectionReason: text(),
+    /** V4: technician approval for a substitute/equivalent quote, recorded before ordering. */
+    substituteApprovedByUserId: text().references(() => user.id, { onDelete: "set null" }),
+    substituteApprovedByName: text(),
+    substituteApproverRole: text(),
+    substituteApprovedAt: timestamp({ withTimezone: true }),
+    substituteApprovalNote: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -593,6 +599,15 @@ export type PartSnapshot = {
   condition: string;
   hsnCode: string | null;
   isEquivalent: boolean;
+};
+
+/** Immutable record of the technician who approved a substitute before ordering. */
+export type SubstituteApproval = {
+  approvedByUserId: string | null;
+  approvedByName: string;
+  approverRole: string;
+  approvedAt: string;
+  note: string | null;
 };
 
 export const order = pgTable(
@@ -629,6 +644,8 @@ export const order = pgTable(
     buyerSnapshot: jsonb().$type<PartySnapshot>().notNull(),
     sellerSnapshot: jsonb().$type<PartySnapshot>().notNull(),
     partSnapshot: jsonb().$type<PartSnapshot>().notNull(),
+    /** Snapshot of the technician approval when a substitute was ordered. */
+    substituteApproval: jsonb().$type<SubstituteApproval>(),
     deliveryAddress: text(),
     deliveryLat: doublePrecision(),
     deliveryLng: doublePrecision(),

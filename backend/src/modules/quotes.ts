@@ -10,6 +10,7 @@ import { context } from "../plugins/context";
 import { http } from "../plugins/http";
 import { supplierCanSee } from "./requests";
 import { acceptQuote } from "../lib/orders";
+import { evaluateQuoteSubstitute } from "../lib/bearings";
 import { notifyOrg } from "../lib/notify";
 import { audit } from "../lib/audit";
 import { haversineKm } from "../lib/geo";
@@ -177,6 +178,55 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
       return { ok: true };
     },
     { business: { can: { purchase: ["reject_quote"] } }, params: t.Object({ id: Id }), body: t.Object({ reason: t.Optional(t.String({ maxLength: 300 })) }) },
+  )
+
+  /**
+   * V4: a technician (maintenance role, owner or admin) confirms a substitute /
+   * equivalent bearing before the buyer can accept the quote and place an order.
+   */
+  .post(
+    "/v1/quotes/:id/approve-substitute",
+    async ({ params, body, biz, user, ip }) => {
+      const [row] = await db
+        .select({ q: quote, req: partRequest })
+        .from(quote)
+        .innerJoin(partRequest, eq(partRequest.id, quote.requestId))
+        .where(and(eq(quote.id, params.id), eq(partRequest.organizationId, biz.id)));
+      if (!row) throw notFound("Quote");
+      if (row.q.status !== "submitted") throw conflict(`Quote is ${row.q.status}`);
+      if (!["open", "quoted"].includes(row.req.status)) throw conflict(`Request is ${row.req.status}`);
+      const check = evaluateQuoteSubstitute({ request: row.req, quote: row.q });
+      if (!check.requiresApproval) throw unprocessable("This offer is not a substitute and does not need technician approval");
+      const note = body.note?.trim() || null;
+      const [updated] = await db
+        .update(quote)
+        .set({
+          substituteApprovedByUserId: user.id,
+          substituteApprovedByName: user.name,
+          substituteApproverRole: biz.role,
+          substituteApprovedAt: new Date(),
+          substituteApprovalNote: note,
+        })
+        .where(eq(quote.id, row.q.id))
+        .returning();
+      await audit({
+        actorUserId: user.id,
+        organizationId: biz.id,
+        action: "quote.substitute_approved",
+        entityType: "quote",
+        entityId: row.q.id,
+        ip,
+        meta: { requestId: row.req.id, partNumber: row.q.partNumber, role: biz.role, note },
+      });
+      return updated!;
+    },
+    {
+      business: { can: { purchase: ["approve_substitute"] } },
+      rateLimit: { max: 30, windowSec: 600, scope: "quote.approve_substitute" },
+      params: t.Object({ id: Id }),
+      body: t.Object({ note: t.Optional(t.String({ maxLength: 300 })) }),
+      detail: { summary: "Record technician approval for a substitute/equivalent quote before it can be accepted" },
+    },
   )
 
   .post(

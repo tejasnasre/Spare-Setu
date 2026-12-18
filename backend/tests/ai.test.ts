@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   defaultFollowUp,
+  explainBearingSubstitute,
   extractInventoryRows,
   extractRequestDraft,
   normalizeInventoryRows,
@@ -116,5 +117,44 @@ describe("V3 inventory register extraction", () => {
     expect(prompt).toContain("6205 GEB bearing 4 400");
     expect(rows[0]!.quantity).toBe(4);
     expect(rows[0]!.unitPricePaise).toBe(40000);
+  });
+});
+
+describe("V4 substitute explanation", () => {
+  test("asks Gemini only to explain an already-verified rule match", async () => {
+    let body: any = null;
+    const fakeFetch = (async (_url: string, init: RequestInit) => {
+      body = JSON.parse(String(init.body));
+      return jsonResponse({ explanation: "  Same 25×52×15 mm dimensions; metal shield instead of rubber seal — check dust exposure.  " });
+    }) as unknown as typeof fetch;
+    const explanation = await explainBearingSubstitute(
+      {
+        requested: { partNumber: "6205-2RS", designation: "6205", boreMm: 25, odMm: 52, widthMm: 15, sealLabel: "Rubber sealed (2RS)" },
+        alternative: { partNumber: "6205-ZZ", brand: "SKF", designation: "6205", boreMm: 25, odMm: 52, widthMm: 15, sealLabel: "Metal shielded (ZZ)" },
+        why: ["Inner diameter matches: 25 mm"],
+        warning: "Metal shield instead of rubber seal",
+      },
+      { apiKey: "k", fetchImpl: fakeFetch },
+    );
+    expect(explanation).toBe("Same 25×52×15 mm dimensions; metal shield instead of rubber seal — check dust exposure.");
+    const prompt = body.contents[0].parts[0].text;
+    expect(prompt).toContain("6205-ZZ");
+    expect(prompt).toContain("Inner diameter matches: 25 mm");
+    expect(body.systemInstruction.parts[0].text).toContain("Never invent");
+  });
+
+  test("empty explanation becomes AI_UNAVAILABLE", async () => {
+    const fakeFetch = (async () => jsonResponse({ explanation: "   " })) as unknown as typeof fetch;
+    await expect(
+      explainBearingSubstitute(
+        {
+          requested: { partNumber: "6205-2RS", designation: "6205", boreMm: 25, odMm: 52, widthMm: 15, sealLabel: "Rubber sealed (2RS)" },
+          alternative: { partNumber: "6205-ZZ", brand: null, designation: "6205", boreMm: 25, odMm: 52, widthMm: 15, sealLabel: "Metal shielded (ZZ)" },
+          why: [],
+          warning: null,
+        },
+        { apiKey: "k", fetchImpl: fakeFetch },
+      ),
+    ).rejects.toMatchObject({ status: 503, code: "AI_UNAVAILABLE" });
   });
 });
