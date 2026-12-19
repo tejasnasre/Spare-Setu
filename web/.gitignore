@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local agent skills, mirrors, and skill runner artifacts
+.agents/
+.continue/
+.taste-skill/
+
+# redundant npm lockfile (repo uses Bun)
+package-lock.json
