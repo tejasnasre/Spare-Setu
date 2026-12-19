@@ -57,7 +57,7 @@ export function DownloadsSection() {
   return (
     <section
       id="downloads"
-      className="border-b border-[var(--border)] bg-[var(--default)] py-16 sm:py-24"
+      className="scroll-mt-16 border-b border-[var(--border)] bg-[var(--default)] py-16 sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">

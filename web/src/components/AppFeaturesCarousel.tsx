@@ -1,14 +1,33 @@
 "use client";
 
 import Image from "next/image";
-import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
 import { APP_FEATURE_SLIDES } from "@/config/media";
+
+const AUTO_SCROLL_MS = 3500;
 
 export function AppFeaturesCarousel() {
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const total = APP_FEATURE_SLIDES.length;
   const active = APP_FEATURE_SLIDES[index] ?? APP_FEATURE_SLIDES[0];
+
+  useEffect(() => {
+    if (paused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setIndex((i) => (i + 1) % total);
+    }, AUTO_SCROLL_MS);
+
+    return () => window.clearInterval(timer);
+  }, [paused, total, index]);
 
   const prev = () => setIndex((i) => (i - 1 + total) % total);
   const next = () => setIndex((i) => (i + 1) % total);
@@ -16,25 +35,32 @@ export function AppFeaturesCarousel() {
   return (
     <section
       id="what-we-built"
-      className="border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-24"
+      className="scroll-mt-16 border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-24"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <div
+        className="mx-auto max-w-6xl px-4 sm:px-6"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onFocusCapture={() => setPaused(true)}
+        onBlurCapture={() => setPaused(false)}
+      >
         <div className="max-w-2xl">
           <h2 className="text-2xl font-bold tracking-[-0.025em] text-[var(--fg)] sm:text-4xl">
             What we built in the Spare Setu mobile app
           </h2>
           <p className="mt-3 text-base leading-7 text-[var(--muted)]">
-            Designed for maintenance engineers, procurement officers, dealers,
-            and repair shops across MIDC and MIHAN.
+            Built for maintenance engineers, procurement officers, dealers, and
+            repair shops across MIDC and MIHAN.
           </p>
         </div>
 
-        <div className="mt-10 grid items-start gap-10 lg:grid-cols-12">
-          {/* Left: App screenshot carousel */}
+        <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
+          {/* Left: Auto-scrolling app screenshot carousel */}
           <div className="flex flex-col items-center lg:col-span-5">
             <div className="w-full max-w-[320px] rounded-[24px] border border-[var(--border)] bg-[var(--default)] p-3">
               <div className="relative aspect-[1/2] w-full overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]">
                 <Image
+                  key={active.id}
                   src={active.imageSrc}
                   alt={active.imageAlt}
                   fill
@@ -54,7 +80,7 @@ export function AppFeaturesCarousel() {
                 </button>
 
                 <div
-                  className="flex items-center gap-2"
+                  className="flex items-center gap-1"
                   role="tablist"
                   aria-label="App feature slides"
                 >
@@ -66,9 +92,9 @@ export function AppFeaturesCarousel() {
                         type="button"
                         role="tab"
                         aria-selected={selected}
-                        aria-label={`Show ${slide.title}`}
+                        aria-label={`Show slide ${i + 1}`}
                         onClick={() => setIndex(i)}
-                        className="flex h-8 items-center justify-center px-0.5"
+                        className="flex h-10 min-w-[26px] items-center justify-center"
                       >
                         <span
                           className={`block h-2.5 rounded-full transition-all ${
@@ -94,68 +120,39 @@ export function AppFeaturesCarousel() {
             </div>
           </div>
 
-          {/* Right: Actual app features synced with carousel */}
+          {/* Right: One bold statement per image */}
           <div className="space-y-3 lg:col-span-7">
             {APP_FEATURE_SLIDES.map((slide, i) => {
               const selected = i === index;
               return (
-                <div
+                <button
                   key={slide.id}
-                  className={`rounded-[14px] border transition-colors ${
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  aria-current={selected ? "true" : undefined}
+                  className={`flex w-full items-center justify-between gap-4 rounded-[14px] border p-5 text-left transition-colors ${
                     selected
                       ? "border-[var(--accent)] bg-[var(--default)]"
-                      : "border-[var(--border)] bg-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--default)]/60"
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setIndex(i)}
-                    aria-expanded={selected}
-                    className="flex w-full items-start justify-between gap-4 p-5 text-left"
+                  <span
+                    className={`text-base font-bold leading-6 sm:text-lg ${
+                      selected ? "text-[var(--fg)]" : "text-[var(--muted)]"
+                    }`}
                   >
-                    <div>
-                      <h3 className="text-base font-bold text-[var(--fg)] sm:text-lg">
-                        {slide.title}
-                      </h3>
-                      <p className="mt-1 text-xs font-medium text-[var(--muted)]">
-                        {slide.subtitle}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-[8px] border px-2.5 py-1 text-xs font-semibold ${
-                        selected
-                          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                          : "border-[var(--border)] bg-[var(--default)] text-[var(--muted)]"
-                      }`}
-                    >
-                      {i + 1} / {total}
-                    </span>
-                  </button>
-
-                  {selected ? (
-                    <div className="border-t border-[var(--border)] px-5 pb-5 pt-4">
-                      <p className="text-sm leading-6 text-[var(--muted)]">
-                        {slide.description}
-                      </p>
-                      <ul className="mt-3.5 space-y-2">
-                        {slide.bullets.map((bullet) => (
-                          <li
-                            key={bullet}
-                            className="flex items-start gap-2.5 text-sm"
-                          >
-                            <CheckCircle2
-                              size={16}
-                              className="mt-0.5 shrink-0 text-[var(--success-text)]"
-                            />
-                            <span className="min-w-0 break-words leading-6 text-[var(--fg)]">
-                              {bullet}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-                </div>
+                    {slide.headline}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-[8px] border px-2.5 py-1 text-xs font-semibold ${
+                      selected
+                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                        : "border-[var(--border)] bg-[var(--default)] text-[var(--muted)]"
+                    }`}
+                  >
+                    {i + 1} / {total}
+                  </span>
+                </button>
               );
             })}
           </div>

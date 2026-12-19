@@ -7,7 +7,7 @@ export function DemoVideoSection() {
   return (
     <section
       id="demo-video"
-      className="border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-24"
+      className="scroll-mt-16 border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-24"
     >
       <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
         <h2 className="text-2xl font-bold tracking-[-0.025em] text-[var(--fg)] sm:text-4xl">

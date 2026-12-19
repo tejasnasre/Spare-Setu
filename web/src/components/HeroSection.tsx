@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { ArrowRight, Play } from "lucide-react";
 import { DownloadAction } from "@/components/DownloadAction";
-import { Navbar } from "@/components/Navbar";
 import { getYouTubeThumbnailUrl, SITE_LINKS } from "@/config/links";
 
 export function HeroSection() {
@@ -13,26 +12,24 @@ export function HeroSection() {
   return (
     <section
       id="top"
-      className="relative isolate flex min-h-[min(94svh,860px)] flex-col overflow-hidden border-b border-[var(--border)] bg-[#0f0a1e] text-white"
+      className="relative isolate flex min-h-screen min-h-[100svh] flex-col overflow-hidden border-b border-[var(--border)] bg-[#0f0a1e] text-white"
     >
-      {/* Full-bleed twilight industrial campus background */}
+      {/* Full-bleed twilight industrial campus background occupying 100vh */}
       <Image
         src="/hero-bg.jpg"
         alt="Industrial manufacturing cluster at dusk"
         fill
         priority
         sizes="100vw"
-        className="-z-20 object-cover object-bottom"
+        className="-z-20 object-cover object-center"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0718]/80 via-[#0b0718]/45 to-[#0b0718]/85"
+        className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0b0718]/75 via-[#0b0718]/45 to-[#0b0718]/85"
       />
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between px-4 pb-12 pt-5 sm:px-6 sm:pb-16 sm:pt-7 lg:pb-20">
-        <Navbar overPhoto />
-
-        <div className="mx-auto mt-8 max-w-3xl text-center sm:mt-12">
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-between px-4 pb-10 pt-24 sm:px-6 sm:pb-12 sm:pt-28 lg:pb-14">
+        <div className="mx-auto my-auto max-w-3xl py-4 text-center">
           <h1 className="text-balance text-3xl font-bold leading-[1.08] tracking-[-0.03em] text-white sm:text-5xl lg:text-6xl">
             Restart stopped factory lines in minutes
           </h1>
@@ -44,7 +41,7 @@ export function HeroSection() {
         </div>
 
         {/* 3 CTA cards with thumbnails */}
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
           {/* Card 1: Video thumbnail + CTA to What We Built & Video */}
           <div className="flex flex-col justify-between overflow-hidden rounded-[14px] border border-white/15 bg-[#171717]/92 text-[#f5f5f5]">
             <div>
