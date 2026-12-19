@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1051313321644",
+    "project_id": "spare-setu",
+    "storage_bucket": "spare-setu.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1051313321644:android:96541b4c208717e45b5109",
+        "android_client_info": {
+          "package_name": "app.sparesetu.in"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBb_8XTXG8rPiQUjsE66Wro2AGBZnVK6JU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

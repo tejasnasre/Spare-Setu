@@ -10,8 +10,9 @@ dist/
 # Reference screenshots captured from other apps (design inspiration only, ~7MB).
 docs/inspiration/edukaan/
 
-# Firebase / secret keys
-app/google-services.json
+# Firebase service-account keys (true secrets).
+# app/google-services.json is NOT ignored: it's a client config file that
+# ships inside the APK, and EAS prebuild must find it in the project copy.
 **/*firebase-adminsdk-*.json
 
 # Python / DataBridge

@@ -30,9 +30,10 @@ function withPreviewAndroidProps(plugins: PluginEntry[] = []): PluginEntry[] {
   });
 }
 
-// google-services.json is gitignored, so EAS Build never receives it.
-// On EAS it comes from the GOOGLE_SERVICES_JSON file env var (a path to the
-// uploaded file); locally we fall back to the file in this folder.
+// google-services.json is committed in this folder (client config, not a
+// secret) so EAS prebuild always finds it — including `eas build --local`,
+// which copies the project to a temp dir. If the GOOGLE_SERVICES_JSON file
+// env var is set (EAS cloud builders), it takes precedence.
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
   plugins: withPreviewAndroidProps(config.plugins),
