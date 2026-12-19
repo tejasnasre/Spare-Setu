@@ -9,8 +9,10 @@
  *
  * Idempotent — safe to run repeatedly.  Usage: bun run db:seed
  *
- * --reference-only (used by `prod:seed`, and forced when NODE_ENV=production) stops
- * after the reference data, so production never gets demo users with known passwords.
+ * --reference-only (used by `prod:seed`, and the default when NODE_ENV=production) stops
+ * after the reference data.
+ * --with-demo (used by `prod:seed:demo`) seeds the full demo dataset on production too;
+ * requires SEED_DEMO_PASSWORD so the accounts don't share the public dev password.
  */
 import { eq, sql } from "drizzle-orm";
 import { client, db } from "../db";
@@ -355,7 +357,16 @@ async function hashPassword(pwd: string): Promise<string> {
   return baHash(pwd);
 }
 
-const REFERENCE_ONLY = process.argv.includes("--reference-only") || process.env.NODE_ENV === "production";
+// --with-demo (used by `prod:seed:demo`) opts production into the full demo dataset.
+// The demo password then must come from SEED_DEMO_PASSWORD, since DEMO_PASSWORD is public in this repo.
+const WITH_DEMO = process.argv.includes("--with-demo");
+const REFERENCE_ONLY =
+  process.argv.includes("--reference-only") || (process.env.NODE_ENV === "production" && !WITH_DEMO);
+const SEED_PASSWORD = WITH_DEMO ? process.env.SEED_DEMO_PASSWORD : DEMO_PASSWORD;
+if (WITH_DEMO && (!SEED_PASSWORD || SEED_PASSWORD.length < 8)) {
+  console.error("--with-demo needs SEED_DEMO_PASSWORD (min 8 chars) so demo accounts don't use the public dev password.");
+  process.exit(1);
+}
 
 async function main() {
   console.log("Seeding reference data...");
@@ -412,7 +423,7 @@ async function main() {
 
   // ================================================================ users
   console.log("Seeding user accounts...");
-  const hashedPwd = await hashPassword(DEMO_PASSWORD);
+  const hashedPwd = await hashPassword(SEED_PASSWORD!);
   const userIds = new Map<string, string>();
 
   for (const u of SEED_USERS) {
@@ -440,7 +451,7 @@ async function main() {
     });
     userIds.set(u.email, id);
   }
-  console.log(`Seeded ${SEED_USERS.length} users (password: ${DEMO_PASSWORD})`);
+  console.log(`Seeded ${SEED_USERS.length} users (password: ${WITH_DEMO ? "$SEED_DEMO_PASSWORD" : DEMO_PASSWORD})`);
 
   // ================================================================ businesses
   console.log("Seeding businesses...");
@@ -693,7 +704,7 @@ async function main() {
 
   // ================================================================ summary
   console.log("\n=== SEED COMPLETE ===");
-  console.log(`\nDemo accounts (all use password: ${DEMO_PASSWORD}):\n`);
+  console.log(`\nDemo accounts (all use password: ${WITH_DEMO ? "$SEED_DEMO_PASSWORD" : DEMO_PASSWORD}):\n`);
   console.log("FACTORIES:");
   console.log("  rajesh@hingnaworks.test  — Owner, Hingna Engineering Works");
   console.log("  priya@hingnaworks.test   — Procurement officer");

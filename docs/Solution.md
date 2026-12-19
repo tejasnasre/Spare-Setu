@@ -93,7 +93,7 @@ The acting business comes from the `X-Organization-Id` header, or else the sessi
 
 - **Runtime:** Bun + Elysia (typed routes, schema validation on every input).
 - **DB:** Supabase Postgres through Bun's built-in client (`Bun.sql`, Drizzle `bun-sql` driver), which gives real transactions with `SELECT … FOR UPDATE` for stock and order safety. Drizzle ORM with snake_case columns. Extensions: `pg_trgm`, `vector`. Production connects through Supabase's **session pooler (port 5432)**; the transaction pooler (6543) is rejected at startup because the jobs sweeper holds a session-level advisory lock. The backend talks to Postgres directly and never uses Supabase's Data API (PostgREST), so that API should stay disabled.
-- **Auth:** Better Auth with email OTP or Indian mobile OTP for app sign-in/sign-up (6-digit code, 10 min expiry), email+password kept for compatibility, verified email or mobile required, the emailOTP, phoneNumber, organization (businesses), admin (staff) and Expo plugins. Phone-verified accounts use an internal placeholder email (`@phone.sparesetu.in`).
+- **Auth:** Better Auth with three app methods for sign-in and account creation: **email + password**, **email OTP**, and **Indian mobile OTP** (6-digit code, 10 min expiry). New email+password accounts verify with a code (no web link); new emails/numbers on the OTP methods create the account on verify. Forgotten passwords reset with an emailed code, then sign in automatically. Verified email or mobile required; the emailOTP, phoneNumber, organization (businesses), admin (staff) and Expo plugins. Phone-verified accounts use an internal placeholder email (`@phone.sparesetu.in`). See [auth.md](./auth.md).
 - **Email & SMS:** Brevo transactional API (sign-in OTP, verification, password reset, invites, line-down alerts, order and KYB updates); Brevo transactional SMS for the mobile OTP (logged in dev); Mailpit locally for email.
 - **Storage:** ImageKit with direct uploads from the app using short-lived signed params. The server then verifies folder, MIME type and size before recording the file. KYB documents, invoices and dispute evidence are **private** and served through signed URLs that expire in 10–15 minutes, only to authorised viewers.
 - **Push:** Expo Push API. Dead tokens are pruned automatically. Line-down requests use a high-priority channel.
@@ -166,6 +166,8 @@ Local emails (verification, reset, invites, order alerts) are delivered to **Mai
 bun run prod:check      # validates .env.prod (https BETTER_AUTH_URL, secret length, Brevo/ImageKit keys) — no DB access
 bun run prod:migrate    # all drizzle/ migrations on Supabase (pg_trgm, vector, schema)
 bun run prod:seed       # reference data only: Nagpur areas, categories, brands, starter catalog (idempotent, never demo users)
+SEED_DEMO_PASSWORD='…' bun run prod:seed:demo  # reference data + demo accounts, businesses, inventory, photos (same set as dev)
+bun run prod:embed      # backfill embeddings so seeded listings show up in semantic/photo search
 bun run start           # NODE_ENV=production, loads only .env.prod
 bun run prod:make-admin you@company.com admin
 ```

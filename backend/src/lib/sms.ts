@@ -1,7 +1,9 @@
 /**
  * Transactional SMS via Brevo (https://developers.brevo.com/reference/sendtransacsms).
- * Uses the REST API directly — no SDK needed. Sending is fire-and-forget from the
- * caller's point of view so auth endpoints keep constant timing (anti-enumeration).
+ * Uses the REST API directly — no SDK needed.
+ *
+ * `sendSms` throws on failure so callers that must know (auth OTP codes) can
+ * return an error. `queueSms` is fire-and-forget for best-effort alerts.
  */
 import { env } from "../config/env";
 import { log } from "./logger";
@@ -16,8 +18,8 @@ export async function sendSms(input: SmsInput): Promise<void> {
     return;
   }
   if (!env.brevo.apiKey) {
-    log.warn("sms.skipped_no_api_key", { to: maskPhone(input.to), tag: input.tag });
-    return;
+    log.error("sms.skipped_no_api_key", { to: maskPhone(input.to), tag: input.tag });
+    throw new Error("Brevo SMS is not configured");
   }
   const res = await fetch("https://api.brevo.com/v3/transactionalSMS/sms", {
     method: "POST",

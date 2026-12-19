@@ -56,6 +56,8 @@ const icons = {
   globe: "globe",
   copy: "copy",
   mail: "mail",
+  eye: "eye",
+  eyeOff: "eye-off",
   edit: "pencil",
   user: "user-round",
   building: "building-2",
