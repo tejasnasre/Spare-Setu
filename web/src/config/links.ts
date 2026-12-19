@@ -32,7 +32,7 @@ export const SITE_LINKS = {
   } satisfies DownloadConfig,
   dataBridgeDownload: {
     label: "Download DataBridge (.exe)",
-    url: "",
+    url: "https://github.com/tejasnasre/Spare-Setu/releases/download/databridge/SpareSetu-DataBridge-Setup.exe",
     fileName: "SpareSetu-DataBridge-Setup.exe",
     platform: "Windows 10 / 11 (64-bit) · PySide6 Desktop",
     highlights: [
