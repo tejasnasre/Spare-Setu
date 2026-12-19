@@ -1,0 +1,359 @@
+/*
+ * Adapted from Taste Skill 2.6 (.taste-skill/start/viewport/opening.css,
+ * .taste-skill/story/viewport/body.css, and transition.css) using
+ * Amber Minimal tokens and Geist typography from app/src/theme.
+ */
+
+.ts-viewport {
+  box-sizing: border-box;
+  display: grid;
+  isolation: isolate;
+  --space: clamp(1.25rem, 3.6vw, 4.5rem);
+  min-block-size: min(92svh, 76vw);
+  padding: clamp(1.25rem, 2.5vw, 2.5rem) var(--space) var(--space);
+  gap: clamp(0.85rem, 1.65vw, 1.85rem);
+  align-items: center;
+  grid-template-columns: 1fr 4.5fr 1fr;
+  grid-template-rows: auto auto auto 1fr auto;
+  grid-template-areas:
+    "menu menu menu"
+    ". title ."
+    ". context ."
+    ". work ."
+    ". action .";
+}
+
+.ts-viewport > * {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.ts-viewport > .menu {
+  grid-area: menu;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1.4rem;
+  font-size: clamp(0.95rem, 0.85rem + 0.25vw, 1.125rem);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.ts-viewport > .title {
+  grid-area: title;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  max-inline-size: min(17ch, 78vw);
+  font-size: clamp(2.15rem, 4vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  justify-self: center;
+  text-align: center;
+  padding-top: clamp(0.75rem, 2vw, 2rem);
+}
+
+.ts-viewport > .context {
+  grid-area: context;
+  font-size: clamp(1.0625rem, 1.35vw, 1.45rem);
+  max-inline-size: 46ch;
+  line-height: 1.45;
+  justify-self: center;
+  text-align: center;
+  color: var(--muted);
+}
+
+.ts-viewport > .work {
+  grid-area: work;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 54rem);
+}
+
+.ts-viewport > .action {
+  grid-area: action;
+  justify-self: center;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+@media (max-width: 760px) {
+  .ts-viewport {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    grid-template-areas:
+      "menu"
+      "title"
+      "context"
+      "action"
+      "work";
+    min-block-size: auto;
+    padding-block-end: 3rem;
+  }
+  .ts-viewport > .title {
+    font-size: clamp(1.85rem, 8.2vw, 3rem);
+    max-inline-size: 100%;
+    justify-self: start;
+    text-align: start;
+    padding-top: 0.75rem;
+  }
+  .ts-viewport > .context {
+    justify-self: start;
+    text-align: start;
+  }
+  .ts-viewport > .action {
+    justify-self: stretch;
+    align-items: flex-start;
+    text-align: start;
+  }
+}
+
+/* Taste Skill .ts-button primitive mapped to Amber Minimal accent */
+.ts-button {
+  --ts-fill: var(--accent);
+  --ts-label: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 2.75rem;
+  min-block-size: 3rem;
+  padding: 0.75em 1.45em;
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ts-label);
+  background: transparent;
+  text-decoration: none;
+  font-size: clamp(0.95rem, 1vw + 0.25rem, 1.125rem);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ts-button--secondary {
+  --ts-fill: var(--surface);
+  --ts-label: var(--fg);
+  border: 1px solid var(--border);
+}
+
+.ts-button::before {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: -1;
+  inset: 0;
+  background: var(--ts-fill);
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ts-button::before {
+    transition: transform 230ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ts-button:not(:disabled, [aria-disabled="true"]):hover::before {
+    transform: scale(1.025);
+  }
+}
+
+.ts-button:not(:disabled, [aria-disabled="true"]):active::before {
+  transition-duration: 90ms;
+  transform: scale(0.967);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-button::before {
+    transition: none !important;
+  }
+}
+
+/* Asymmetrical 6-column story flow (.ts-flow) from .taste-skill/story/viewport/body.css */
+.ts-flow {
+  --side: clamp(1.25rem, 4vw, 6rem);
+  --gap: clamp(1rem, 1.8vw, 2.25rem);
+  padding-block-end: clamp(4rem, 9vw, 8rem);
+}
+
+.ts-flow > * {
+  box-sizing: border-box;
+  display: grid;
+  padding-inline: var(--side);
+  gap: var(--gap);
+  align-items: center;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+
+.ts-flow > * > * {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.ts-flow > * > :is(.context, .second) {
+  max-inline-size: 46ch;
+  line-height: 1.5;
+}
+
+.ts-flow > * > .heading {
+  font-size: clamp(1.65rem, 3vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  text-wrap: balance;
+  grid-area: heading;
+}
+
+.ts-flow > * > .context {
+  grid-area: context;
+}
+.ts-flow > * > .second {
+  grid-area: second;
+}
+.ts-flow > * > .work {
+  grid-area: work;
+}
+.ts-flow > * > .other {
+  grid-area: other;
+}
+.ts-flow > * > .records {
+  grid-area: records;
+}
+.ts-flow > * > .action {
+  grid-area: action;
+}
+
+/* piece-2: Scope — Pair one answer with a small example */
+.ts-flow > .piece-2 {
+  margin-block-start: clamp(3.5rem, 9vw, 10rem);
+  grid-template-areas: "context context context . work work";
+  align-items: start;
+}
+
+/* piece-3: Try it — Hold the control under the result */
+.ts-flow > .piece-3 {
+  margin-block-start: clamp(4rem, 9vw, 9rem);
+  grid-template-areas:
+    ". work work work work ."
+    ". . action action action .";
+  align-items: start;
+}
+
+/* piece-4: Evidence — Compare across the page under a short heading */
+.ts-flow > .piece-4 {
+  margin-block-start: clamp(4rem, 9vw, 9rem);
+  grid-template-areas:
+    ". . heading heading heading ."
+    "records records records records records records";
+  align-items: start;
+}
+
+/* piece-5: Exception — Let the detail and its caption share an edge */
+.ts-flow > .piece-5 {
+  margin-block-start: clamp(4rem, 9vw, 9rem);
+  grid-template-areas:
+    ". . work work work ."
+    ". . context context context .";
+}
+
+/* piece-6: Alternative — Compare at one scale under a shared heading */
+.ts-flow > .piece-6 {
+  margin-block-start: clamp(4rem, 9vw, 9rem);
+  grid-template-areas:
+    ". heading heading heading heading ."
+    "work work work other other other";
+  align-items: start;
+}
+
+/* piece-7: Consequence — Step the title in from one edge */
+.ts-flow > .piece-7 {
+  margin-block-start: clamp(4rem, 9vw, 9rem);
+  grid-template-areas:
+    ". . heading heading heading ."
+    "work work work work work .";
+  align-items: start;
+}
+
+/* piece-8: Continue — Bring back the chosen item next to the final step */
+.ts-flow > .piece-8 {
+  margin-block-start: clamp(4rem, 9vw, 9rem);
+  grid-template-areas:
+    "context context context . work work"
+    "action action action . work work";
+}
+
+@media (min-width: 761px) {
+  .ts-flow > .piece-8 > .context {
+    align-self: end;
+  }
+  .ts-flow > .piece-8 > .action {
+    align-self: start;
+  }
+}
+
+@media (max-width: 760px) {
+  .ts-flow > .piece-2 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "context" "work";
+  }
+  .ts-flow > .piece-3 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "work" "action";
+  }
+  .ts-flow > .piece-4 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "heading" "records";
+  }
+  .ts-flow > .piece-5 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "work" "context";
+  }
+  .ts-flow > .piece-6 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "heading" "work" "other";
+  }
+  .ts-flow > .piece-7 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "heading" "work";
+  }
+  .ts-flow > .piece-8 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    grid-template-areas: "work" "context" "action";
+  }
+}
+
+/* Reveal transition stage (from .taste-skill/story/viewport/transition.css) */
+.ts-reveal-stage {
+  display: grid;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.ts-reveal-layer {
+  grid-area: 1 / 1;
+}
+
+.ts-reveal-top {
+  grid-area: 1 / 1;
+  transition: clip-path 320ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-reveal-top {
+    transition: none;
+  }
+}

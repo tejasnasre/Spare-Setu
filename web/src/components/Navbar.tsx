@@ -6,12 +6,11 @@ import { useState } from "react";
 import { SITE_LINKS } from "@/config/links";
 import { useTheme } from "@/components/ThemeProvider";
 
-const NAV_ITEMS = [
+const ROUTES = [
   { label: "Problem", href: "#problem" },
   { label: "What We Built", href: SITE_LINKS.whatWeBuiltAnchor },
   { label: "DataBridge", href: "#databridge" },
   { label: "Demo Video", href: SITE_LINKS.demoVideoAnchor },
-  { label: "Downloads", href: SITE_LINKS.downloadsAnchor },
 ] as const;
 
 export function Navbar() {
@@ -19,87 +18,96 @@ export function Navbar() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <a
-          href="#top"
-          className="flex items-center gap-3 text-[var(--fg)] focus-visible:rounded-[10px]"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border)] bg-white">
-            <Image
-              src="/logo.jpg"
-              alt="Spare Setu logo"
-              width={36}
-              height={36}
-              className="h-full w-full object-cover"
-              priority
-            />
+    <nav
+      aria-label="Primary navigation"
+      data-ts-menu=""
+      className="menu w-full justify-between"
+    >
+      <a
+        href="#top"
+        rel="home"
+        data-ts-home=""
+        className="flex items-center gap-3 text-[var(--fg)] no-underline"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border)] bg-white">
+          <Image
+            src="/logo.jpg"
+            alt="Spare Setu logo"
+            width={40}
+            height={40}
+            className="h-full w-full object-cover"
+            priority
+          />
+        </span>
+        <span className="flex items-baseline gap-2">
+          <span className="text-xl font-bold tracking-[-0.025em] sm:text-2xl">
+            Spare Setu
           </span>
-          <span className="flex items-baseline gap-2">
-            <span className="text-[17px] font-bold tracking-[-0.02em]">
-              Spare Setu
-            </span>
-            <span className="hidden text-xs font-medium text-[var(--muted)] sm:inline">
-              सेतु
-            </span>
-          </span>
-        </a>
+          <span className="text-xs font-medium text-[var(--muted)]">सेतु</span>
+        </span>
+      </a>
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden items-center gap-6 md:flex"
-        >
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              className="text-[15px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--fg)]"
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={
-              theme === "light" ? "Switch to dark theme" : "Switch to light theme"
-            }
-            className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] transition-colors hover:bg-[var(--default)]"
-          >
-            {theme === "light" ? <Moon size={17} /> : <Sun size={17} />}
-          </button>
-
+      <div className="hidden items-center gap-6 md:flex">
+        {ROUTES.map((item) => (
           <a
-            href={SITE_LINKS.downloadsAnchor}
-            className="hidden rounded-[10px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] sm:inline-flex"
+            key={item.href}
+            href={item.href}
+            className="text-[15px] font-medium text-[var(--muted)] underline-offset-4 transition-colors hover:text-[var(--fg)] hover:underline"
           >
-            Get App & DataBridge
+            {item.label}
           </a>
+        ))}
+        <a
+          href={SITE_LINKS.downloadsAnchor}
+          data-ts-keep=""
+          className="text-[15px] font-semibold text-[var(--fg)] underline decoration-[var(--accent)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+        >
+          App & .exe Downloads
+        </a>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={
+            theme === "light" ? "Switch to dark theme" : "Switch to light theme"
+          }
+          className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] transition-colors hover:bg-[var(--default)]"
+        >
+          {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+        </button>
+      </div>
 
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-label="Toggle navigation menu"
-            className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] md:hidden"
-          >
-            {open ? <X size={18} /> : <Menu size={18} />}
-          </button>
-        </div>
+      <div className="flex items-center gap-2 md:hidden">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={
+            theme === "light" ? "Switch to dark theme" : "Switch to light theme"
+          }
+          className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)]"
+        >
+          {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label="Menu"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--fg)]"
+        >
+          <span>Menu</span>
+          {open ? <X size={17} /> : <Menu size={17} />}
+        </button>
       </div>
 
       {open ? (
-        <div className="border-t border-[var(--border)] bg-[var(--bg)] px-4 py-3 md:hidden">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => (
+        <div className="basis-full rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3 md:hidden">
+          <div className="flex flex-col gap-1">
+            {ROUTES.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="rounded-[10px] px-3 py-2 text-[15px] font-medium text-[var(--fg)] hover:bg-[var(--default)]"
+                className="rounded-[8px] px-3 py-2.5 text-base font-medium text-[var(--fg)] hover:bg-[var(--default)]"
               >
                 {item.label}
               </a>
@@ -107,13 +115,13 @@ export function Navbar() {
             <a
               href={SITE_LINKS.downloadsAnchor}
               onClick={() => setOpen(false)}
-              className="mt-2 inline-flex items-center justify-center rounded-[10px] bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[var(--accent-fg)]"
+              className="mt-1 rounded-[8px] bg-[var(--accent)] px-3 py-2.5 text-center text-base font-semibold text-[var(--accent-fg)]"
             >
-              Get App & DataBridge
+              App & .exe Downloads
             </a>
-          </nav>
+          </div>
         </div>
       ) : null}
-    </header>
+    </nav>
   );
 }

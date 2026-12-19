@@ -18,7 +18,7 @@ export const SITE_LINKS = {
    * Paste your YouTube video URL (watch?v=..., youtu.be/..., or embed/...) here.
    * Leave blank until the video is published.
    */
-  youtubeVideoUrl: "",
+  youtubeVideoUrl: "https://youtu.be/wJ1ogS7bBLw?si=owOhJ03pPN76xQNr",
   appDownload: {
     label: "Download Spare Setu App",
     url: "",

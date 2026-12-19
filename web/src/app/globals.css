@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./taste-viewport.css";
 
 /*
  * Amber Minimal design tokens — mirrored 1:1 from app/src/theme/colors.ts & tokens.ts.
@@ -16,16 +17,20 @@
   --accent: #f59e0a;
   --accent-hover: #d97706;
   --accent-fg: #000000;
+  --accent-text: #b45309;
   --accent-soft: #fef3c7;
   --field-bg: #e5e7eb;
   --field-fg: #262626;
   --success: #2dc08e;
+  --success-text: #167a56;
   --success-fg: #002d18;
   --success-soft: #ecfdf5;
   --warning: #dbb155;
+  --warning-text: #92400e;
   --warning-fg: #402900;
   --warning-soft: #fef9c3;
   --danger: #ef4445;
+  --danger-text: #b91c1c;
   --danger-fg: #ffffff;
   --danger-soft: #fee2e2;
   --border: #e5e7eb;
@@ -45,16 +50,20 @@
   --accent: #f59e0a;
   --accent-hover: #fbbf24;
   --accent-fg: #000000;
+  --accent-text: #fbbf24;
   --accent-soft: rgba(245, 158, 10, 0.14);
   --field-bg: #404040;
   --field-fg: #e5e5e5;
   --success: #00b67f;
+  --success-text: #34d399;
   --success-fg: #eaf0ed;
   --success-soft: rgba(0, 182, 127, 0.14);
   --warning: #d0a92d;
+  --warning-text: #fbbf24;
   --warning-fg: #1d1500;
   --warning-soft: rgba(208, 169, 45, 0.14);
   --danger: #ef4445;
+  --danger-text: #f87171;
   --danger-fg: #ffffff;
   --danger-soft: rgba(239, 68, 69, 0.16);
   --border: #404040;
