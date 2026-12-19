@@ -7,7 +7,6 @@ import { SITE_LINKS } from "@/config/links";
 import { useTheme } from "@/components/ThemeProvider";
 
 const ROUTES = [
-  { label: "Problem", href: "#problem" },
   { label: "What We Built", href: SITE_LINKS.whatWeBuiltAnchor },
   { label: "DataBridge", href: "#databridge" },
   { label: "Demo Video", href: SITE_LINKS.demoVideoAnchor },

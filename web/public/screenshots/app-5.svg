@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" fill="none">
+  <rect width="390" height="780" rx="32" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
+  <rect x="20" y="28" width="350" height="44" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="55" fill="#262626" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Order &amp; Live Handover</text>
+  <rect x="20" y="92" width="350" height="120" rx="12" fill="#fef3c7" stroke="#f59e0a"/>
+  <text x="36" y="124" fill="#402900" font-family="system-ui,sans-serif" font-size="13" font-weight="600">6-Digit Handover Code (Show at Gate)</text>
+  <text x="36" y="176" fill="#000000" font-family="monospace" font-size="32" font-weight="700">482 910</text>
+  <rect x="20" y="232" width="350" height="148" rx="12" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="264" fill="#262626" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Live Rider Tracking (/track/:token)</text>
+  <text x="36" y="294" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">Out for delivery · 1.2 km away</text>
+  <text x="36" y="324" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">CGST + SGST / IGST Invoice Snapshot</text>
+  <text x="36" y="354" fill="#167a56" font-family="system-ui,sans-serif" font-size="13" font-weight="600">Razorpay Checkout + Offline Cash</text>
+  <text x="195" y="560" text-anchor="middle" fill="#6b7280" font-family="monospace" font-size="12">Placeholder: public/screenshots/app-5.svg</text>
+</svg>

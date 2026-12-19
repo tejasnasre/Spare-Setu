@@ -48,7 +48,7 @@ export function isConfiguredUrl(url: string): boolean {
   return trimmed.length > 0 && !trimmed.includes("YOUR_");
 }
 
-export function getYouTubeEmbedUrl(rawUrl: string): string | null {
+export function getYouTubeVideoId(rawUrl: string): string | null {
   if (!isConfiguredUrl(rawUrl)) return null;
   const trimmed = rawUrl.trim();
   const patterns = [
@@ -58,8 +58,18 @@ export function getYouTubeEmbedUrl(rawUrl: string): string | null {
   for (const pattern of patterns) {
     const match = trimmed.match(pattern);
     if (match?.[1]) {
-      return `https://www.youtube-nocookie.com/embed/${match[1]}?rel=0`;
+      return match[1];
     }
   }
   return null;
+}
+
+export function getYouTubeEmbedUrl(rawUrl: string): string | null {
+  const id = getYouTubeVideoId(rawUrl);
+  return id ? `https://www.youtube-nocookie.com/embed/${id}?rel=0` : null;
+}
+
+export function getYouTubeThumbnailUrl(rawUrl: string): string | null {
+  const id = getYouTubeVideoId(rawUrl);
+  return id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null;
 }

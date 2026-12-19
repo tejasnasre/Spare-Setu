@@ -1,32 +1,24 @@
-import { ExternalLink, MapPin, Play } from "lucide-react";
+import { ExternalLink, Play } from "lucide-react";
 import { getYouTubeEmbedUrl, SITE_LINKS } from "@/config/links";
-
-const ROLLOUT_AREAS = [
-  {
-    area: "MIDC Hingna (Pilot)",
-    note: "10–15 factories + 5–8 dealers onboarded first with same-day KYB & DataBridge Excel sync.",
-  },
-  {
-    area: "Butibori & MIHAN",
-    note: "Flip industrial_area is_live flag—radius matching links neighbouring estates automatically.",
-  },
-  {
-    area: "Kalmeshwar & outward",
-    note: "Unmet requests turn into stock recommendations so local dealers stock high-demand spares.",
-  },
-] as const;
 
 export function DemoVideoSection() {
   const embedUrl = getYouTubeEmbedUrl(SITE_LINKS.youtubeVideoUrl);
 
   return (
-    <section id="demo-video" className="piece-7">
-      <h2 className="heading text-[var(--fg)]">
-        Walkthrough and MIDC rollout
-      </h2>
+    <section
+      id="demo-video"
+      className="border-b border-[var(--border)] bg-[var(--bg)] py-16 sm:py-24"
+    >
+      <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
+        <h2 className="text-2xl font-bold tracking-[-0.025em] text-[var(--fg)] sm:text-4xl">
+          Walkthrough video
+        </h2>
+        <p className="mx-auto mt-3 max-w-2xl text-base leading-7 text-[var(--muted)]">
+          Watch how Spare Setu connects stopped factory lines to local stock
+          and syncs spreadsheets through DataBridge.
+        </p>
 
-      <div className="work space-y-6">
-        <div className="overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)]">
+        <div className="mt-8 overflow-hidden rounded-[14px] border border-[var(--border)] bg-[var(--surface)] text-left">
           {embedUrl ? (
             <div>
               <div className="aspect-video w-full">
@@ -38,7 +30,7 @@ export function DemoVideoSection() {
                   allowFullScreen
                 />
               </div>
-              <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--default)] px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--default)] px-4 py-3 text-xs">
                 <span className="text-[var(--muted)]">
                   Spare Setu Mobile App + DataBridge Windows Demo
                 </span>
@@ -70,30 +62,10 @@ export function DemoVideoSection() {
                 <code className="rounded bg-[var(--surface)] px-1.5 py-0.5 font-mono text-xs text-[var(--fg)]">
                   web/src/config/links.ts
                 </code>{" "}
-                to embed your YouTube walkthrough here.
+                to embed your video here.
               </p>
             </div>
           )}
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-3">
-          {ROLLOUT_AREAS.map((r) => (
-            <div
-              key={r.area}
-              className="rounded-[12px] border border-[var(--border)] bg-[var(--default)] p-4"
-            >
-              <div className="flex items-center gap-1.5 text-sm font-semibold text-[var(--fg)]">
-                <MapPin
-                  size={15}
-                  className="shrink-0 text-[var(--accent-text)]"
-                />
-                {r.area}
-              </div>
-              <p className="mt-1.5 text-xs leading-5 text-[var(--muted)]">
-                {r.note}
-              </p>
-            </div>
-          ))}
         </div>
       </div>
     </section>

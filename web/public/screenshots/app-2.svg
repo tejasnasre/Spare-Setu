@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" fill="none">
+  <rect width="390" height="780" rx="32" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
+  <rect x="20" y="28" width="350" height="44" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="55" fill="#262626" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Smart Match &amp; Quotes</text>
+  <rect x="20" y="92" width="350" height="104" rx="12" fill="#ecfdf5" stroke="#2dc08e"/>
+  <text x="36" y="122" fill="#002d18" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Wave 1: 5 best nearby suppliers alerted</text>
+  <text x="36" y="148" fill="#167a56" font-family="system-ui,sans-serif" font-size="12">Matched SKF 6205-2RSH ≡ FAG 6205-2RSR</text>
+  <text x="36" y="172" fill="#167a56" font-family="system-ui,sans-serif" font-size="12">Auto-widens after 10 min if unquoted</text>
+  <rect x="20" y="216" width="350" height="118" rx="12" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="246" fill="#262626" font-family="system-ui,sans-serif" font-size="15" font-weight="700">Vidarbha Bearing House</text>
+  <text x="36" y="270" fill="#6b7280" font-family="system-ui,sans-serif" font-size="12">2.4 km · ETA 35 min · Verified KYB</text>
+  <text x="36" y="308" fill="#262626" font-family="system-ui,sans-serif" font-size="20" font-weight="700">₹420</text>
+  <rect x="236" y="284" width="118" height="36" rx="8" fill="#f59e0a"/>
+  <text x="295" y="307" text-anchor="middle" fill="#000000" font-family="system-ui,sans-serif" font-size="13" font-weight="700">Accept Quote</text>
+  <text x="195" y="560" text-anchor="middle" fill="#6b7280" font-family="monospace" font-size="12">Placeholder: public/screenshots/app-2.svg</text>
+</svg>
