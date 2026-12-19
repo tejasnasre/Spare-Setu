@@ -380,3 +380,101 @@ def test_bulk_import_fallback_above_100_new_items(tmp_path: Path) -> None:
     assert report.bulk_job_id == "job_1"
     assert report.created_count == 105
     db.close()
+
+
+def test_env_switching_development_and_production(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from config.settings import get_active_env, get_api_base_url, load_env_file
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "\n".join(
+            [
+                "# Environment switch test",
+                'DATABRIDGE_ENV="production"',
+                "DATABRIDGE_DEV_API_URL=http://localhost:3000/",
+                "DATABRIDGE_PROD_API_URL=https://spare-setu-703291f54fc9.herokuapp.com/",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    for key in (
+        "DATABRIDGE_ENV",
+        "DATABRIDGE_DEV_API_URL",
+        "DATABRIDGE_PROD_API_URL",
+        "DATABRIDGE_API_URL",
+    ):
+        monkeypatch.delenv(key, raising=False)
+
+    load_env_file(env_file, override=True)
+    assert get_active_env() == "production"
+    assert get_api_base_url() == "https://spare-setu-703291f54fc9.herokuapp.com"
+
+    monkeypatch.setenv("DATABRIDGE_ENV", "development")
+    assert get_active_env() == "development"
+    assert get_api_base_url() == "http://localhost:3000"
+
+    monkeypatch.setenv("DATABRIDGE_API_URL", "https://custom.sparesetu.test/")
+    assert get_api_base_url() == "https://custom.sparesetu.test"
+
+
+def test_restore_saved_session_skips_when_env_url_changes(tmp_path: Path) -> None:
+    db_path = tmp_path / "env_switch.db"
+    cookie_path = tmp_path / "session.dpapi"
+
+    # Sign in against local dev backend
+    db1 = LocalDatabase(db_path)
+    dev_client = SpareSetuApiClient("http://localhost:3000", session=FakeHttpSession())  # type: ignore[arg-type]
+    auth_dev = AuthService(db1, api_client=dev_client, session_store_path=cookie_path)
+    auth_dev.verify_phone_otp("9876543210", "123456")
+    auth_dev.select_active_shop("org_1")
+    db1.close()
+
+    # Restart configured for hosted production URL: must NOT send local session to prod
+    db2 = LocalDatabase(db_path)
+    prod_url = "https://spare-setu-703291f54fc9.herokuapp.com"
+    prod_client = SpareSetuApiClient(prod_url, session=FakeHttpSession())  # type: ignore[arg-type]
+    auth_prod = AuthService(db2, api_client=prod_client, session_store_path=cookie_path)
+    assert auth_prod.restore_saved_session() is None
+    assert auth_prod.base_url == prod_url
+    db2.close()
+
+
+def test_shop_login_widget_env_dropdown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+    from PySide6.QtWidgets import QApplication
+    from desktop.shop_login import ShopLoginWidget
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
+
+    monkeypatch.setenv("DATABRIDGE_DEV_API_URL", "http://localhost:3000")
+    monkeypatch.setenv(
+        "DATABRIDGE_PROD_API_URL", "https://spare-setu-703291f54fc9.herokuapp.com"
+    )
+    monkeypatch.delenv("DATABRIDGE_API_URL", raising=False)
+
+    db = LocalDatabase(tmp_path / "ui_env.db")
+    client = SpareSetuApiClient("https://spare-setu-703291f54fc9.herokuapp.com", session=FakeHttpSession())  # type: ignore[arg-type]
+    auth = AuthService(db, api_client=client, session_store_path=tmp_path / "session.dpapi")
+
+    widget = ShopLoginWidget(auth)
+    assert widget.env_combo.currentData() == "production"
+    assert widget.base_url_edit.text() == "https://spare-setu-703291f54fc9.herokuapp.com"
+
+    dev_idx = widget.env_combo.findData("development")
+    widget.env_combo.setCurrentIndex(dev_idx)
+    assert widget.base_url_edit.text() == "http://localhost:3000"
+    assert auth.base_url == "http://localhost:3000"
+
+    prod_idx = widget.env_combo.findData("production")
+    widget.env_combo.setCurrentIndex(prod_idx)
+    assert widget.base_url_edit.text() == "https://spare-setu-703291f54fc9.herokuapp.com"
+    assert auth.base_url == "https://spare-setu-703291f54fc9.herokuapp.com"
+    widget.close()
+    db.close()

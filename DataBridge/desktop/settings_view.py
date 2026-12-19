@@ -21,6 +21,8 @@ from config.settings import (
     HEADER_SCAN_LIMIT,
     LOG_DIR,
     PREVIEW_ROW_LIMIT,
+    get_active_env,
+    get_api_base_url,
 )
 from database.local_db import LocalDatabase
 from desktop.icons import make_svg_icon, make_svg_pixmap
@@ -144,7 +146,8 @@ class SettingsWidget(QWidget):
         self._kv_row(rc_layout, "Header scan window", f"Top {HEADER_SCAN_LIMIT} non-empty rows")
         self._kv_row(rc_layout, "Preview row limit", f"{PREVIEW_ROW_LIMIT} rows per preview")
         self._kv_row(rc_layout, "Mapping policy", "Strict 1-to-1 + explicit ambiguity confirmation")
-        self._kv_row(rc_layout, "Central API sync", "Scheduled for Phase 5 (Spare Setu backend)")
+        self._kv_row(rc_layout, "Active environment", get_active_env())
+        self._kv_row(rc_layout, "Backend API URL", get_api_base_url())
         root.addWidget(reader_card)
         root.addStretch(1)
 

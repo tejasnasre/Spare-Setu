@@ -258,7 +258,18 @@ class AuthService:
         rec = self._db.get_auth_session()
         if rec is None:
             return None
-        self.api.set_base_url(rec.base_url)
+
+        configured_base = self.api.base_url.rstrip("/")
+        saved_base = (rec.base_url or "").strip().rstrip("/")
+        if saved_base and saved_base != configured_base:
+            logger.info(
+                "Saved session targets %s, while active config targets %s; skipping auto-restore",
+                saved_base,
+                configured_base,
+            )
+            return None
+
+        self.api.set_base_url(configured_base)
         if not self._load_protected_cookies():
             self._db.clear_auth_session()
             return None

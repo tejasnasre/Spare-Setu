@@ -13,8 +13,78 @@ APP_VERSION = "0.3.0"
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 LOG_DIR = BASE_DIR / "logs"
+ENV_FILE_PATH = BASE_DIR / ".env"
 
-DEFAULT_API_BASE_URL = os.environ.get("DATABRIDGE_API_URL", "http://localhost:3000")
+DEFAULT_DEV_API_URL = "http://localhost:3000"
+DEFAULT_PROD_API_URL = "https://spare-setu-703291f54fc9.herokuapp.com"
+
+ENV_ALIASES: dict[str, str] = {
+    "dev": "development",
+    "development": "development",
+    "local": "development",
+    "prod": "production",
+    "production": "production",
+    "hosted": "production",
+}
+
+
+def load_env_file(env_path: Path | None = None, *, override: bool = False) -> dict[str, str]:
+    """Load key=value pairs from a .env file into os.environ without external dependencies."""
+    target = env_path or ENV_FILE_PATH
+    loaded: dict[str, str] = {}
+    if not target.exists():
+        return loaded
+
+    for raw_line in target.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        key, _, val = line.partition("=")
+        key = key.strip()
+        val = val.strip()
+        if not key:
+            continue
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+            val = val[1:-1]
+        loaded[key] = val
+        if override or key not in os.environ:
+            os.environ[key] = val
+    return loaded
+
+
+def get_active_env() -> str:
+    """Return normalized active environment ('development' or 'production')."""
+    raw = (os.environ.get("DATABRIDGE_ENV") or "development").strip().lower()
+    return ENV_ALIASES.get(raw, "development")
+
+
+def get_env_urls() -> dict[str, str]:
+    """Return normalized base URLs configured for development and production."""
+    dev_url = (os.environ.get("DATABRIDGE_DEV_API_URL") or DEFAULT_DEV_API_URL).strip().rstrip("/")
+    prod_url = (os.environ.get("DATABRIDGE_PROD_API_URL") or DEFAULT_PROD_API_URL).strip().rstrip("/")
+    return {
+        "development": dev_url or DEFAULT_DEV_API_URL,
+        "production": prod_url or DEFAULT_PROD_API_URL,
+    }
+
+
+def get_api_base_url(env_name: str | None = None) -> str:
+    """Resolve the active Spare Setu backend API base URL."""
+    urls = get_env_urls()
+    if env_name is not None:
+        normalized = ENV_ALIASES.get(env_name.strip().lower(), "development")
+        return urls[normalized]
+
+    explicit = (os.environ.get("DATABRIDGE_API_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    return urls[get_active_env()]
+
+
+load_env_file()
+DEFAULT_API_BASE_URL = get_api_base_url()
 
 PREVIEW_ROW_LIMIT = 100
 HEADER_SCAN_LIMIT = 30

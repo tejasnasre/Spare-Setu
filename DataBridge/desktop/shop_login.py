@@ -16,7 +16,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from config.settings import DEFAULT_API_BASE_URL
+from config.settings import (
+    DEFAULT_API_BASE_URL,
+    get_active_env,
+    get_api_base_url,
+    get_env_urls,
+)
 from desktop.icons import make_svg_icon, make_svg_pixmap
 from desktop.theme import apply_card_shadow
 from services.api_client import ApiError
@@ -102,13 +107,37 @@ class ShopLoginWidget(QWidget):
         auth_layout.setContentsMargins(0, 0, 0, 0)
         auth_layout.setSpacing(12)
 
-        # Server base URL row
+        # Environment selector + Server base URL rows
+        env_urls = get_env_urls()
+        current_base = (self._auth.base_url or DEFAULT_API_BASE_URL).strip().rstrip("/")
+
+        env_row = QHBoxLayout()
+        env_lbl = QLabel("Env:")
+        env_lbl.setObjectName("MutedText")
+        env_lbl.setFixedWidth(55)
+        self.env_combo = QComboBox()
+        self.env_combo.addItem("Development (Local)", "development")
+        self.env_combo.addItem("Production (Hosted)", "production")
+        if current_base == env_urls["production"]:
+            initial_env = "production"
+        elif current_base == env_urls["development"]:
+            initial_env = "development"
+        else:
+            initial_env = get_active_env()
+        idx = self.env_combo.findData(initial_env)
+        if idx >= 0:
+            self.env_combo.setCurrentIndex(idx)
+        self.env_combo.currentIndexChanged.connect(self._on_env_changed)
+        env_row.addWidget(env_lbl)
+        env_row.addWidget(self.env_combo, 1)
+        auth_layout.addLayout(env_row)
+
         url_row = QHBoxLayout()
         url_lbl = QLabel("Server:")
         url_lbl.setObjectName("MutedText")
         url_lbl.setFixedWidth(55)
-        self.base_url_edit = QLineEdit(self._auth.base_url or DEFAULT_API_BASE_URL)
-        self.base_url_edit.setPlaceholderText("https://api.sparesetu.in")
+        self.base_url_edit = QLineEdit(current_base)
+        self.base_url_edit.setPlaceholderText("https://spare-setu-703291f54fc9.herokuapp.com")
         url_row.addWidget(url_lbl)
         url_row.addWidget(self.base_url_edit, 1)
         auth_layout.addLayout(url_row)
@@ -301,8 +330,14 @@ class ShopLoginWidget(QWidget):
         self.info_banner.setText(msg)
         self.info_banner.setVisible(True)
 
+    def _on_env_changed(self) -> None:
+        env_key = str(self.env_combo.currentData() or "development")
+        target_url = get_api_base_url(env_key)
+        self.base_url_edit.setText(target_url)
+        self._auth.base_url = target_url
+
     def _apply_server_url(self) -> None:
-        url = self.base_url_edit.text().strip() or DEFAULT_API_BASE_URL
+        url = self.base_url_edit.text().strip().rstrip("/") or get_api_base_url()
         self._auth.base_url = url
 
     def _on_send_phone_otp(self) -> None:
