@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+/*
+ * Amber Minimal design tokens — mirrored 1:1 from app/src/theme/colors.ts & tokens.ts.
+ * Flat surface architecture: 1px borders and clean contrast, zero drop shadows.
+ */
+:root,
+[data-theme="light"] {
+  --bg: #ffffff;
+  --fg: #262626;
+  --surface: #ffffff;
+  --surface-fg: #262626;
+  --default: #f9fafb;
+  --default-fg: #262626;
+  --muted: #6b7280;
+  --accent: #f59e0a;
+  --accent-hover: #d97706;
+  --accent-fg: #000000;
+  --accent-soft: #fef3c7;
+  --field-bg: #e5e7eb;
+  --field-fg: #262626;
+  --success: #2dc08e;
+  --success-fg: #002d18;
+  --success-soft: #ecfdf5;
+  --warning: #dbb155;
+  --warning-fg: #402900;
+  --warning-soft: #fef9c3;
+  --danger: #ef4445;
+  --danger-fg: #ffffff;
+  --danger-soft: #fee2e2;
+  --border: #e5e7eb;
+  --divider: #e5e7eb;
+  --navy: #0f2b52;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #171717;
+  --fg: #e5e5e5;
+  --surface: #262626;
+  --surface-fg: #e5e5e5;
+  --default: #1f1f1f;
+  --default-fg: #e5e5e5;
+  --muted: #a3a3a3;
+  --accent: #f59e0a;
+  --accent-hover: #fbbf24;
+  --accent-fg: #000000;
+  --accent-soft: rgba(245, 158, 10, 0.14);
+  --field-bg: #404040;
+  --field-fg: #e5e5e5;
+  --success: #00b67f;
+  --success-fg: #eaf0ed;
+  --success-soft: rgba(0, 182, 127, 0.14);
+  --warning: #d0a92d;
+  --warning-fg: #1d1500;
+  --warning-soft: rgba(208, 169, 45, 0.14);
+  --danger: #ef4445;
+  --danger-fg: #ffffff;
+  --danger-soft: rgba(239, 68, 69, 0.16);
+  --border: #404040;
+  --divider: #404040;
+  --navy: #93c5fd;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-surface: var(--surface);
+  --color-default: var(--default);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-border: var(--border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Focus rings matching Amber Minimal accent */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
