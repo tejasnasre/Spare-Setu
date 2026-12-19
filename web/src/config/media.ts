@@ -58,35 +58,48 @@ export const APP_FEATURE_SLIDES: AppFeatureSlide[] = [
 
 export const DATABRIDGE_SCREENSHOTS: DataBridgeScreenshot[] = [
   {
-    id: "db-import",
-    title: "Workbook & Header Detection",
+    id: "db-workspace",
+    title: "1. Connected Shop Workspace & Live Sync Log",
     caption:
-      "Opens .xlsx and .xlsm spreadsheets, detects sheets and header rows, and previews sample rows without modifying the original file.",
-    imageSrc: "/screenshots/databridge-1.svg",
-    imageAlt: "DataBridge workbook picker and shop login screen",
+      "Connects directly to your verified Spare Setu shop account, tracks every workbook load and cloud sync event, and keeps local SQLite mappings synced.",
+    imageSrc: "/screenshots/db-1-workspace.jpg",
+    imageAlt:
+      "DataBridge inventory sync workspace showing connected shop and cloud activity log",
   },
   {
-    id: "db-mapping",
-    title: "Intelligent Column Mapping",
+    id: "db-sheet-preview",
+    title: "2. Reads Messy & Ambiguous Excel Sheets Read-Only",
     caption:
-      "Suggests mappings from arbitrary headers like 'Item Description', 'Closing Qty', or 'Rate' to standard inventory fields.",
-    imageSrc: "/screenshots/databridge-2.svg",
-    imageAlt: "DataBridge intelligent Excel column mapping screen",
+      "Inspects real shop spreadsheets with irregular headers like DESCRIPTION, STOCK, PRICE (COL C), UNNAMED COLUMN (COL E), and BARCODE without changing your source file.",
+    imageSrc: "/screenshots/db-2-sheet-preview.png",
+    imageAlt:
+      "DataBridge raw Excel sheet preview with 23 scanned rows and ambiguous headers",
   },
   {
-    id: "db-matching",
-    title: "SQLite Identity & Auto Product IDs",
+    id: "db-column-mapping",
+    title: "3. Map Any Column Without Hassle",
     caption:
-      "Generates stable INV-000001 IDs when sheets have no SKU column and matches products across reordered rows to prevent duplicates.",
-    imageSrc: "/screenshots/databridge-3.svg",
-    imageAlt: "DataBridge automatic internal product ID and duplicate matching screen",
+      "Auto-matches Excel headers to standard inventory fields (Product Name, Quantity, Selling Price, Brand) with live sample values and saves your mapping in SQLite.",
+    imageSrc: "/screenshots/db-3-column-mapping.jpg",
+    imageAlt:
+      "DataBridge column mapping screen showing required and optional fields with live sample values",
   },
   {
-    id: "db-preview",
-    title: "Normalized Preview & Safe Write-Back",
+    id: "db-realtime-edit",
+    title: "4. Excel Edits Detected & Queued Instantly",
     caption:
-      "Shows Valid/Warning/Error status before syncing in Stock Reconciliation mode, with optional macro-safe backup write-back.",
-    imageSrc: "/screenshots/databridge-4.svg",
-    imageAlt: "DataBridge normalized inventory preview and sync screen",
+      "Add or edit a row in Excel (like Row 25 'new product') and DataBridge detects it immediately as a new cloud listing (POST /v1/inventory) ready to publish.",
+    imageSrc: "/screenshots/db-4-realtime-new-row.jpg",
+    imageAlt:
+      "Microsoft Excel edit on row 25 reflected immediately in DataBridge product matching",
+  },
+  {
+    id: "db-cloud-sync",
+    title: "5. Real-Time Inventory Sync & Cloud-Linked IDs",
+    caption:
+      "Existing items stay linked via stable internal IDs (part-000006..part-000022) and sync quantity or price updates live to the Spare Setu app via PATCH /v1/inventory and POST /confirm.",
+    imageSrc: "/screenshots/db-5-cloud-sync.jpg",
+    imageAlt:
+      "DataBridge full cloud-linked inventory table showing POST confirm and PATCH inventory sync actions",
   },
 ];
