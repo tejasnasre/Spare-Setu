@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, emailOTP, organization, phoneNumber } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
@@ -8,7 +9,7 @@ import * as schema from "../db/schema";
 import { env } from "../config/env";
 import { escapeHtml, layout, queueEmail } from "./email";
 import { INDIAN_MOBILE_RE, isVerifiedIdentity, phoneToPlaceholderEmail } from "./identity";
-import { queueSms } from "./sms";
+import { sendSms } from "./sms";
 import { businessAc, businessRoles, platformAc, platformRoles } from "./permissions";
 import { audit } from "./audit";
 
@@ -58,7 +59,10 @@ export const auth = betterAuth({
   },
 
   emailVerification: {
-    sendOnSignUp: true,
+    // The app verifies a new email with a 6-digit code (emailOTP plugin) right
+    // after sign-up, so it sends no verification link. The link email is still
+    // available on demand via POST /send-verification-email.
+    sendOnSignUp: false,
     autoSignInAfterVerification: true,
     expiresIn: 60 * 60 * 24,
     sendVerificationEmail: async ({ user, url }) => {
@@ -96,6 +100,9 @@ export const auth = betterAuth({
       "/send-verification-email": { window: 60 * 5, max: 3 },
       "/email-otp/send-verification-otp": { window: 60 * 10, max: 5 },
       "/sign-in/email-otp": { window: 60, max: 10 },
+      "/email-otp/verify-email": { window: 60, max: 10 },
+      "/email-otp/request-password-reset": { window: 60 * 10, max: 3 },
+      "/email-otp/reset-password": { window: 60, max: 10 },
       "/phone-number/send-otp": { window: 60 * 10, max: 5 },
       "/phone-number/verify": { window: 60, max: 10 },
       "/organization/invite-member": { window: 60, max: 10 },
@@ -166,11 +173,21 @@ export const auth = betterAuth({
       allowedAttempts: 3,
       phoneNumberValidator: async (value) => INDIAN_MOBILE_RE.test(value),
       sendOTP: async ({ phoneNumber: to, code }) => {
-        queueSms({
-          to,
-          text: `Your Spare Setu code is ${code}. Use it to sign in or create your account. It expires in 10 minutes.`,
-          tag: "auth-otp",
-        });
+        // Await delivery: when Brevo rejects the SMS (e.g. SMS credits/plan
+        // missing) the endpoint must fail so the app can tell the user instead
+        // of advancing to a code screen that will never arrive.
+        try {
+          await sendSms({
+            to,
+            text: `Your Spare Setu code is ${code}. Use it to sign in or create your account. It expires in 10 minutes.`,
+            tag: "auth-otp",
+          });
+        } catch {
+          throw new APIError("SERVICE_UNAVAILABLE", {
+            code: "SMS_SEND_FAILED",
+            message: "Couldn't send the SMS code. Try again later or sign in with email.",
+          });
+        }
       },
       signUpOnVerification: {
         getTempEmail: (value) => phoneToPlaceholderEmail(value),
