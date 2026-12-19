@@ -166,6 +166,8 @@ Local emails (verification, reset, invites, order alerts) are delivered to **Mai
 bun run prod:check      # validates .env.prod (https BETTER_AUTH_URL, secret length, Brevo/ImageKit keys) — no DB access
 bun run prod:migrate    # all drizzle/ migrations on Supabase (pg_trgm, vector, schema)
 bun run prod:seed       # reference data only: Nagpur areas, categories, brands, starter catalog (idempotent, never demo users)
+SEED_DEMO_PASSWORD='…' bun run prod:seed:demo  # reference data + demo accounts, businesses, inventory, photos (same set as dev)
+bun run prod:embed      # backfill embeddings so seeded listings show up in semantic/photo search
 bun run start           # NODE_ENV=production, loads only .env.prod
 bun run prod:make-admin you@company.com admin
 ```
