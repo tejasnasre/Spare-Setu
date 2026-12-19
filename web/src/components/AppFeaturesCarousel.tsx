@@ -55,7 +55,7 @@ export function AppFeaturesCarousel() {
         </div>
 
         <div className="mt-10 grid items-center gap-10 lg:grid-cols-12">
-          {/* Left: Auto-scrolling app screenshot carousel */}
+          {/* Left: Auto-scrolling app screenshot carousel with fade reveal */}
           <div className="flex flex-col items-center lg:col-span-5">
             <div className="w-full max-w-[320px] rounded-[24px] border border-[var(--border)] bg-[var(--default)] p-3">
               <div className="relative aspect-[1/2] w-full overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]">
@@ -65,7 +65,7 @@ export function AppFeaturesCarousel() {
                   alt={active.imageAlt}
                   fill
                   sizes="320px"
-                  className="object-contain"
+                  className="animate-feature-reveal object-contain"
                 />
               </div>
 
@@ -120,41 +120,23 @@ export function AppFeaturesCarousel() {
             </div>
           </div>
 
-          {/* Right: One bold statement per image */}
-          <div className="space-y-3 lg:col-span-7">
-            {APP_FEATURE_SLIDES.map((slide, i) => {
-              const selected = i === index;
-              return (
-                <button
-                  key={slide.id}
-                  type="button"
-                  onClick={() => setIndex(i)}
-                  aria-current={selected ? "true" : undefined}
-                  className={`flex w-full items-center justify-between gap-4 rounded-[14px] border p-5 text-left transition-colors ${
-                    selected
-                      ? "border-[var(--accent)] bg-[var(--default)]"
-                      : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--default)]/60"
-                  }`}
-                >
-                  <span
-                    className={`text-base font-bold leading-6 sm:text-lg ${
-                      selected ? "text-[var(--fg)]" : "text-[var(--muted)]"
-                    }`}
-                  >
-                    {slide.headline}
-                  </span>
-                  <span
-                    className={`shrink-0 rounded-[8px] border px-2.5 py-1 text-xs font-semibold ${
-                      selected
-                        ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                        : "border-[var(--border)] bg-[var(--default)] text-[var(--muted)]"
-                    }`}
-                  >
-                    {i + 1} / {total}
-                  </span>
-                </button>
-              );
-            })}
+          {/* Right: One bold feature revealed and faded one-by-one in sync with image */}
+          <div className="lg:col-span-7">
+            <div className="rounded-[14px] border border-[var(--border)] bg-[var(--default)] p-6 sm:p-10">
+              <div
+                key={active.id}
+                aria-live="polite"
+                className="animate-feature-reveal space-y-5"
+              >
+                <span className="inline-flex items-center rounded-[8px] border border-[var(--accent)] bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-[var(--accent-fg)]">
+                  {index + 1} / {total}
+                </span>
+
+                <p className="text-2xl font-bold leading-[1.28] tracking-[-0.02em] text-[var(--fg)] sm:text-3xl">
+                  {active.headline}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>

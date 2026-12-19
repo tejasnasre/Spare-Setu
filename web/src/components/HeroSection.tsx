@@ -93,19 +93,17 @@ export function HeroSection() {
             </div>
           </div>
 
-          {/* Card 2: App logo thumbnail + App download */}
+          {/* Card 2: App banner thumbnail + App download */}
           <div className="flex flex-col justify-between overflow-hidden rounded-[14px] border border-white/15 bg-[#171717]/92 text-[#f5f5f5]">
             <div>
-              <div className="relative flex aspect-video w-full items-center justify-center border-b border-white/10 bg-[#262626]">
-                <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-[22px] border border-white/20 bg-white">
-                  <Image
-                    src="/logo.jpg"
-                    alt="Spare Setu Android app icon"
-                    width={96}
-                    height={96}
-                    className="h-full w-full object-cover"
-                  />
-                </span>
+              <div className="relative aspect-video w-full overflow-hidden border-b border-white/10 bg-white">
+                <Image
+                  src="/app-thumb.jpg"
+                  alt="Sparesetu — Get the Right Spare. Reduce Downtime."
+                  fill
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                  className="object-contain p-2"
+                />
               </div>
 
               <div className="p-5 pb-0">
