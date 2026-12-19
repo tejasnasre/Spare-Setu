@@ -26,7 +26,7 @@
 | **Problem** | A production line stops for one small part — a bearing, sensor, belt or valve. The same part often exists nearby, unused. Nobody can find it fast enough, so the line waits days. |
 | **Our solution** | A location-aware spare-parts network for industrial areas (starting with MIDC, Nagpur). A buyer posts one urgent request — by text, photo, or a Hindi/Marathi voice note — and the *five best-matched nearby suppliers* are alerted within seconds. Quotes come back with price, ETA and condition; the buyer accepts, pays, and tracks delivery to the gate. |
 | **Why it's different** | Built for *imperfect real-world data* (paper registers, Excel, "6205 2RS" written three different ways) and for *speed over listings*: we alert suppliers by category/brand/distance even if they never listed the part, widen the search in timed waves until someone replies, and verify substitutes by exact bearing dimensions — never by guessing. |
-| **Status** | Working end-to-end product, not a slide deck: mobile app (English / Hindi / Marathi) + Bun/Elysia API + Postgres, with AI snap-and-speak requests, smart-match routing, a substitute finder, live rider tracking, online/offline payments, KYB trust checks, and stock recommendations. |
+| **Status** | Working end-to-end product, not a slide deck: mobile app (English / Hindi / Marathi) + Bun/Elysia API + Postgres, with **on-device AI in the app** (PP-OCRv6 OCR, Whisper voice search, barcode/QR scanning), server-side Gemini AI snap-and-speak requests, smart-match routing, a substitute finder, live rider tracking, online/offline payments, KYB trust checks, and stock recommendations. |
 
 ---
 
@@ -113,12 +113,24 @@ Full audited checklist: [`FEATURE-CHECKLIST.md`](FEATURE-CHECKLIST.md). Highligh
 - Rider booking + live tracking, GST invoice, offline/online payment status
 - **Stock recommendations** — "which spares should I keep?" scored from nearby unmet demand + own sales history + stock gaps, each with reasons and one-tap add/restock
 
-### 🤖 AI, used where it's safe
-- **Snap & Speak** request drafting (Gemini multimodal, server-side key only, fixed JSON schema, 503 → manual-form fallback)
-- **Register/OCR parsing** into stock rows (with local heuristic fallback)
-- **Substitute explanations** — AI explains rule-verified facts only; it cannot invent dimensions or give a safety verdict
-- On-device barcode/QR scanning and PP-OCRv6 text recognition; voice search
-- Embeddings support semantic/photo search; keyword search still works without keys
+### 📱🤖 The app + AI — on-device models first, Gemini where it helps
+
+**About the app:** the mobile app (Expo SDK 58 / React Native / Expo Router, in English, Hindi and Marathi) is the main product surface — one app serves both sides. Buyers browse/search stock, post requests, compare quotes, order and message; suppliers manage inventory, quote incoming requests, book riders and view recommendations. It is designed for the shop floor: big touch targets, camera/photo/voice-first input (no typing a part number with greasy fingers), push notifications, and graceful fallbacks when AI or the network is unavailable. Because it uses native modules (VisionCamera, ExecuTorch inference, audio, push), it needs a development build — Expo Go cannot run it.
+
+**AI built into the app — on-device models (ExecuTorch via `react-native-executorch`):**
+
+- **On-device OCR — PP-OCRv6 Small (Paddle)** (`app/src/app/ocr.tsx`): photograph a part number, nameplate, delivery note or register page and read the text right on the phone — with confidence scores, copy/search actions, or conversion into inventory drafts. The model downloads once (progress shown, then cached); after that, OCR runs offline and the photo is not uploaded just to be read. Photos are downscaled to a 1600 px longest edge first, so low/mid-range Android phones stay within memory.
+- **On-device voice search — Whisper + FSMN-VAD** (`app/src/app/voice-search.tsx`): speak a search in English, Hindi or Marathi (following the app locale). FSMN voice-activity detection decides when you start/stop speaking, Whisper transcribes on-device (16 kHz pipeline: resampling, silence rejection and transcript cleaning in `app/src/lib/voice-search.ts`), and the transcript opens the normal text/semantic search. Your voice is transcribed on the device and never uploaded as audio.
+- **On-device barcode/QR scanning — VisionCamera v5 + MLKit** (`app/src/app/scan.tsx`): scan any part-label format on-device — a decoded part code goes straight to search, a product QR deep-link opens that listing, and in inventory mode codes can be batch-scanned into editable stock drafts. Torch support included, with OCR/typing as the fallback when a label has no readable code.
+
+**Server-side AI — Google Gemini (key stays on the backend; the app never holds it):**
+
+- **Snap & Speak request drafting** — photo of a part/box and/or a Hindi/Marathi/English voice note → structured, editable draft (part type, brand, part number, size, qty, urgency) with transcript, uncertain fields flagged, and a follow-up question; fixed JSON schema, 503/unavailable → the manual form stays ready.
+- **Register/inventory parsing** — on-device OCR lines are sent to Gemini (`POST /v1/ai/inventory-parse`) to extract stock rows (title, part number, brand, quantity, price in paise); if that call fails, the app's local heuristic parser (`linesToDrafts` in `app/src/lib/inventory-parse.ts`) produces the drafts instead.
+- **Semantic & photo search embeddings** — Gemini Embedding 2 (768-dim) embeds listing text *and* photos into one vector space stored in Postgres (`pgvector`), so text can match photos and a photo of a broken part can find similar listings (`/photo-search`). Without keys, keyword/`pg_trgm` search still works and photo search degrades to text search.
+- **Substitute explanations only** — Gemini explains, in plain language, a compatibility result that deterministic bearing rules already verified (`POST /v1/substitutes/explain`). It cannot invent dimensions, give a safety verdict, or bypass technician approval.
+
+> **How we split the AI:** on-device where the job is private, repetitive and must work offline (reading text, listening, scanning labels); Gemini where the input is messy language/multimodal data (a spoken request, a handwritten register, a photo with no label); and plain rules where safety matters (bearing dimensions). Every AI path has a non-AI fallback.
 
 ### 🛡️ Trust, built like Indian B2B needs it
 - **KYB for every business**: GSTIN checksum + uniqueness, PAN derived from GSTIN, Udyam validation, human verification queue with documents
@@ -145,7 +157,7 @@ Full audited checklist: [`FEATURE-CHECKLIST.md`](FEATURE-CHECKLIST.md). Highligh
 3. **Phone B (dealer):** push notification → incoming inbox → open request → send a quote. For the substitute twist, quote an equivalent (e.g. `6205-ZZ` when `6205-2RS` was asked) and mark it as an alternative.
 4. **Phone A:** quote arrives → see the **Substitute Finder comparison card** (25×52×15 mm, seal caveat) and the "technician approval required" block → approve as maintenance → accept.
 5. **Either phone:** order detail — GST breakup, handover code, **Book rider** → open the rider tracking link in a browser → move → live distance updates. Mark delivered with the code.
-6. **Supplier phone:** *My stock* → scan a register page / import CSV → item live; open *Recommendations* to see demand-based stock suggestions.
+6. **Supplier phone:** *My stock* → photograph a register page (read on-device by PP-OCRv6, then turned into editable rows) / scan label barcodes / import CSV → item live; open *Recommendations* to see demand-based stock suggestions. Bonus: use **voice search** (on-device Whisper) to find a part by speaking in Hindi/Marathi.
 
 ---
 
@@ -166,7 +178,7 @@ flowchart LR
     subgraph Client["Mobile app (Expo / RN)"]
         A["Buyer app"] 
         B["Supplier app"]
-        C["Camera · OCR · Voice · Push"]
+        C["Camera · on-device OCR/Whisper/barcode · Push"]
     end
     subgraph API["Backend — Bun + Elysia :3000"]
         D["Auth + RBAC<br/>Better Auth · KYB"]
@@ -202,12 +214,12 @@ flowchart LR
 
 | Layer | Choice | Why |
 |---|---|---|
-| Mobile | Expo SDK 58 · React Native · Expo Router · React Query · MMKV · Reanimated | One codebase, phone-first (shop floor), native camera/OCR/voice needs a dev build |
+| Mobile | Expo SDK 58 · React Native · Expo Router · React Query · MMKV · Reanimated · VisionCamera | One codebase, phone-first (shop floor); native camera/OCR/voice runs on-device via ExecuTorch + MLKit barcode scanning, so the app needs a dev build |
 | Backend | Bun · Elysia (typed, schema-validated routes) | Fast cold start, end-to-end type safety |
 | Data | Supabase Postgres via `Bun.sql` + Drizzle, `pg_trgm` + `pgvector` | Real transactions (`FOR UPDATE`) for stock/orders; trigram fuzzy part-number matching; embeddings for semantic search |
 | Auth | Better Auth (email/mobile OTP, organizations, admin) | Business RBAC + platform staff roles, enforced server-side |
 | Media | ImageKit signed direct uploads, private docs via expiring URLs | Photos/voice/KYB docs without exposing storage keys |
-| AI | Google Gemini (server-side only) | Multimodal draft/parsing/explanations; app never holds a key; every AI path has a non-AI fallback |
+| AI | On-device: ExecuTorch (PP-OCRv6 OCR, Whisper + FSMN-VAD voice) · MLKit barcode · Server: Google Gemini | On-device models read/scan/listen offline and privately (downloaded once, then cached); Gemini handles multimodal drafting, inventory parsing, embeddings and explanations — the app never holds the Gemini key, and every AI path has a non-AI fallback |
 | Payments/Delivery | Razorpay (env-gated) · tokenised browser tracking pages | UPI/cards/banking when configured; riders need no app install |
 | Infra | Heroku (container), GitHub Actions CI → deploy on green `main` | Live: <https://spare-setu-703291f54fc9.herokuapp.com/health> |
 
