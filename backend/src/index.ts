@@ -18,7 +18,6 @@ import { adminModule } from "./modules/admin";
 import { browseModule } from "./modules/browse";
 import { aiModule } from "./modules/ai";
 import { substitutesModule } from "./modules/substitutes";
-import { landingModule } from "./modules/landing";
 import { startJobs } from "./jobs/sweeper";
 import { client } from "./db";
 import { log } from "./lib/logger";
@@ -69,8 +68,7 @@ export const app = new Elysia({ serve: { maxRequestBodySize: 6 * 1024 * 1024 } }
   .use(meModule)
   .use(adminModule)
   .use(aiModule)
-  .use(substitutesModule)
-  .use(landingModule);
+  .use(substitutesModule);
 
 if (import.meta.main) {
   await connectRedis();
