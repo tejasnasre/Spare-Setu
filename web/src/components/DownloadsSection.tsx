@@ -1,22 +1,18 @@
 "use client";
 
-import { Check, Download, Monitor, Smartphone } from "lucide-react";
-import { useState } from "react";
-import {
-  isConfiguredUrl,
-  SITE_LINKS,
-  type DownloadConfig,
-} from "@/config/links";
+import { Check, Monitor, Smartphone } from "lucide-react";
+import { DownloadAction } from "@/components/DownloadAction";
+import { SITE_LINKS, type DownloadConfig } from "@/config/links";
 
 function DownloadSpec({
   config,
+  configKey,
   kind,
 }: {
   config: DownloadConfig;
+  configKey: string;
   kind: "app" | "databridge";
 }) {
-  const [showNote, setShowNote] = useState(false);
-  const configured = isConfiguredUrl(config.url);
   const Icon = kind === "app" ? Smartphone : Monitor;
 
   return (
@@ -49,54 +45,7 @@ function DownloadSpec({
       </ul>
 
       <div className="mt-4">
-        {configured ? (
-          <a
-            href={config.url}
-            download={config.url.startsWith("/") ? config.fileName : undefined}
-            target={config.url.startsWith("http") ? "_blank" : undefined}
-            rel={
-              config.url.startsWith("http") ? "noopener noreferrer" : undefined
-            }
-            className="ts-button w-full"
-          >
-            <Download size={16} />
-            {config.label}
-          </a>
-        ) : (
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowNote((v) => !v)}
-              className="ts-button w-full"
-            >
-              <Download size={16} />
-              {config.label}
-            </button>
-            {showNote ? (
-              <p className="mt-2.5 rounded-[8px] border border-[var(--border)] bg-[var(--default)] p-3 text-xs leading-5 text-[var(--muted)]">
-                Set{" "}
-                <code className="font-mono text-[var(--fg)]">
-                  {kind === "app"
-                    ? "SITE_LINKS.appDownload.url"
-                    : "SITE_LINKS.dataBridgeDownload.url"}
-                </code>{" "}
-                in{" "}
-                <code className="font-mono text-[var(--fg)]">
-                  web/src/config/links.ts
-                </code>{" "}
-                or place{" "}
-                <code className="font-mono text-[var(--fg)]">
-                  {config.fileName}
-                </code>{" "}
-                in{" "}
-                <code className="font-mono text-[var(--fg)]">
-                  web/public/downloads/
-                </code>
-                .
-              </p>
-            ) : null}
-          </div>
-        )}
+        <DownloadAction config={config} configKey={configKey} />
       </div>
     </div>
   );
@@ -132,8 +81,16 @@ export function DownloadsSection() {
       </div>
 
       <div className="work space-y-4">
-        <DownloadSpec config={SITE_LINKS.appDownload} kind="app" />
-        <DownloadSpec config={SITE_LINKS.dataBridgeDownload} kind="databridge" />
+        <DownloadSpec
+          config={SITE_LINKS.appDownload}
+          configKey="SITE_LINKS.appDownload.url"
+          kind="app"
+        />
+        <DownloadSpec
+          config={SITE_LINKS.dataBridgeDownload}
+          configKey="SITE_LINKS.dataBridgeDownload.url"
+          kind="databridge"
+        />
       </div>
     </section>
   );

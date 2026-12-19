@@ -13,9 +13,21 @@ const ROUTES = [
   { label: "Demo Video", href: SITE_LINKS.demoVideoAnchor },
 ] as const;
 
-export function Navbar() {
+export function Navbar({ overPhoto = false }: { overPhoto?: boolean }) {
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
+
+  const brandColor = overPhoto ? "text-white" : "text-[var(--fg)]";
+  const subColor = overPhoto ? "text-white/75" : "text-[var(--muted)]";
+  const linkColor = overPhoto
+    ? "text-white/85 hover:text-white"
+    : "text-[var(--muted)] hover:text-[var(--fg)]";
+  const keepLinkColor = overPhoto
+    ? "text-white underline decoration-[var(--accent)] decoration-2 underline-offset-4 hover:text-[#fbbf24]"
+    : "text-[var(--fg)] underline decoration-[var(--accent)] decoration-2 underline-offset-4 hover:text-[var(--accent-hover)]";
+  const controlSurface = overPhoto
+    ? "border-white/25 bg-[#171717]/80 text-white hover:bg-[#262626]"
+    : "border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] hover:bg-[var(--default)]";
 
   return (
     <nav
@@ -27,9 +39,9 @@ export function Navbar() {
         href="#top"
         rel="home"
         data-ts-home=""
-        className="flex items-center gap-3 text-[var(--fg)] no-underline"
+        className={`flex items-center gap-3 no-underline ${brandColor}`}
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-[var(--border)] bg-white">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-white/25 bg-white">
           <Image
             src="/logo.jpg"
             alt="Spare Setu logo"
@@ -43,7 +55,7 @@ export function Navbar() {
           <span className="text-xl font-bold tracking-[-0.025em] sm:text-2xl">
             Spare Setu
           </span>
-          <span className="text-xs font-medium text-[var(--muted)]">सेतु</span>
+          <span className={`text-xs font-medium ${subColor}`}>सेतु</span>
         </span>
       </a>
 
@@ -52,7 +64,7 @@ export function Navbar() {
           <a
             key={item.href}
             href={item.href}
-            className="text-[15px] font-medium text-[var(--muted)] underline-offset-4 transition-colors hover:text-[var(--fg)] hover:underline"
+            className={`text-[15px] font-medium underline-offset-4 transition-colors hover:underline ${linkColor}`}
           >
             {item.label}
           </a>
@@ -60,7 +72,7 @@ export function Navbar() {
         <a
           href={SITE_LINKS.downloadsAnchor}
           data-ts-keep=""
-          className="text-[15px] font-semibold text-[var(--fg)] underline decoration-[var(--accent)] decoration-2 underline-offset-4 transition-colors hover:text-[var(--accent-hover)]"
+          className={`text-[15px] font-semibold transition-colors ${keepLinkColor}`}
         >
           App & .exe Downloads
         </a>
@@ -70,7 +82,7 @@ export function Navbar() {
           aria-label={
             theme === "light" ? "Switch to dark theme" : "Switch to light theme"
           }
-          className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] transition-colors hover:bg-[var(--default)]"
+          className={`flex h-9 w-9 items-center justify-center rounded-[10px] border transition-colors ${controlSurface}`}
         >
           {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
         </button>
@@ -83,7 +95,7 @@ export function Navbar() {
           aria-label={
             theme === "light" ? "Switch to dark theme" : "Switch to light theme"
           }
-          className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)]"
+          className={`flex h-10 w-10 items-center justify-center rounded-[10px] border ${controlSurface}`}
         >
           {theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
         </button>
@@ -92,7 +104,7 @@ export function Navbar() {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label="Menu"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--fg)]"
+          className={`inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border px-3 text-sm font-medium ${controlSurface}`}
         >
           <span>Menu</span>
           {open ? <X size={17} /> : <Menu size={17} />}
@@ -100,7 +112,7 @@ export function Navbar() {
       </div>
 
       {open ? (
-        <div className="basis-full rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3 md:hidden">
+        <div className="basis-full rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-3 text-[var(--fg)] md:hidden">
           <div className="flex flex-col gap-1">
             {ROUTES.map((item) => (
               <a
