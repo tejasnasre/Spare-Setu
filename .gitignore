@@ -21,3 +21,5 @@ __pycache__/
 .pytest_cache/
 DataBridge/data/
 DataBridge/logs/
+DataBridge/build/
+DataBridge/installer_out/

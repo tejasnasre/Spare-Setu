@@ -17,10 +17,10 @@ from PySide6.QtWidgets import (
 from config.settings import (
     APP_NAME,
     APP_VERSION,
-    BASE_DIR,
     HEADER_SCAN_LIMIT,
     LOG_DIR,
     PREVIEW_ROW_LIMIT,
+    SAMPLES_DIR,
     get_active_env,
     get_api_base_url,
 )
@@ -179,8 +179,12 @@ class SettingsWidget(QWidget):
         self.toast_requested.emit(f"Opened {LOG_DIR}")
 
     def _open_samples_folder(self) -> None:
-        samples_dir = BASE_DIR / "samples"
-        samples_dir.mkdir(exist_ok=True)
+        samples_dir = SAMPLES_DIR
+        if not samples_dir.exists():
+            try:
+                samples_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(samples_dir)))
         self.toast_requested.emit(f"Opened {samples_dir}")
 

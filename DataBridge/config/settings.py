@@ -6,14 +6,36 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import sys
 
 APP_NAME = "DataBridge"
 APP_VERSION = "0.3.0"
+APP_ORG = "SpareSetu"
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
-LOG_DIR = BASE_DIR / "logs"
-ENV_FILE_PATH = BASE_DIR / ".env"
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+_SOURCE_DIR = Path(__file__).resolve().parent.parent
+
+if IS_FROZEN:
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    EXECUTABLE_DIR = Path(sys.executable).resolve().parent
+    _local_appdata = Path(
+        os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
+    )
+    APP_DATA_ROOT = _local_appdata / APP_ORG / APP_NAME
+else:
+    RESOURCE_DIR = _SOURCE_DIR
+    EXECUTABLE_DIR = _SOURCE_DIR
+    APP_DATA_ROOT = _SOURCE_DIR
+
+BASE_DIR = RESOURCE_DIR
+SAMPLES_DIR = RESOURCE_DIR / "samples"
+DATA_DIR = APP_DATA_ROOT / "data"
+LOG_DIR = APP_DATA_ROOT / "logs"
+ENV_FILE_PATH = (
+    EXECUTABLE_DIR / ".env"
+    if (EXECUTABLE_DIR / ".env").exists()
+    else (APP_DATA_ROOT / ".env" if IS_FROZEN and (APP_DATA_ROOT / ".env").exists() else RESOURCE_DIR / ".env")
+)
 
 DEFAULT_DEV_API_URL = "http://localhost:3000"
 DEFAULT_PROD_API_URL = "https://spare-setu-703291f54fc9.herokuapp.com"
@@ -56,8 +78,9 @@ def load_env_file(env_path: Path | None = None, *, override: bool = False) -> di
 
 def get_active_env() -> str:
     """Return normalized active environment ('development' or 'production')."""
-    raw = (os.environ.get("DATABRIDGE_ENV") or "development").strip().lower()
-    return ENV_ALIASES.get(raw, "development")
+    default_env = "production" if IS_FROZEN else "development"
+    raw = (os.environ.get("DATABRIDGE_ENV") or default_env).strip().lower()
+    return ENV_ALIASES.get(raw, default_env)
 
 
 def get_env_urls() -> dict[str, str]:
@@ -83,7 +106,18 @@ def get_api_base_url(env_name: str | None = None) -> str:
     return urls[get_active_env()]
 
 
-load_env_file()
+def _load_default_env_files() -> None:
+    """Load .env overrides in precedence order (exe dir -> AppData -> bundled resource)."""
+    candidates: list[Path] = [EXECUTABLE_DIR / ".env"]
+    if IS_FROZEN:
+        candidates.append(APP_DATA_ROOT / ".env")
+    if RESOURCE_DIR != EXECUTABLE_DIR:
+        candidates.append(RESOURCE_DIR / ".env")
+    for candidate in candidates:
+        load_env_file(candidate, override=False)
+
+
+_load_default_env_files()
 DEFAULT_API_BASE_URL = get_api_base_url()
 
 PREVIEW_ROW_LIMIT = 100

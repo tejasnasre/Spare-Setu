@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from config.settings import BASE_DIR, PREVIEW_ROW_LIMIT
+from config.settings import PREVIEW_ROW_LIMIT, SAMPLES_DIR
 from core.data_mapper import STANDARD_FIELDS, suggest_mappings
 from core.excel_reader import ExcelReaderError, list_worksheets, read_sheet_preview
 from database.local_db import LocalDatabase
@@ -888,13 +888,17 @@ class ExcelImportWidget(QWidget):
         self._set_sync_pill("warn", "●  Workbook read error")
 
     def _open_samples_folder(self) -> None:
-        samples_dir = BASE_DIR / "samples"
-        samples_dir.mkdir(exist_ok=True)
+        samples_dir = SAMPLES_DIR
+        if not samples_dir.exists():
+            try:
+                samples_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(samples_dir)))
         self.toast_requested.emit(f"Opened {samples_dir}")
 
     def _on_browse_clicked(self) -> None:
-        start_dir = str(BASE_DIR / "samples") if (BASE_DIR / "samples").exists() else ""
+        start_dir = str(SAMPLES_DIR) if SAMPLES_DIR.exists() else ""
         file_path, _ = QFileDialog.getOpenFileName(
             self,
             "Select Inventory Excel Workbook",
