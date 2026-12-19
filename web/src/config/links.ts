@@ -21,7 +21,7 @@ export const SITE_LINKS = {
   youtubeVideoUrl: "https://youtu.be/wJ1ogS7bBLw?si=owOhJ03pPN76xQNr",
   appDownload: {
     label: "Download Spare Setu App",
-    url: "",
+    url: "https://github.com/tejasnasre/Spare-Setu/releases/download/mobile-app-android/Spare-Setu.apk",
     fileName: "spare-setu-app.apk",
     platform: "Android 10+ (APK) · Expo React Native",
     highlights: [
