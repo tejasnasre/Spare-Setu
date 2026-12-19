@@ -95,25 +95,25 @@ export function DataBridgePhotoGrid() {
                   type="button"
                   onClick={() => setExpanded(shot)}
                   aria-label={`Enlarge ${shot.title}`}
-                  className={`group relative block w-full overflow-hidden border-b border-[var(--border)] bg-white text-left ${
-                    isLastWide ? "aspect-[16/8]" : "aspect-[16/9]"
-                  }`}
+                  className="group block w-full text-left"
                 >
-                  <Image
-                    src={shot.imageSrc}
-                    alt={shot.imageAlt}
-                    fill
-                    sizes={
-                      isLastWide
-                        ? "(max-width: 768px) 100vw, 1152px"
-                        : "(max-width: 768px) 100vw, 576px"
-                    }
-                    className="object-contain transition-transform duration-300 group-hover:scale-[1.01]"
-                  />
-                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-[8px] border border-[#e5e7eb] bg-white/90 px-2.5 py-1 text-xs font-semibold text-[#262626] opacity-90 transition-opacity group-hover:opacity-100">
-                    <Maximize2 size={12} />
-                    Expand
-                  </span>
+                  <div
+                    className={`relative w-full overflow-hidden border-b border-[var(--border)] bg-white ${
+                      isLastWide ? "aspect-[16/8]" : "aspect-[16/9]"
+                    }`}
+                  >
+                    <Image
+                      src={shot.imageSrc}
+                      alt={shot.imageAlt}
+                      width={1600}
+                      height={900}
+                      className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.01]"
+                    />
+                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-[8px] border border-[#e5e7eb] bg-white/95 px-2.5 py-1 text-xs font-semibold text-[#262626]">
+                      <Maximize2 size={12} />
+                      Expand
+                    </span>
+                  </div>
                 </button>
                 <figcaption className="p-5">
                   <h3 className="text-base font-bold text-[var(--fg)]">
@@ -164,9 +164,9 @@ export function DataBridgePhotoGrid() {
               <Image
                 src={expanded.imageSrc}
                 alt={expanded.imageAlt}
-                fill
-                sizes="100vw"
-                className="object-contain"
+                width={1920}
+                height={1080}
+                className="h-full w-full object-contain"
               />
             </div>
           </div>
