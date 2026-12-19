@@ -28,7 +28,8 @@ export const http = new Elysia({ name: "http" })
     const pathname = new URL(request.url).pathname;
     set.headers["x-content-type-options"] = "nosniff";
     set.headers["x-frame-options"] = "DENY";
-    set.headers["referrer-policy"] = "no-referrer";
+    // YouTube iframe embeds on `/` require an origin referrer to avoid Error 153; API routes stay `no-referrer`.
+    set.headers["referrer-policy"] = pathname === "/" ? "strict-origin-when-cross-origin" : "no-referrer";
     set.headers["cross-origin-resource-policy"] = "same-site";
     // Public rider tracking page shares location from the browser; everything else denies geolocation.
     set.headers["permissions-policy"] = pathname.startsWith("/track/") ? "geolocation=(self)" : "camera=(), microphone=(), geolocation=()";
