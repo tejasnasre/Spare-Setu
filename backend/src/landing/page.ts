@@ -51,18 +51,22 @@ export function renderLandingHtml(): string {
         allowfullscreen
       ></iframe>`
     : `<div class="video-placeholder">
-        <div class="video-play-ring" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M8 5.14v14l11-7-11-7z"/>
-          </svg>
+        <img src="/landing/images/hero-factory.jpg" alt="Factory engineer inspecting a stopped conveyor bearing" class="video-ph-bg" />
+        <div class="video-ph-scrim"></div>
+        <div class="video-ph-content">
+          <div class="video-play-ring" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M8 5.14v14l11-7-11-7z"/>
+            </svg>
+          </div>
+          <p class="video-ph-title">YouTube Walkthrough Ready</p>
+          <p class="video-ph-desc">
+            Paste your YouTube link in <code>backend/src/landing/config.ts</code> to play the embedded demo right here.
+          </p>
+          <a class="btn btn-primary" href="${escapeHtml(LANDING_LINKS.youtubeUrl)}" target="_blank" rel="noopener noreferrer">
+            Open Video Link
+          </a>
         </div>
-        <p class="video-ph-title">YouTube Demo Video Ready</p>
-        <p class="video-ph-desc">
-          Set <code>youtubeUrl</code> in <code>backend/src/landing/config.ts</code> to render your live walkthrough video here.
-        </p>
-        <a class="btn btn-secondary" href="${escapeHtml(LANDING_LINKS.youtubeUrl)}" target="_blank" rel="noopener noreferrer">
-          Open Video Link
-        </a>
       </div>`;
 
   return `<!doctype html>
@@ -132,6 +136,7 @@ export function renderLandingHtml(): string {
       --fg: #262626;
       --muted: #6b7280;
       --accent: #f59e0a;
+      --accent-hover: #df8d05;
       --accent-fg: #000000;
       --accent-tint: rgba(245, 158, 10, 0.1);
       --navy: #132a4f;
@@ -153,15 +158,16 @@ export function renderLandingHtml(): string {
       --fg: #e5e5e5;
       --muted: #a3a3a3;
       --accent: #f59e0a;
+      --accent-hover: #fbbf24;
       --accent-fg: #000000;
-      --accent-tint: rgba(245, 158, 10, 0.14);
+      --accent-tint: rgba(245, 158, 10, 0.15);
       --navy: #93c5fd;
       --navy-tint: rgba(147, 197, 253, 0.12);
       --field-bg: #404040;
       --segment: #262626;
       --border: #404040;
       --success: #00b67f;
-      --success-tint: rgba(0, 182, 127, 0.14);
+      --success-tint: rgba(0, 182, 127, 0.15);
       --danger: #ef4445;
       --danger-tint: rgba(239, 68, 69, 0.14);
       --warning: #d0a92d;
@@ -191,9 +197,14 @@ export function renderLandingHtml(): string {
       text-decoration: none;
     }
 
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.88em;
+      font-size: 0.86em;
       background: var(--subtle);
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -202,7 +213,7 @@ export function renderLandingHtml(): string {
 
     .container {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 0 20px;
     }
@@ -268,14 +279,22 @@ export function renderLandingHtml(): string {
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 24px;
+      gap: 22px;
       font-size: 14px;
       font-weight: 500;
       color: var(--muted);
     }
 
-    .nav-links a:hover {
+    .nav-links a {
+      padding: 6px 2px;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
       color: var(--fg);
+      border-bottom-color: var(--accent);
     }
 
     .header-actions {
@@ -331,7 +350,11 @@ export function renderLandingHtml(): string {
       font-weight: 600;
       cursor: pointer;
       border: 1px solid transparent;
-      transition: border-color 0.15s ease, background-color 0.15s ease;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
     }
 
     .btn-primary {
@@ -341,8 +364,8 @@ export function renderLandingHtml(): string {
     }
 
     .btn-primary:hover {
-      background: #e08e05;
-      border-color: #e08e05;
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
     }
 
     .btn-secondary {
@@ -387,22 +410,28 @@ export function renderLandingHtml(): string {
       color: var(--success);
     }
 
-    /* Hero */
+    .badge-danger {
+      background: var(--danger-tint);
+      border-color: rgba(239, 68, 69, 0.35);
+      color: var(--danger);
+    }
+
+    /* SECTION 1: HERO */
     .hero {
-      padding: 56px 0 48px;
+      padding: 48px 0 56px;
       border-bottom: 1px solid var(--border);
     }
 
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-columns: 1.08fr 0.92fr;
       gap: 32px;
       align-items: center;
     }
 
     .hero h1 {
-      font-size: clamp(32px, 4.5vw, 48px);
-      line-height: 1.1;
+      font-size: clamp(32px, 4.3vw, 48px);
+      line-height: 1.08;
       letter-spacing: -0.03em;
       font-weight: 800;
       margin: 16px 0;
@@ -417,7 +446,7 @@ export function renderLandingHtml(): string {
       line-height: 1.6;
       color: var(--muted);
       max-width: 58ch;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
 
     .hero-cta-row {
@@ -427,98 +456,140 @@ export function renderLandingHtml(): string {
       margin-bottom: 24px;
     }
 
-    .hero-meta {
+    /* Interactive Hero Live-Match Bar (Zoho-style interactive teaser) */
+    .hero-sim {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .hero-sim-top {
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
-      font-size: 13px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 600;
       color: var(--muted);
     }
 
-    .hero-meta-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .dot-accent {
-      width: 8px;
-      height: 8px;
-      border-radius: 9999px;
-      background: var(--accent);
-      display: inline-block;
-    }
-
-    .hero-panel {
+    .chip-row {
       display: flex;
-      flex-direction: column;
-      gap: 16px;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .chip-btn {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .chip-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .chip-btn[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .hero-sim-result {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .hero-visual-card {
       background: var(--subtle);
       border: 1px solid var(--border);
       border-radius: 20px;
-      padding: 24px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
-    .hero-logo-banner {
+    .hero-photo-wrap {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      aspect-ratio: 16 / 10;
+      background: var(--surface);
+    }
+
+    .hero-photo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .hero-photo-bar {
       display: flex;
       align-items: center;
-      gap: 16px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--border);
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
     }
 
-    .hero-logo-img {
-      width: 76px;
-      height: 76px;
-      border-radius: 16px;
+    .hero-logo-mini {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       object-fit: cover;
       background: #ffffff;
       flex-shrink: 0;
     }
 
-    .stat-grid {
+    .stat-grid-3 {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
     }
 
     .stat-box {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px;
+      padding: 12px;
     }
 
     .stat-value {
-      font-size: 20px;
+      font-size: 17px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      color: var(--fg);
     }
 
     .stat-label {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
       margin-top: 2px;
-    }
-
-    .flow-strip {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    .flow-arrow {
-      color: var(--accent);
-      font-weight: 700;
+      line-height: 1.3;
     }
 
     /* Sections */
@@ -528,13 +599,13 @@ export function renderLandingHtml(): string {
     }
 
     .section-header {
-      max-width: 680px;
-      margin-bottom: 32px;
+      max-width: 700px;
+      margin-bottom: 28px;
     }
 
     .section-header h2 {
-      font-size: clamp(24px, 3vw, 32px);
-      line-height: 1.2;
+      font-size: clamp(24px, 3vw, 34px);
+      line-height: 1.18;
       letter-spacing: -0.025em;
       font-weight: 700;
       margin: 10px 0 12px;
@@ -563,62 +634,20 @@ export function renderLandingHtml(): string {
       gap: 16px;
     }
 
-    .icon-box {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--subtle);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      color: var(--accent);
-      margin-bottom: 14px;
-    }
-
-    .card h3,
-    .card-subtle h3 {
-      font-size: 18px;
-      font-weight: 600;
-      line-height: 1.3;
-      margin-bottom: 8px;
-    }
-
-    .card p,
-    .card-subtle p {
-      font-size: 14px;
-      color: var(--muted);
-      line-height: 1.55;
-    }
-
-    /* Problem Callout Strip */
-    .problem-banner {
-      margin-top: 20px;
-      padding: 18px 20px;
-      border-radius: 14px;
-      border: 1px solid rgba(245, 158, 10, 0.35);
-      background: var(--accent-tint);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 14px;
-    }
-
-    /* Video Section */
+    /* SECTION 2: VIDEO + DOWNLOADS IMMEDIATELY NEXT AFTER VIDEO CARD */
     .video-shell {
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 18px;
       background: var(--subtle);
       padding: 12px;
+      margin-bottom: 24px;
     }
 
     .video-aspect {
       position: relative;
       width: 100%;
       padding-top: 56.25%;
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -635,17 +664,41 @@ export function renderLandingHtml(): string {
 
     .video-placeholder {
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
       padding: 24px;
+    }
+
+    .video-ph-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.25;
+    }
+
+    .video-ph-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(19, 42, 79, 0.45), rgba(23, 23, 23, 0.72));
+    }
+
+    .video-ph-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       gap: 12px;
+      color: #ffffff;
+      max-width: 52ch;
     }
 
     .video-play-ring {
-      width: 64px;
-      height: 64px;
+      width: 68px;
+      height: 68px;
       border-radius: 9999px;
       background: var(--accent);
       color: var(--accent-fg);
@@ -655,52 +708,212 @@ export function renderLandingHtml(): string {
     }
 
     .video-ph-title {
-      font-size: 18px;
+      font-size: 20px;
       font-weight: 700;
     }
 
     .video-ph-desc {
-      max-width: 48ch;
       font-size: 14px;
-      color: var(--muted);
+      color: #e5e5e5;
     }
 
-    /* Tabs matching app/src/theme/reacticx.ts tabsPalette */
-    .tabs-bar {
-      display: inline-flex;
+    .video-ph-desc code {
+      background: rgba(23, 23, 23, 0.75);
+      border-color: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+    }
+
+    .downloads-strip-label {
+      display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      padding: 6px;
-      border-radius: 12px;
-      background: var(--field-bg);
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .download-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .download-card-head {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .download-thumb {
+      width: 84px;
+      height: 64px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      margin-bottom: 24px;
+      object-fit: cover;
+      flex-shrink: 0;
     }
 
-    .tab-btn {
-      font-family: inherit;
-      font-size: 14px;
+    .download-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Problem Photo Gallery + Cards */
+    .photo-card {
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .photo-card-img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .photo-card-body {
+      padding: 20px 22px;
+    }
+
+    .photo-card-body h3 {
+      font-size: 18px;
       font-weight: 600;
-      padding: 9px 16px;
-      border-radius: 8px;
-      border: 1px solid transparent;
-      background: transparent;
+      margin-bottom: 8px;
+    }
+
+    .photo-card-body p {
+      font-size: 14px;
       color: var(--muted);
-      cursor: pointer;
     }
 
-    .tab-btn[aria-selected="true"] {
-      background: var(--segment);
+    /* SECTION 4: ZOHO-STYLE INTERACTIVE MODULE EXPLORER */
+    .explorer-grid {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .explorer-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rail-item {
+      width: 100%;
+      text-align: left;
+      font-family: inherit;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
       color: var(--fg);
-      border-color: var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .tab-panel {
+    .rail-item:hover {
+      border-color: var(--accent);
+    }
+
+    .rail-item[aria-selected="true"] {
+      background: var(--accent-tint);
+      border-color: var(--accent);
+    }
+
+    .rail-num {
+      flex-shrink: 0;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    .rail-item[aria-selected="true"] .rail-num {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-fg);
+    }
+
+    .rail-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .rail-sub {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+      line-height: 1.4;
+    }
+
+    .explorer-stage {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .stage-panel {
       display: none;
     }
 
-    .tab-panel.active {
+    .stage-panel.active {
       display: block;
+    }
+
+    .stage-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    .stage-media {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .stage-media img {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
+
+    .stage-media-caption {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
     }
 
     .feature-list {
@@ -738,64 +951,161 @@ export function renderLandingHtml(): string {
       font-weight: 700;
     }
 
-    /* DataBridge Mapping Preview */
-    .mapping-table {
-      width: 100%;
-      border-collapse: collapse;
+    /* Interactive widgets inside Explorer Stages */
+    .sandbox-box {
       margin-top: 14px;
-      font-size: 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
     }
 
-    .mapping-table th,
-    .mapping-table td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .mapping-table th {
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .mapping-table tr:last-child td {
-      border-bottom: none;
-    }
-
-    /* Rollout Steps */
-    .step-num {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: var(--accent);
-      color: var(--accent-fg);
-      font-size: 13px;
-      font-weight: 700;
-      margin-bottom: 12px;
-    }
-
-    /* Downloads */
-    .download-card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 20px;
-    }
-
-    .download-footer {
+    .sandbox-header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .mini-table th,
+    .mini-table td {
+      text-align: left;
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mini-table th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .mini-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Score bars for Smart Match simulator */
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+
+    .score-label {
+      width: 108px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .score-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--field-bg);
+      overflow: hidden;
+    }
+
+    .score-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: var(--accent);
+    }
+
+    /* Cluster interactive selector */
+    .cluster-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .cluster-btn {
+      font-family: inherit;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cluster-btn[aria-selected="true"] {
+      border-color: var(--accent);
+      background: var(--accent-tint);
+    }
+
+    .cluster-detail {
+      display: none;
+    }
+
+    .cluster-detail.active {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    /* FAQ Accordion */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 820px;
+    }
+
+    .faq-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .faq-q {
+      width: 100%;
+      text-align: left;
+      padding: 16px 18px;
+      border: 0;
+      background: transparent;
+      color: var(--fg);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      padding-top: 16px;
+    }
+
+    .faq-a {
+      display: none;
+      padding: 0 18px 16px;
+      font-size: 14px;
+      color: var(--muted);
       border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .faq-item.open .faq-a {
+      display: block;
     }
 
     /* Footer */
@@ -823,8 +1133,23 @@ export function renderLandingHtml(): string {
       color: var(--fg);
     }
 
-    @media (max-width: 900px) {
+    /* Reveal animation */
+    .reveal {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { transition: none; }
+    }
+
+    @media (max-width: 960px) {
       .hero-grid,
+      .explorer-grid,
+      .stage-split,
+      .cluster-detail.active,
       .grid-3,
       .grid-4,
       .grid-2 {
@@ -832,6 +1157,9 @@ export function renderLandingHtml(): string {
       }
       .nav-links {
         display: none;
+      }
+      .stat-grid-3 {
+        grid-template-columns: 1fr;
       }
     }
   </style>
@@ -848,16 +1176,16 @@ export function renderLandingHtml(): string {
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#demo-video">Video &amp; Downloads</a>
         <a href="#problem">The Problem</a>
-        <a href="#demo-video">Watch Video</a>
         <a href="#what-we-built">What We Built</a>
-        <a href="#downloads">Downloads</a>
+        <a href="#rollout">MIDC Rollout</a>
       </nav>
 
       <div class="header-actions">
         <span class="lang-pill" title="Mobile app supports English, Hindi, and Marathi">EN • हिं • म</span>
         <button id="themeToggle" class="theme-toggle" type="button" aria-label="Toggle color theme">
-          <span id="themeIcon" aria-hidden="true">☀</span>
+          <span id="themeIcon" aria-hidden="true">☾</span>
           <span id="themeLabel">Dark mode</span>
         </button>
       </div>
@@ -865,7 +1193,7 @@ export function renderLandingHtml(): string {
   </header>
 
   <main id="top">
-    <!-- HERO -->
+    <!-- SECTION 1: HERO -->
     <section class="hero">
       <div class="container hero-grid">
         <div>
@@ -874,11 +1202,33 @@ export function renderLandingHtml(): string {
             A missing bearing shouldn't stop your <span>entire factory line.</span>
           </h1>
           <p class="hero-lead">
-            Every hour a production line waits for a bearing, sensor, belt, or valve costs output and idles workers.
-            Spare Setu connects factories in minutes to nearby factories, local dealers, and repair shops that already
-            have the part—even if their stock lives on paper or messy spreadsheets.
+            When a bearing, sensor, belt, or valve stops production, the replacement is often sitting unused a few
+            kilometres away in a neighbouring factory's store, local dealer, or repair shop. Spare Setu finds it in
+            minutes—even when shop records live on paper or messy spreadsheets.
           </p>
 
+          <!-- Interactive Zoho-style Live Breakdown Tester -->
+          <div class="hero-sim" aria-label="Interactive nearby spare match preview">
+            <div class="hero-sim-top">
+              <span>Try clicking a stopped-line part:</span>
+              <span class="badge badge-danger" style="padding: 2px 8px; font-size: 11px;">Line Down Simulator</span>
+            </div>
+            <div class="chip-row" role="group" aria-label="Select spare part">
+              <button class="chip-btn" type="button" aria-pressed="true" data-part="bearing">6205-2RS Bearing</button>
+              <button class="chip-btn" type="button" aria-pressed="false" data-part="sensor">M12 Proximity Sensor</button>
+              <button class="chip-btn" type="button" aria-pressed="false" data-part="belt">B52 V-Belt</button>
+              <button class="chip-btn" type="button" aria-pressed="false" data-part="valve">1" Brass Ball Valve</button>
+            </div>
+            <div class="hero-sim-result" id="heroSimOutput">
+              <div>
+                <strong>3 verified matches within 6.4 km</strong> (MIDC Hingna)
+                <div style="font-size: 12px; color: var(--muted);">SKF 6205-2RSH + ISO 15 FAG substitute available</div>
+              </div>
+              <span class="badge badge-success">ETA ~25 min</span>
+            </div>
+          </div>
+
+          <!-- 2 Hero Links -->
           <div class="hero-cta-row">
             <a href="#what-we-built" class="btn btn-primary">
               What We Built
@@ -891,411 +1241,87 @@ export function renderLandingHtml(): string {
               Watch Video
             </a>
           </div>
-
-          <div class="hero-meta">
-            <span class="hero-meta-item"><span class="dot-accent"></span> Mobile App (EN / HI / MR)</span>
-            <span class="hero-meta-item"><span class="dot-accent"></span> DataBridge Windows Sync (.exe)</span>
-            <span class="hero-meta-item"><span class="dot-accent"></span> GST &amp; KYB Verified B2B</span>
-          </div>
         </div>
 
-        <aside class="hero-panel" aria-label="Platform highlights">
-          <div class="hero-logo-banner">
-            <img src="/landing/logo.jpg" alt="Spare Setu app icon" class="hero-logo-img" />
-            <div>
-              <span class="badge badge-navy">Built &amp; Ready</span>
-              <h2 style="font-size: 20px; font-weight: 700; margin-top: 6px;">Spare Setu Ecosystem</h2>
-              <p style="font-size: 13px; color: var(--muted);">
-                Mobile App + Smart Match API + DataBridge Desktop
-              </p>
-            </div>
+        <aside class="hero-visual-card" aria-label="Factory floor showcase">
+          <div class="hero-photo-wrap">
+            <img
+              src="/landing/images/hero-factory.jpg"
+              alt="Maintenance engineer inspecting a conveyor ball bearing with smartphone on the shop floor"
+              class="hero-photo"
+            />
           </div>
 
-          <div class="stat-grid">
+          <div class="hero-photo-bar">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <img src="/landing/logo.jpg" alt="Spare Setu icon" class="hero-logo-mini" />
+              <div>
+                <div style="font-size: 15px; font-weight: 700;">Spare Setu Ecosystem</div>
+                <div style="font-size: 12px; color: var(--muted);">Mobile App + Smart Match + DataBridge (.exe)</div>
+              </div>
+            </div>
+            <span class="badge badge-navy">MIDC Ready</span>
+          </div>
+
+          <div class="stat-grid-3">
             <div class="stat-box">
               <div class="stat-value">&lt; 60 sec</div>
-              <div class="stat-label">Photo or voice request (Snap &amp; Speak AI)</div>
+              <div class="stat-label">Photo/voice request via Snap &amp; Speak AI</div>
             </div>
             <div class="stat-box">
               <div class="stat-value">Top 5 → 150 km</div>
-              <div class="stat-label">Wave alert routing with auto-widen</div>
+              <div class="stat-label">Wave routing with auto-widen</div>
             </div>
             <div class="stat-box">
-              <div class="stat-value">Excel &amp; Paper</div>
-              <div class="stat-label">DataBridge + OCR for imperfect stock</div>
+              <div class="stat-value">Paper &amp; Excel</div>
+              <div class="stat-label">OCR + DataBridge spreadsheet sync</div>
             </div>
-            <div class="stat-box">
-              <div class="stat-value">ISO 15 Check</div>
-              <div class="stat-label">Verified bearing substitutes &amp; approval</div>
-            </div>
-          </div>
-
-          <div class="flow-strip" aria-label="End-to-end flow">
-            <span>1. Line Down</span>
-            <span class="flow-arrow">→</span>
-            <span>2. Nearby Quotes</span>
-            <span class="flow-arrow">→</span>
-            <span>3. 6-Digit Handover</span>
           </div>
         </aside>
       </div>
     </section>
 
-    <!-- THE PROBLEM -->
-    <section id="problem" class="section">
-      <div class="container">
-        <div class="section-header">
-          <span class="badge">The Problem</span>
-          <h2>Stock exists nearby, but nobody knows who has it</h2>
-          <p>
-            Spare parts sit in neighbouring factory stores, local dealers, and repair shops just kilometres away.
-            Without a fast, trusted local network, maintenance teams wait days instead of hours.
-          </p>
-        </div>
-
-        <div class="grid-3">
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
-              </svg>
-            </div>
-            <h3>Maintenance &amp; Procurement</h3>
-            <p>
-              Under immediate pressure to restart a stopped machine while still needing verified suppliers,
-              part compatibility certainty, and clean GST billing.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M2 20h20M4 20V8l6 4V8l6 4V4h4v16"/>
-              </svg>
-            </div>
-            <h3>SMEs in MIDC &amp; MIHAN</h3>
-            <p>
-              Small and medium manufacturers cannot afford multi-day stoppages. Many maintain spares on
-              handwritten registers or basic spreadsheets with inconsistent naming.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-              </svg>
-            </div>
-            <h3>Dealers &amp; Repair Shops</h3>
-            <p>
-              Hold ready new or refurbished spares on shelves and racks that are invisible to nearby factories
-              during an emergency breakdown.
-            </p>
-          </article>
-        </div>
-
-        <div class="problem-banner">
-          <div>
-            <strong>Why generic B2B directories fail here:</strong> They expect clean SKUs and take days to reply.
-            Spare Setu is built for <strong>imperfect shop-floor data</strong> and <strong>line-down urgency</strong>.
-          </div>
-          <a href="#what-we-built" class="badge badge-amber">See how we solved it →</a>
-        </div>
-      </div>
-    </section>
-
-    <!-- YOUTUBE DEMO VIDEO -->
+    <!-- SECTION 2: VIDEO CARD + DOWNLOAD CTAS IMMEDIATELY NEXT AFTER VIDEO -->
     <section id="demo-video" class="section">
       <div class="container">
         <div class="section-header">
-          <span class="badge badge-amber">Product Demo</span>
-          <h2>Watch Spare Setu &amp; DataBridge in action</h2>
+          <span class="badge badge-amber">Product Demo &amp; Downloads</span>
+          <h2>See Spare Setu in action, then grab the App &amp; DataBridge</h2>
           <p>
-            See how a stopped factory raises a photo/voice request, gets matched to nearby stock synced from a
-            dealer's spreadsheet via DataBridge, approves a verified bearing substitute, and completes handover.
+            Watch how a stopped factory posts a photo/voice request, matches stock synced from a dealer's spreadsheet
+            via DataBridge, approves a verified substitute, and completes handover—then download both tools right below.
           </p>
         </div>
 
+        <!-- Video Card -->
         <div class="video-shell">
           <div class="video-aspect">
             ${videoBlock}
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- WHAT WE BUILT (3-TAB SHOWCASE) -->
-    <section id="what-we-built" class="section">
-      <div class="container">
-        <div class="section-header">
-          <span class="badge badge-navy">What We Built</span>
-          <h2>One connected system across phone, cloud, and shop-floor PC</h2>
-          <p>
-            Every part of the workflow is implemented—from Hindi/Marathi voice requests and ISO bearing substitution
-            to DataBridge Excel mapping for imperfect store records.
-          </p>
-        </div>
-
-        <div class="tabs-bar" role="tablist" aria-label="What We Built components">
-          <button class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="tab-buyer" id="btn-buyer">
-            1. Mobile App (Buyer Flow)
-          </button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-supplier" id="btn-supplier">
-            2. Supplier, Smart Match &amp; Trust
-          </button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="tab-databridge" id="btn-databridge">
-            3. DataBridge (Imperfect Data Sync)
-          </button>
-        </div>
-
-        <!-- TAB 1: BUYER FLOW -->
-        <div id="tab-buyer" class="tab-panel active" role="tabpanel" aria-labelledby="btn-buyer">
-          <div class="grid-2">
-            <article class="card">
-              <span class="badge badge-amber">Snap &amp; Speak AI</span>
-              <h3 style="margin-top: 12px;">Raise a line-down request in under 60 seconds</h3>
-              <p>
-                Built for a maintenance engineer standing next to a stopped machine with greasy hands and low network.
-              </p>
-              <ul class="feature-list">
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Photo + Voice in English, Hindi, or Marathi:</strong> Gemini multimodal reads a bearing box photo and voice note to pre-fill part type, brand, size, and urgency.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Urgency Radius &amp; Instant Stock:</strong> Line-down (30 km), Urgent (25 km), or Planned (60 km), returning instant <code>inStockNearby</code> matches on submit.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Editable Draft + Manual Fallback:</strong> Uncertain AI fields are highlighted for quick review, and the manual form stays available anytime.</span>
-                </li>
-              </ul>
-            </article>
-
-            <article class="card">
-              <span class="badge badge-success">Substitute Finder &amp; Handover</span>
-              <h3 style="margin-top: 12px;">Verified alternatives &amp; fast gate handover</h3>
-              <p>
-                When the exact part number isn't nearby, Spare Setu safely checks compatible replacements and tracks delivery to the factory gate.
-              </p>
-              <ul class="feature-list">
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>ISO 15 Bearing Comparison:</strong> Hand-checked 6000/6200/6300 dimension &amp; seal table compares bore, outer diameter, width, and seal type side by side.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Mandatory Technician Approval:</strong> Equivalent quotes cannot be ordered until maintenance/admin approves, saved as an immutable audit record.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>6-Digit Handover &amp; Live Tracking:</strong> Browser-based rider tracking link (<code>/track/:token</code>), SHA-256 handover code, Razorpay/offline payment, and GST invoice snapshots.</span>
-                </li>
-              </ul>
-            </article>
+        <!-- Downloads CTA moved directly into Section 2 right after the video card -->
+        <div id="downloads" class="downloads-strip-label">
+          <div>
+            <span class="badge badge-navy">Ready to Try</span>
+            <h3 style="font-size: 22px; font-weight: 700; margin-top: 8px;">Download Mobile App &amp; DataBridge (.exe)</h3>
           </div>
-        </div>
-
-        <!-- TAB 2: SUPPLIER & SMART MATCH -->
-        <div id="tab-supplier" class="tab-panel" role="tabpanel" aria-labelledby="btn-supplier">
-          <div class="grid-2">
-            <article class="card">
-              <span class="badge badge-amber">Smart Match &amp; Wave Routing</span>
-              <h3 style="margin-top: 12px;">Reaches the right local supplier first—never spam</h3>
-              <p>
-                Ranked matching ensures urgent requests land with suppliers who actually have the part and reply fast.
-              </p>
-              <ul class="feature-list">
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>5-Component Match Score:</strong> Combines normalized part-number &amp; cross-reference text match (0.50), distance (0.20), stock freshness (0.10), trust (0.10), and reply speed (0.10).</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Auto-Widening Waves:</strong> Wave 1 alerts the top 5 suppliers; if unanswered, the sweeper widens automatically (line-down 10 min, urgent 30 min) up to 150 km.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Push, Email &amp; SMS Fallback:</strong> Suppliers without the app still receive Brevo transactional SMS alerts so local dealers aren't missed.</span>
-                </li>
-              </ul>
-            </article>
-
-            <article class="card">
-              <span class="badge badge-navy">Paper OCR &amp; Indian B2B Trust</span>
-              <h3 style="margin-top: 12px;">From paper registers to KYB-verified quotes</h3>
-              <p>
-                Onboard shop stock directly from the mobile app while keeping every B2B transaction compliant and tamper-evident.
-              </p>
-              <ul class="feature-list">
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Barcode &amp; Register OCR:</strong> Scan bearing boxes or photograph paper stock registers (on-device <code>PP-OCRv6</code> + AI parser) into editable stock drafts.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>GSTIN &amp; Udyam KYB:</strong> Checksum-validated GSTIN, PAN derivation, document review, role-based access (maintenance cannot spend), and masked pre-order chat.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>EN / HI / MR Native UI:</strong> Full localization in English, Hindi, and Marathi with Noto Sans Devanagari typography and Indian Rupee/GST formatting.</span>
-                </li>
-              </ul>
-            </article>
-          </div>
-        </div>
-
-        <!-- TAB 3: DATABRIDGE -->
-        <div id="tab-databridge" class="tab-panel" role="tabpanel" aria-labelledby="btn-databridge">
-          <div class="grid-2">
-            <article class="card">
-              <span class="badge badge-amber">DataBridge Desktop (.exe)</span>
-              <h3 style="margin-top: 12px;">Built specifically for messy Excel &amp; Tally exports</h3>
-              <p>
-                Many factories and dealers keep spares in spreadsheets with no SKUs and inconsistent headers.
-                DataBridge bridges their local PC files straight into Spare Setu without forcing a template change.
-              </p>
-              <ul class="feature-list">
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Reads .xlsx &amp; .xlsm Safely:</strong> Auto-detects header rows, handles merged cells, preserves VBA macros (<code>keep_vba=True</code>), and never silently alters source files.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Intelligent Column Mapping:</strong> Automatically suggests mappings for arbitrary column names and lets store keepers adjust before previewing.</span>
-                </li>
-                <li>
-                  <span class="check-dot">✓</span>
-                  <span><strong>Stable Internal IDs in SQLite:</strong> Generates deterministic product IDs when no SKU column exists, avoids duplicates, and syncs cleanly to <code>/v1/inventory/*</code>.</span>
-                </li>
-              </ul>
-            </article>
-
-            <article class="card-subtle">
-              <span class="badge">Live Column Mapping Example</span>
-              <h3 style="margin-top: 12px;">Imperfect shop sheet → Normalized Spare Setu stock</h3>
-              <p>How DataBridge maps arbitrary spreadsheet headers into searchable marketplace inventory:</p>
-              <table class="mapping-table">
-                <thead>
-                  <tr>
-                    <th>Messy Excel Header</th>
-                    <th>Normalized Field</th>
-                    <th>Example Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><code>Item Description</code></td>
-                    <td><strong>product_name</strong></td>
-                    <td>SKF 6205-2RS Bearing</td>
-                  </tr>
-                  <tr>
-                    <td><code>Closing Qty</code></td>
-                    <td><strong>quantity</strong></td>
-                    <td>14 Nos</td>
-                  </tr>
-                  <tr>
-                    <td><code>Make</code></td>
-                    <td><strong>brand</strong></td>
-                    <td>SKF</td>
-                  </tr>
-                  <tr>
-                    <td><code>Rate</code></td>
-                    <td><strong>selling_price</strong></td>
-                    <td>₹ 310.50</td>
-                  </tr>
-                  <tr>
-                    <td><em>(No SKU Column)</em></td>
-                    <td><strong>internal_product_id</strong></td>
-                    <td>Auto-generated in SQLite</td>
-                  </tr>
-                </tbody>
-              </table>
-            </article>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- START SMALL & GROW -->
-    <section class="section">
-      <div class="container">
-        <div class="section-header">
-          <span class="badge">Cluster Rollout Strategy</span>
-          <h2>Start with a handful of factories, grow across every industrial belt</h2>
-          <p>
-            Spare Setu is designed to be immediately useful in a single industrial estate and scale smoothly via
-            radius-based matching and live cluster activation.
-          </p>
-        </div>
-
-        <div class="grid-4">
-          <article class="card-subtle">
-            <span class="step-num">1</span>
-            <h3>Pilot in MIDC Hingna</h3>
-            <p>
-              Onboard 10–15 factories and 5–8 local dealers. Import their existing spreadsheets in minutes via DataBridge
-              and verify KYB the same day.
-            </p>
-          </article>
-
-          <article class="card-subtle">
-            <span class="step-num">2</span>
-            <h3>Idle Spares Become Supply</h3>
-            <p>
-              Factories list surplus bearings, belts, valves, and sensors sitting unused in their stores—turning every
-              buyer into a potential neighbour supplier.
-            </p>
-          </article>
-
-          <article class="card-subtle">
-            <span class="step-num">3</span>
-            <h3>Unlock Butibori &amp; MIHAN</h3>
-            <p>
-              Flip <code>is_live</code> on neighbouring <code>industrial_area</code> zones. Radius matching automatically
-              bridges adjacent estates for rarer parts.
-            </p>
-          </article>
-
-          <article class="card-subtle">
-            <span class="step-num">4</span>
-            <h3>Demand-Driven Stocking</h3>
-            <p>
-              Unfilled requests become stock recommendations (<code>/v1/inventory/recommendations</code>), showing dealers
-              exactly which fast-moving spares to stock locally.
-            </p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- DOWNLOADS -->
-    <section id="downloads" class="section" style="border-bottom: none;">
-      <div class="container">
-        <div class="section-header">
-          <span class="badge badge-amber">Downloads</span>
-          <h2>Get the Spare Setu App &amp; DataBridge Desktop</h2>
-          <p>
-            Run Spare Setu on shop-floor phones for instant line-down alerts, and install DataBridge on your store PC
-            to sync existing Excel stock sheets automatically.
-          </p>
+          <span style="font-size: 13px; color: var(--muted);">Built for shop-floor phones and store-room Windows PCs</span>
         </div>
 
         <div class="grid-2">
           <article class="card download-card">
-            <div>
-              <span class="badge badge-navy">Mobile App</span>
-              <h3 style="margin-top: 12px; font-size: 22px;">Spare Setu for Android</h3>
-              <p style="margin-top: 8px;">
-                Raise photo or voice requests in English, Hindi, or Marathi, scan bearing boxes &amp; paper registers,
-                compare nearby quotes by ETA, approve verified substitutes, and track deliveries live.
-              </p>
-              <ul class="feature-list">
-                <li><span class="check-dot">✓</span><span>Works for Factory Maintenance, Procurement, Dealers &amp; Repair Shops</span></li>
-                <li><span class="check-dot">✓</span><span>Offline-friendly manual fallback &amp; one-tap stock freshness check</span></li>
-              </ul>
+            <div class="download-card-head">
+              <img src="/landing/images/mobile-snap-ai.jpg" alt="Spare Setu mobile app on Android next to 6205 bearing" class="download-thumb" />
+              <div>
+                <span class="badge badge-navy">Mobile App</span>
+                <h3 style="font-size: 20px; font-weight: 700; margin-top: 6px;">Spare Setu for Android</h3>
+              </div>
             </div>
+            <p style="font-size: 14px; color: var(--muted);">
+              Raise line-down requests in English, Hindi, or Marathi, scan bearing boxes &amp; paper registers,
+              compare quotes by ETA, approve verified substitutes, and track live delivery.
+            </p>
             <div class="download-footer">
               <span style="font-size: 13px; color: var(--muted); font-weight: 500;">${appVer}</span>
               <a class="btn btn-primary" href="${appUrl}" target="_blank" rel="noopener noreferrer">
@@ -1306,18 +1332,17 @@ export function renderLandingHtml(): string {
           </article>
 
           <article class="card download-card">
-            <div>
-              <span class="badge badge-amber">Desktop Excel Sync</span>
-              <h3 style="margin-top: 12px; font-size: 22px;">DataBridge for Windows (.exe)</h3>
-              <p style="margin-top: 8px;">
-                Turn existing Tally or Excel stock sheets (<code>.xlsx</code> / <code>.xlsm</code>) into live Spare Setu
-                inventory—even without SKU columns or standardized headers.
-              </p>
-              <ul class="feature-list">
-                <li><span class="check-dot">✓</span><span>Smart header detection, column mapping &amp; local SQLite ID memory</span></li>
-                <li><span class="check-dot">✓</span><span>Preserves source workbooks &amp; macros; previews before syncing</span></li>
-              </ul>
+            <div class="download-card-head">
+              <img src="/landing/images/databridge-sync.jpg" alt="DataBridge Windows desktop app syncing Excel sheet" class="download-thumb" />
+              <div>
+                <span class="badge badge-amber">Desktop Excel Sync</span>
+                <h3 style="font-size: 20px; font-weight: 700; margin-top: 6px;">DataBridge for Windows (.exe)</h3>
+              </div>
             </div>
+            <p style="font-size: 14px; color: var(--muted);">
+              Turn existing Tally or Excel stock sheets (<code>.xlsx</code> / <code>.xlsm</code>) into live Spare Setu
+              inventory—auto-mapping arbitrary columns even without SKU IDs.
+            </p>
             <div class="download-footer">
               <span style="font-size: 13px; color: var(--muted); font-weight: 500;">${bridgeVer}</span>
               <a class="btn btn-primary" href="${bridgeUrl}" target="_blank" rel="noopener noreferrer">
@@ -1326,6 +1351,441 @@ export function renderLandingHtml(): string {
               </a>
             </div>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: THE PROBLEM + REAL PHOTOS -->
+    <section id="problem" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge">The Problem</span>
+          <h2>Stock exists a few kilometres away, hidden in silos</h2>
+          <p>
+            Every hour a machine stands idle costs output, delays customer orders, and idles workers—even while the
+            exact bearing, sensor, belt, or valve sits on a nearby shelf.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <article class="card photo-card">
+            <img
+              src="/landing/images/hero-factory.jpg"
+              alt="Factory maintenance engineer holding a bearing on the production floor"
+              class="photo-card-img"
+            />
+            <div class="photo-card-body">
+              <h3>Maintenance &amp; Procurement</h3>
+              <p>
+                Under pressure to restart the line quickly while still needing part compatibility certainty,
+                trusted local suppliers, and GST-compliant invoices.
+              </p>
+            </div>
+          </article>
+
+          <article class="card photo-card">
+            <img
+              src="/landing/images/databridge-sync.jpg"
+              alt="Messy spreadsheet inventory mapped via DataBridge desktop"
+              class="photo-card-img"
+            />
+            <div class="photo-card-body">
+              <h3>Imperfect Shop-Floor Data</h3>
+              <p>
+                SMEs in MIDC and MIHAN keep stock on paper registers or basic spreadsheets with inconsistent part names
+                and missing SKUs—so traditional directories fail.
+              </p>
+            </div>
+          </article>
+
+          <article class="card photo-card">
+            <img
+              src="/landing/images/dealer-shelf.jpg"
+              alt="Local industrial spare parts shelf with bearings, belts, sensors, and valves"
+              class="photo-card-img"
+            />
+            <div class="photo-card-body">
+              <h3>Dealers &amp; Repair Shops</h3>
+              <p>
+                Hold ready new and refurbished spares across local industrial estates that buyers cannot see during an
+                emergency breakdown.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: INTERACTIVE ZOHO-STYLE "WHAT WE BUILT" MODULE EXPLORER -->
+    <section id="what-we-built" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge badge-navy">What We Built</span>
+          <h2>Explore every module powering Spare Setu</h2>
+          <p>
+            Click any module on the left to inspect its live workflow, photos, and interactive simulator on the right.
+          </p>
+        </div>
+
+        <div class="explorer-grid">
+          <!-- Left interactive rail -->
+          <div class="explorer-rail" role="tablist" aria-label="Spare Setu modules" aria-orientation="vertical">
+            <button class="rail-item" type="button" role="tab" aria-selected="true" aria-controls="mod-snap" id="rail-snap">
+              <span class="rail-num">1</span>
+              <span>
+                <span class="rail-title">Snap &amp; Speak AI</span>
+                <span class="rail-sub">Photo + EN/HI/MR voice note → structured request in &lt;60s</span>
+              </span>
+            </button>
+
+            <button class="rail-item" type="button" role="tab" aria-selected="false" aria-controls="mod-match" id="rail-match">
+              <span class="rail-num">2</span>
+              <span>
+                <span class="rail-title">Smart Match &amp; Wave Routing</span>
+                <span class="rail-sub">Top 5 suppliers first, auto-widen up to 150 km + SMS fallback</span>
+              </span>
+            </button>
+
+            <button class="rail-item" type="button" role="tab" aria-selected="false" aria-controls="mod-sub" id="rail-sub">
+              <span class="rail-num">3</span>
+              <span>
+                <span class="rail-title">ISO 15 Substitute Finder</span>
+                <span class="rail-sub">Bore/OD/width/seal comparison + technician approval lock</span>
+              </span>
+            </button>
+
+            <button class="rail-item" type="button" role="tab" aria-selected="false" aria-controls="mod-bridge" id="rail-bridge">
+              <span class="rail-num">4</span>
+              <span>
+                <span class="rail-title">DataBridge Desktop (.exe)</span>
+                <span class="rail-sub">Imperfect Excel/Tally column auto-mapping + SQLite IDs</span>
+              </span>
+            </button>
+
+            <button class="rail-item" type="button" role="tab" aria-selected="false" aria-controls="mod-trust" id="rail-trust">
+              <span class="rail-num">5</span>
+              <span>
+                <span class="rail-title">KYB, Handover &amp; Live Tracking</span>
+                <span class="rail-sub">GSTIN verification, 6-digit code, rider map &amp; Razorpay/GST</span>
+              </span>
+            </button>
+          </div>
+
+          <!-- Right interactive visual canvas -->
+          <div class="explorer-stage">
+            <!-- MODULE 1: SNAP & SPEAK AI -->
+            <div id="mod-snap" class="stage-panel active" role="tabpanel" aria-labelledby="rail-snap">
+              <div class="stage-split">
+                <div>
+                  <span class="badge badge-amber">V2 · Gemini Multimodal</span>
+                  <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">Snap a photo, speak in your language</h3>
+                  <p style="font-size: 14px; color: var(--muted);">
+                    No typing part numbers with greasy hands. Upload a photo of the damaged part or box plus a voice
+                    note in English, Hindi, or Marathi—our server extracts part type, brand, size, and urgency with
+                    uncertain-field warnings and instant manual fallback.
+                  </p>
+
+                  <!-- Interactive Voice Language Switcher -->
+                  <div class="sandbox-box">
+                    <div class="sandbox-header">
+                      <span>Voice Note Transcript Preview</span>
+                      <div class="chip-row" style="margin: 0;">
+                        <button class="chip-btn lang-sim-btn" type="button" aria-pressed="true" data-lang="en">EN</button>
+                        <button class="chip-btn lang-sim-btn" type="button" aria-pressed="false" data-lang="hi">हिन्दी</button>
+                        <button class="chip-btn lang-sim-btn" type="button" aria-pressed="false" data-lang="mr">मराठी</button>
+                      </div>
+                    </div>
+                    <div id="langSimText" style="font-size: 13px; color: var(--fg); background: var(--subtle); padding: 10px; border-radius: 8px; border: 1px solid var(--border);">
+                      "Conveyor roller 6205-2RS bearing jammed, need 2 pieces urgently — line is stopped."
+                      <div style="margin-top: 6px; font-size: 11px; color: var(--success); font-weight: 600;">
+                        → Parsed: 6205-2RS · Qty 2 · Urgency: LINE DOWN (30 km)
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="stage-media">
+                  <img src="/landing/images/mobile-snap-ai.jpg" alt="Spare Setu mobile app Snap and Speak AI screen" />
+                  <div class="stage-media-caption">
+                    <span>Mobile Request Screen</span>
+                    <span>EN / HI / MR Native</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODULE 2: SMART MATCH -->
+            <div id="mod-match" class="stage-panel" role="tabpanel" aria-labelledby="rail-match">
+              <div class="stage-split">
+                <div>
+                  <span class="badge badge-amber">V3 · Smart Match &amp; Wave Router</span>
+                  <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">Top 5 suppliers first—then auto-widen</h3>
+                  <p style="font-size: 14px; color: var(--muted);">
+                    Requests never blast blindly. Spare Setu ranks local stock &amp; category dealers, alerts the best 5
+                    first, and automatically widens the radius if unanswered—plus sends Brevo SMS to dealers without
+                    the app.
+                  </p>
+
+                  <!-- Interactive Urgency Simulator -->
+                  <div class="sandbox-box">
+                    <div class="sandbox-header">
+                      <span>Urgency Tier Simulator</span>
+                      <div class="chip-row" style="margin: 0;">
+                        <button class="chip-btn urg-btn" type="button" aria-pressed="true" data-urg="linedown">Line Down</button>
+                        <button class="chip-btn urg-btn" type="button" aria-pressed="false" data-urg="urgent">Urgent</button>
+                        <button class="chip-btn urg-btn" type="button" aria-pressed="false" data-urg="planned">Planned</button>
+                      </div>
+                    </div>
+                    <div id="urgOutput" style="font-size: 13px; padding: 10px; background: var(--subtle); border-radius: 8px; border: 1px solid var(--border);">
+                      <strong>Initial radius: 30 km</strong> · Expiry: 24 h · Auto-widens every <strong>10 min</strong> up to 150 km
+                    </div>
+                    <div class="score-row"><span class="score-label">Text &amp; Alias (50%)</span><div class="score-track"><div class="score-fill" style="width: 92%;"></div></div></div>
+                    <div class="score-row"><span class="score-label">Distance (20%)</span><div class="score-track"><div class="score-fill" style="width: 84%;"></div></div></div>
+                    <div class="score-row"><span class="score-label">Freshness + Trust + Speed (30%)</span><div class="score-track"><div class="score-fill" style="width: 88%;"></div></div></div>
+                  </div>
+                </div>
+
+                <div class="stage-media">
+                  <img src="/landing/images/dealer-shelf.jpg" alt="Local industrial spare parts supplier inventory rack" />
+                  <div class="stage-media-caption">
+                    <span>Local Dealer &amp; Factory Stores</span>
+                    <span>Push + Email + SMS</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODULE 3: SUBSTITUTE FINDER -->
+            <div id="mod-sub" class="stage-panel" role="tabpanel" aria-labelledby="rail-sub">
+              <div>
+                <span class="badge badge-success">V4 · ISO 15 Bearing Table + Technician Lock</span>
+                <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">Safe verified substitutes when exact stock is out</h3>
+                <p style="font-size: 14px; color: var(--muted);">
+                  Rule-based dimension &amp; seal matching across 6000/6200/6300 series bearings (SKF, FAG, NSK, NTN)
+                  with AI strictly explaining verified specs—never guessing fitment. Ordering is blocked until a
+                  maintenance technician or admin records approval.
+                </p>
+
+                <div class="sandbox-box">
+                  <div class="sandbox-header">
+                    <span>Interactive Bearing Substitute Check: Required <code>SKF 6205-2RSH</code></span>
+                    <button id="techApproveBtn" class="btn btn-primary" type="button" style="padding: 6px 12px; font-size: 12px;">
+                      Approve Substitute
+                    </button>
+                  </div>
+                  <table class="mini-table">
+                    <thead>
+                      <tr>
+                        <th>Spec</th>
+                        <th>Required (6205-2RSH)</th>
+                        <th>Nearby Offer (FAG 6205-2RSR)</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr><td>Bore (d)</td><td>25 mm</td><td>25 mm</td><td><span class="badge badge-success" style="padding: 2px 8px;">Exact</span></td></tr>
+                      <tr><td>Outer Dia (D)</td><td>52 mm</td><td>52 mm</td><td><span class="badge badge-success" style="padding: 2px 8px;">Exact</span></td></tr>
+                      <tr><td>Width (B)</td><td>15 mm</td><td>15 mm</td><td><span class="badge badge-success" style="padding: 2px 8px;">Exact</span></td></tr>
+                      <tr><td>Seal Type</td><td>2RS (Dual Rubber)</td><td>2RSR (Dual Lip)</td><td><span class="badge badge-amber" style="padding: 2px 8px;">Equivalent</span></td></tr>
+                    </tbody>
+                  </table>
+                  <div id="techApproveStatus" style="margin-top: 10px; font-size: 12px; color: var(--muted);">
+                    Order checkout is currently locked (<code>409 TECHNICIAN_APPROVAL_REQUIRED</code>). Click "Approve Substitute" to simulate technician sign-off.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODULE 4: DATABRIDGE -->
+            <div id="mod-bridge" class="stage-panel" role="tabpanel" aria-labelledby="rail-bridge">
+              <div class="stage-split">
+                <div>
+                  <span class="badge badge-amber">DataBridge · Python + PySide6 (.exe)</span>
+                  <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">Works with messy spreadsheets &amp; missing SKUs</h3>
+                  <p style="font-size: 14px; color: var(--muted);">
+                    Reads <code>.xlsx</code> and <code>.xlsm</code> (with <code>keep_vba=True</code>), auto-detects header
+                    rows, generates stable SQLite product IDs when SKUs don't exist, and syncs to Spare Setu without
+                    modifying your original workbook silently.
+                  </p>
+
+                  <!-- Interactive Excel Format Switcher -->
+                  <div class="sandbox-box">
+                    <div class="sandbox-header">
+                      <span>Test Sheet Preset:</span>
+                      <div class="chip-row" style="margin: 0;">
+                        <button class="chip-btn sheet-btn" type="button" aria-pressed="true" data-sheet="tally">Tally Export</button>
+                        <button class="chip-btn sheet-btn" type="button" aria-pressed="false" data-sheet="shop">Shop Excel</button>
+                        <button class="chip-btn sheet-btn" type="button" aria-pressed="false" data-sheet="paper">Register OCR</button>
+                      </div>
+                    </div>
+                    <table class="mini-table">
+                      <thead><tr><th>Source Column</th><th>Mapped Field</th><th>Sample</th></tr></thead>
+                      <tbody id="sheetPreviewBody">
+                        <tr><td><code>Item Description</code></td><td><strong>product_name</strong></td><td>SKF 6205-2RS Bearing</td></tr>
+                        <tr><td><code>Closing Qty</code></td><td><strong>quantity</strong></td><td>14 Nos</td></tr>
+                        <tr><td><code>Rate</code></td><td><strong>selling_price</strong></td><td>₹ 310.50</td></tr>
+                        <tr><td><em>Missing SKU</em></td><td><strong>internal_product_id</strong></td><td>Auto-ID (SQLite)</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="stage-media">
+                  <img src="/landing/images/databridge-sync.jpg" alt="DataBridge Windows desktop Excel mapping interface" />
+                  <div class="stage-media-caption">
+                    <span>DataBridge Windows App</span>
+                    <span>.xlsx / .xlsm Safe Sync</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODULE 5: KYB & HANDOVER -->
+            <div id="mod-trust" class="stage-panel" role="tabpanel" aria-labelledby="rail-trust">
+              <div>
+                <span class="badge badge-navy">Indian B2B Trust &amp; Fulfilment</span>
+                <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">GSTIN-verified businesses, live rider tracking &amp; handover code</h3>
+                <p style="font-size: 14px; color: var(--muted);">
+                  Every business verifies GSTIN (checksum + PAN derivation) or Udyam, contacts stay masked in chat until
+                  an order exists, CGST/SGST/IGST is calculated in integer paise, and a 6-digit SHA-256 handover code
+                  proves gate delivery.
+                </p>
+
+                <!-- Interactive Order Timeline -->
+                <div class="sandbox-box">
+                  <div class="sandbox-header">
+                    <span>Click any stage to inspect live order state:</span>
+                    <div class="chip-row" style="margin: 0;">
+                      <button class="chip-btn order-step-btn" type="button" aria-pressed="true" data-step="placed">1. Placed</button>
+                      <button class="chip-btn order-step-btn" type="button" aria-pressed="false" data-step="rider">2. Rider Tracked</button>
+                      <button class="chip-btn order-step-btn" type="button" aria-pressed="false" data-step="handover">3. Gate Handover</button>
+                    </div>
+                  </div>
+                  <div id="orderStepOutput" style="padding: 12px; border-radius: 8px; background: var(--subtle); border: 1px solid var(--border); font-size: 13px;">
+                    <strong>Order Placed &amp; Stock Reserved:</strong> Immutable buyer/seller GSTIN snapshots locked inside Postgres transaction (<code>SELECT ... FOR UPDATE</code>). Buyer receives one-time 6-digit handover code.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE CLUSTER ROLLOUT + FAQ -->
+    <section id="rollout" class="section" style="border-bottom: none;">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge">Start Small, Grow by Area</span>
+          <h2>Built for one industrial belt first, scaling across MIDC &amp; MIHAN</h2>
+          <p>
+            Click an industrial cluster below to see how Spare Setu starts with a handful of factories &amp; dealers and
+            expands with zero code changes via <code>industrial_area</code> radius matching.
+          </p>
+        </div>
+
+        <div class="cluster-tabs" role="tablist" aria-label="Industrial area rollout stages">
+          <button class="cluster-btn" type="button" role="tab" aria-selected="true" aria-controls="cl-hingna" id="btn-hingna">
+            <span class="badge badge-success" style="padding: 2px 8px;">Phase 1</span> MIDC Hingna
+          </button>
+          <button class="cluster-btn" type="button" role="tab" aria-selected="false" aria-controls="cl-butibori" id="btn-butibori">
+            <span class="badge badge-amber" style="padding: 2px 8px;">Phase 2</span> MIDC Butibori
+          </button>
+          <button class="cluster-btn" type="button" role="tab" aria-selected="false" aria-controls="cl-mihan" id="btn-mihan">
+            <span class="badge badge-navy" style="padding: 2px 8px;">Phase 3</span> MIHAN &amp; Kalmeshwar
+          </button>
+        </div>
+
+        <div id="cl-hingna" class="card-subtle cluster-detail active" role="tabpanel" aria-labelledby="btn-hingna" style="margin-bottom: 48px;">
+          <div>
+            <span class="badge badge-success">Seeded Launch Cluster</span>
+            <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">10–15 Factories &amp; 5–8 Local Dealers</h3>
+            <p style="font-size: 14px; color: var(--muted);">
+              Start tightly in one estate: import existing Tally/Excel stock via DataBridge, scan paper registers with
+              the app, and verify KYB the same day so line-down requests get quotes in minutes.
+            </p>
+          </div>
+          <div class="card">
+            <div style="font-size: 12px; color: var(--muted); font-weight: 600;">PILOT FOCUS</div>
+            <div style="font-size: 20px; font-weight: 700; margin: 4px 0;">Minutes to First Quote</div>
+            <p style="font-size: 13px; color: var(--muted);">Category &amp; brand dealer routing ensures phones buzz even while stock catalogs grow.</p>
+          </div>
+        </div>
+
+        <div id="cl-butibori" class="card-subtle cluster-detail" role="tabpanel" aria-labelledby="btn-butibori" style="margin-bottom: 48px;">
+          <div>
+            <span class="badge badge-amber">Idle Factory Spares → Supply</span>
+            <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">Every Buyer Becomes a Neighbouring Supplier</h3>
+            <p style="font-size: 14px; color: var(--muted);">
+              Factories list idle surplus spares sitting in their stores, flipping <code>is_live</code> on Butibori so
+              radius matching connects Hingna and Butibori automatically for urgent breakdowns.
+            </p>
+          </div>
+          <div class="card">
+            <div style="font-size: 12px; color: var(--muted); font-weight: 600;">RADIUS BRIDGE</div>
+            <div style="font-size: 20px; font-weight: 700; margin: 4px 0;">25–60 km Cross-Estate Match</div>
+            <p style="font-size: 13px; color: var(--muted);">Auto-widening waves reach neighbouring estates up to 150 km when rare parts are needed.</p>
+          </div>
+        </div>
+
+        <div id="cl-mihan" class="card-subtle cluster-detail" role="tabpanel" aria-labelledby="btn-mihan" style="margin-bottom: 48px;">
+          <div>
+            <span class="badge badge-navy">Regional Network Effects</span>
+            <h3 style="font-size: 22px; font-weight: 700; margin: 10px 0 8px;">Demand Signals Power Local Stocking</h3>
+            <p style="font-size: 14px; color: var(--muted);">
+              Every request with no immediate local stock becomes a demand signal in
+              <code>/v1/inventory/recommendations</code>—showing MIHAN &amp; Kalmeshwar dealers which fast-moving parts
+              nearby factories keep asking for.
+            </p>
+          </div>
+          <div class="card">
+            <div style="font-size: 12px; color: var(--muted); font-weight: 600;">SMART INVENTORY</div>
+            <div style="font-size: 20px; font-weight: 700; margin: 4px 0;">90-Day Nearby Demand</div>
+            <p style="font-size: 13px; color: var(--muted);">Plain-language restock alerts turn regional demand into higher local fill rates.</p>
+          </div>
+        </div>
+
+        <!-- FAQ Accordion -->
+        <div class="section-header" style="margin-bottom: 20px;">
+          <span class="badge">Quick Answers</span>
+          <h2 style="font-size: 26px;">Frequently asked questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <button class="faq-q" type="button" aria-expanded="true">
+              <span>What if a factory or dealer keeps stock on paper or messy Excel?</span>
+              <span aria-hidden="true">−</span>
+            </button>
+            <div class="faq-a">
+              Use <strong>DataBridge (.exe)</strong> for Excel/Tally sheets (it auto-detects headers, maps arbitrary
+              columns, and creates stable IDs even without SKUs) or use the mobile app's <strong>PP-OCRv6 register
+              scanner</strong> to turn a photo of a paper register page into stock items.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>Do nearby dealers need the Spare Setu app installed to receive urgent alerts?</span>
+              <span aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a">
+              No. While app users receive high-priority push notifications and inbox alerts, suppliers without a
+              registered push token automatically receive a Brevo transactional SMS fallback alert.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button" aria-expanded="false">
+              <span>How do you make sure a substitute bearing won't damage a machine?</span>
+              <span aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a">
+              The Substitute Finder uses a hand-checked ISO 15 bearing dimension and seal compatibility table (not
+              free-form AI guessing). Equivalent quotes remain blocked at checkout until a maintenance technician,
+              owner, or admin explicitly records approval.
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -1338,9 +1798,9 @@ export function renderLandingHtml(): string {
         <span><strong>Spare Setu</strong> — Cutting industrial downtime across MIDC &amp; MIHAN</span>
       </div>
       <div class="footer-links">
+        <a href="#demo-video">Video &amp; Downloads</a>
+        <a href="#problem">The Problem</a>
         <a href="#what-we-built">What We Built</a>
-        <a href="#demo-video">Watch Video</a>
-        <a href="#downloads">Downloads</a>
         <a href="/health">API Health</a>
       </div>
     </div>
@@ -1348,7 +1808,7 @@ export function renderLandingHtml(): string {
 
   <script>
     (function () {
-      // Theme toggle (Amber Minimal light/dark)
+      // 1. Theme toggle
       var root = document.documentElement;
       var btn = document.getElementById("themeToggle");
       var icon = document.getElementById("themeIcon");
@@ -1369,29 +1829,180 @@ export function renderLandingHtml(): string {
 
       if (btn) {
         btn.addEventListener("click", function () {
-          var current = root.getAttribute("data-theme") === "dark" ? "dark" : "light";
-          var next = current === "dark" ? "light" : "dark";
+          var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
           root.setAttribute("data-theme", next);
           syncThemeUi(next);
-          try {
-            localStorage.setItem("sparesetu_landing_theme", next);
-          } catch (e) {}
+          try { localStorage.setItem("sparesetu_landing_theme", next); } catch (e) {}
         });
       }
 
-      // 3-tab "What We Built" switcher
-      var tabs = document.querySelectorAll(".tab-btn");
-      var panels = document.querySelectorAll(".tab-panel");
+      // 2. Hero Line-Down Simulator
+      var heroSimData = {
+        bearing: {
+          title: "3 verified matches within 6.4 km",
+          sub: "SKF 6205-2RSH + ISO 15 FAG substitute available",
+          eta: "ETA ~25 min"
+        },
+        sensor: {
+          title: "2 dealers stocked within 9.1 km",
+          sub: "Omron / Pepperl+Fuchs M12 PNP NO (verified KYB)",
+          eta: "ETA ~35 min"
+        },
+        belt: {
+          title: "4 matches across MIDC Hingna",
+          sub: "Fenner / Pix B52 Classical V-Belt ready for pickup",
+          eta: "ETA ~20 min"
+        },
+        valve: {
+          title: "2 local repair & supply shops nearby",
+          sub: "1-inch forged brass ball valve + DataBridge synced stock",
+          eta: "ETA ~30 min"
+        }
+      };
 
-      tabs.forEach(function (tab) {
-        tab.addEventListener("click", function () {
-          var targetId = tab.getAttribute("aria-controls");
-          tabs.forEach(function (t) {
-            t.setAttribute("aria-selected", t === tab ? "true" : "false");
+      var heroOut = document.getElementById("heroSimOutput");
+      document.querySelectorAll("[data-part]").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          document.querySelectorAll("[data-part]").forEach(function (c) {
+            c.setAttribute("aria-pressed", c === chip ? "true" : "false");
           });
-          panels.forEach(function (panel) {
-            panel.classList.toggle("active", panel.id === targetId);
-          });
+          var d = heroSimData[chip.getAttribute("data-part")];
+          if (d && heroOut) {
+            heroOut.innerHTML =
+              '<div><strong>' + d.title + '</strong> (MIDC Hingna)<div style="font-size: 12px; color: var(--muted);">' + d.sub + '</div></div>' +
+              '<span class="badge badge-success">' + d.eta + '</span>';
+          }
+        });
+      });
+
+      // 3. Zoho-style "What We Built" Module Rail
+      var railBtns = document.querySelectorAll(".rail-item");
+      var stagePanels = document.querySelectorAll(".stage-panel");
+      railBtns.forEach(function (rb) {
+        rb.addEventListener("click", function () {
+          var id = rb.getAttribute("aria-controls");
+          railBtns.forEach(function (b) { b.setAttribute("aria-selected", b === rb ? "true" : "false"); });
+          stagePanels.forEach(function (p) { p.classList.toggle("active", p.id === id); });
+        });
+      });
+
+      // 4. Snap & Speak Language Simulator
+      var langMap = {
+        en: '"Conveyor roller 6205-2RS bearing jammed, need 2 pieces urgently — line is stopped."<div style="margin-top:6px;font-size:11px;color:var(--success);font-weight:600;">→ Parsed: 6205-2RS · Qty 2 · Urgency: LINE DOWN (30 km)</div>',
+        hi: '"कन्वेयर रोलर का 6205-2RS बेयरिंग जाम हो गया है, तुरंत 2 पीस चाहिए — लाइन बंद है।"<div style="margin-top:6px;font-size:11px;color:var(--success);font-weight:600;">→ Parsed (Hindi): 6205-2RS · Qty 2 · Urgency: LINE DOWN (30 km)</div>',
+        mr: '"कन्व्हेयर रोलरची 6205-2RS बेअरिंग जाम झाली आहे, लगेच 2 नग हवेत — लाईन बंद आहे।"<div style="margin-top:6px;font-size:11px;color:var(--success);font-weight:600;">→ Parsed (Marathi): 6205-2RS · Qty 2 · Urgency: LINE DOWN (30 km)</div>'
+      };
+      var langText = document.getElementById("langSimText");
+      document.querySelectorAll(".lang-sim-btn").forEach(function (lb) {
+        lb.addEventListener("click", function () {
+          document.querySelectorAll(".lang-sim-btn").forEach(function (b) { b.setAttribute("aria-pressed", b === lb ? "true" : "false"); });
+          var k = lb.getAttribute("data-lang");
+          if (langText && langMap[k]) langText.innerHTML = langMap[k];
+        });
+      });
+
+      // 5. Urgency Simulator
+      var urgMap = {
+        linedown: '<strong>Initial radius: 30 km</strong> · Expiry: 24 h · Auto-widens every <strong>10 min</strong> up to 150 km',
+        urgent: '<strong>Initial radius: 25 km</strong> · Expiry: 72 h · Auto-widens every <strong>30 min</strong> up to 150 km',
+        planned: '<strong>Initial radius: 60 km</strong> · Expiry: 14 days · Auto-widens every <strong>2 hours</strong> up to 150 km'
+      };
+      var urgOut = document.getElementById("urgOutput");
+      document.querySelectorAll(".urg-btn").forEach(function (ub) {
+        ub.addEventListener("click", function () {
+          document.querySelectorAll(".urg-btn").forEach(function (b) { b.setAttribute("aria-pressed", b === ub ? "true" : "false"); });
+          var k = ub.getAttribute("data-urg");
+          if (urgOut && urgMap[k]) urgOut.innerHTML = urgMap[k];
+        });
+      });
+
+      // 6. Technician Substitute Approval Toggle
+      var approveBtn = document.getElementById("techApproveBtn");
+      var approveStatus = document.getElementById("techApproveStatus");
+      var approved = false;
+      if (approveBtn && approveStatus) {
+        approveBtn.addEventListener("click", function () {
+          approved = !approved;
+          if (approved) {
+            approveBtn.textContent = "Approved ✓";
+            approveStatus.innerHTML = '<span style="color:var(--success);font-weight:600;">Technician approval recorded (Maintenance Lead · immutable order snapshot unlocked).</span>';
+          } else {
+            approveBtn.textContent = "Approve Substitute";
+            approveStatus.innerHTML = 'Order checkout is currently locked (<code>409 TECHNICIAN_APPROVAL_REQUIRED</code>). Click "Approve Substitute" to simulate technician sign-off.';
+          }
+        });
+      }
+
+      // 7. DataBridge Sheet Preset Switcher
+      var sheetPresets = {
+        tally: [
+          ["Item Description", "product_name", "SKF 6205-2RS Bearing"],
+          ["Closing Qty", "quantity", "14 Nos"],
+          ["Rate", "selling_price", "₹ 310.50"],
+          ["(No SKU Column)", "internal_product_id", "Auto-ID (SQLite)"]
+        ],
+        shop: [
+          ["Part Name", "product_name", "Omron E2E M12 Sensor"],
+          ["Stock", "quantity", "6 PCS"],
+          ["Make", "brand", "Omron"],
+          ["Rack / Bin", "warehouse", "Shelf B-04"]
+        ],
+        paper: [
+          ["OCR Line 1", "product_name", "Fenner V-Belt B52"],
+          ["OCR Qty", "quantity", "9"],
+          ["OCR Price", "selling_price", "₹ 240"],
+          ["Review State", "status", "Verified Draft"]
+        ]
+      };
+      var sheetBody = document.getElementById("sheetPreviewBody");
+      document.querySelectorAll(".sheet-btn").forEach(function (sb) {
+        sb.addEventListener("click", function () {
+          document.querySelectorAll(".sheet-btn").forEach(function (b) { b.setAttribute("aria-pressed", b === sb ? "true" : "false"); });
+          var rows = sheetPresets[sb.getAttribute("data-sheet")];
+          if (sheetBody && rows) {
+            sheetBody.innerHTML = rows.map(function (r) {
+              return "<tr><td><code>" + r[0] + "</code></td><td><strong>" + r[1] + "</strong></td><td>" + r[2] + "</td></tr>";
+            }).join("");
+          }
+        });
+      });
+
+      // 8. Order Lifecycle Stepper
+      var orderSteps = {
+        placed: '<strong>Order Placed &amp; Stock Reserved:</strong> Immutable buyer/seller GSTIN snapshots locked inside Postgres transaction (<code>SELECT ... FOR UPDATE</code>). Buyer receives one-time 6-digit handover code.',
+        rider: '<strong>Rider Booked &amp; Live Tracking:</strong> Seller books rider; rider opens browser link <code>/track/:token</code> (no app needed) to stream live GPS distance to factory gate.',
+        handover: '<strong>6-Digit Gate Handover &amp; GST Record:</strong> Driver enters buyer\'s 6-digit SHA-256 verified code at gate. Order completes, stock decrements, and reputation score updates.'
+      };
+      var orderOut = document.getElementById("orderStepOutput");
+      document.querySelectorAll(".order-step-btn").forEach(function (ob) {
+        ob.addEventListener("click", function () {
+          document.querySelectorAll(".order-step-btn").forEach(function (b) { b.setAttribute("aria-pressed", b === ob ? "true" : "false"); });
+          var k = ob.getAttribute("data-step");
+          if (orderOut && orderSteps[k]) orderOut.innerHTML = orderSteps[k];
+        });
+      });
+
+      // 9. Industrial Cluster Switcher
+      var clBtns = document.querySelectorAll(".cluster-btn");
+      var clPanels = document.querySelectorAll(".cluster-detail");
+      clBtns.forEach(function (cb) {
+        cb.addEventListener("click", function () {
+          var id = cb.getAttribute("aria-controls");
+          clBtns.forEach(function (b) { b.setAttribute("aria-selected", b === cb ? "true" : "false"); });
+          clPanels.forEach(function (p) { p.classList.toggle("active", p.id === id); });
+        });
+      });
+
+      // 10. FAQ Accordion
+      document.querySelectorAll(".faq-q").forEach(function (q) {
+        q.addEventListener("click", function () {
+          var item = q.parentElement;
+          if (!item) return;
+          var willOpen = !item.classList.contains("open");
+          item.classList.toggle("open", willOpen);
+          q.setAttribute("aria-expanded", willOpen ? "true" : "false");
+          var sign = q.querySelector("span:last-child");
+          if (sign) sign.textContent = willOpen ? "−" : "+";
         });
       });
     })();

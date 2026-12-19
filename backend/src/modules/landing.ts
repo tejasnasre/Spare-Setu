@@ -1,5 +1,5 @@
 /**
- * Public landing page and static assets (logo + Geist fonts) served at `/`.
+ * Public landing page and static assets (logo, photos, Geist fonts) served at `/`.
  */
 import path from "node:path";
 import { Elysia, t } from "elysia";
@@ -14,6 +14,12 @@ const ALLOWED_FONTS = new Set([
   "Geist-Bold.ttf",
   "Geist-ExtraBold.ttf",
 ]);
+const ALLOWED_IMAGES = new Set([
+  "hero-factory.jpg",
+  "dealer-shelf.jpg",
+  "mobile-snap-ai.jpg",
+  "databridge-sync.jpg",
+]);
 
 export const landingModule = new Elysia()
   .get("/", ({ set }) => {
@@ -26,6 +32,16 @@ export const landingModule = new Elysia()
     set.headers["cache-control"] = "public, max-age=86400";
     return Bun.file(path.join(ASSETS_DIR, "logo.jpg"));
   })
+  .get(
+    "/landing/images/:file",
+    ({ params, set }) => {
+      if (!ALLOWED_IMAGES.has(params.file)) throw notFound("Image");
+      set.headers["content-type"] = "image/jpeg";
+      set.headers["cache-control"] = "public, max-age=86400";
+      return Bun.file(path.join(ASSETS_DIR, "images", params.file));
+    },
+    { params: t.Object({ file: t.String({ minLength: 1, maxLength: 64 }) }) },
+  )
   .get(
     "/landing/fonts/:file",
     ({ params, set }) => {

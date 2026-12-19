@@ -35,9 +35,22 @@ describe("landing routes", () => {
     expect(html).toContain("DataBridge");
     expect(html).toContain("#f59e0a");
     expect(html).toContain("/landing/logo.jpg");
+    expect(html).toContain("/landing/images/hero-factory.jpg");
+    expect(html).toContain("/landing/images/dealer-shelf.jpg");
+    expect(html).toContain("/landing/images/mobile-snap-ai.jpg");
+    expect(html).toContain("/landing/images/databridge-sync.jpg");
     expect(html).toContain("/landing/fonts/Geist-Regular.ttf");
     expect(html).toContain(LANDING_LINKS.appDownloadUrl);
     expect(html).toContain(LANDING_LINKS.dataBridgeDownloadUrl);
+    // Downloads CTA appears in Section 2 right after the video card, before Problem and What We Built
+    const videoIdx = html.indexOf('id="demo-video"');
+    const downloadsIdx = html.indexOf('id="downloads"');
+    const problemIdx = html.indexOf('id="problem"');
+    const builtIdx = html.indexOf('id="what-we-built"');
+    expect(videoIdx).toBeGreaterThan(-1);
+    expect(downloadsIdx).toBeGreaterThan(videoIdx);
+    expect(problemIdx).toBeGreaterThan(downloadsIdx);
+    expect(builtIdx).toBeGreaterThan(problemIdx);
     expect(renderLandingHtml().length).toBe(html.length);
   });
 
@@ -47,6 +60,18 @@ describe("landing routes", () => {
     expect(res.headers.get("content-type")).toContain("image/jpeg");
     const buf = await res.arrayBuffer();
     expect(buf.byteLength).toBeGreaterThan(10_000);
+  });
+
+  test("GET /landing/images/:file serves allow-listed photos and rejects unknown files", async () => {
+    for (const img of ["hero-factory.jpg", "dealer-shelf.jpg", "mobile-snap-ai.jpg", "databridge-sync.jpg"]) {
+      const ok = await landingModule.handle(new Request(`http://localhost/landing/images/${img}`));
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get("content-type")).toContain("image/jpeg");
+      expect((await ok.arrayBuffer()).byteLength).toBeGreaterThan(10_000);
+    }
+
+    const bad = await landingModule.handle(new Request("http://localhost/landing/images/secret.jpg"));
+    expect(bad.status).toBe(404);
   });
 
   test("GET /landing/fonts/:file serves allow-listed Geist fonts and rejects unknown files", async () => {
