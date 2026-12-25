@@ -19,7 +19,7 @@ function ThreadRow({ item }: { item: Thread }) {
       <Card style={{ gap: t.spacing.xs, borderColor: unread ? t.colors.accent : t.colors.border, borderWidth: unread ? 1.5 : 1 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <Text variant="label" style={{ flex: 1, fontWeight: unread ? "700" : "500" }} numberOfLines={1}>
-            {item.counterpartyName}
+            {item.counterpartyHidden ? tr("privacy.nameHidden") : item.counterpartyName}
           </Text>
           {unread && <Badge label={num(item.unread)} tone="accent" />}
           <Text variant="caption" color="muted">

@@ -76,7 +76,7 @@ export default function InventoryItemScreen() {
     try {
       await update.mutateAsync({ status });
       setFormKey((k) => k + 1);
-      setActionNote(status === "active" ? tr("inventory.itemActiveAgain") : status === "out_of_stock" ? tr("inventory.markedSoldOut") : tr("inventory.listingPaused"));
+      setActionNote(status === "active" ? tr(viewer.business?.privateMode ? "privacy.relisted" : "inventory.itemActiveAgain") : status === "out_of_stock" ? tr("inventory.markedSoldOut") : tr("inventory.listingPaused"));
     } catch (e) {
       setActionError(e instanceof Error ? e.message : tr("inventory.couldntUpdateStatus"));
     }

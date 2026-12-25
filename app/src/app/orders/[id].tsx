@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, RefreshControl, Share, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Chip, ConfirmDialog, Divider, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { ErrorBox, Loading, orderTone } from "@/components/shop";
+import { HiddenParty } from "@/components/shop/hidden-party";
 import { useBookRider, useCreateOnlinePayment, useOrder, useRaiseDispute, useSubmitReview, useUpdateDeliveryLocation, useUpdateOrderStatus } from "@/lib/queries";
 import { useAppActive } from "@/lib/use-app-active";
 import { pickDocumentFromFiles, uploadMedia, type PickedFile } from "@/lib/media";
@@ -56,6 +57,7 @@ export default function OrderDetail() {
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [riderError, setRiderError] = useState<string | null>(null);
   const [handoverOpen, setHandoverOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [handoverCode, setHandoverCode] = useState("");
   const [handoverError, setHandoverError] = useState<string | null>(null);
   const [locationBusy, setLocationBusy] = useState<string | null>(null);
@@ -90,16 +92,20 @@ export default function OrderDetail() {
   const gst = o.cgstPaise + o.sgstPaise + o.igstPaise;
   const isSeller = o.side === "seller";
   const isBuyer = o.side === "buyer";
+  /** Offered without a name and not confirmed yet: the seller decides now, the buyer waits. */
+  const unnamed = !!o.sellerHidden;
   /** Role gates mirror the API: hide actions this member can't perform (the API would 403). */
   const canFulfil = roleCan(role, { order: ["fulfil"] });
   const canReceive = roleCan(role, { order: ["receive"] });
   const canPay = roleCan(role, { purchase: ["pay_order"] });
-  const canPayOnline = isBuyer && canPay && onlinePaymentsEnabled && o.status !== "cancelled" && o.paymentStatus !== "paid";
+  const canPayOnline = isBuyer && canPay && onlinePaymentsEnabled && !unnamed && o.status !== "cancelled" && o.paymentStatus !== "paid";
   const activeDelivery = !!delivery && activeDeliveryStatuses.includes(delivery.status);
   const showDeliveryCard = !!delivery || (o.fulfilmentMode !== "pickup" && (o.status === "confirmed" || o.status === "out_for_delivery"));
   const canBookRider = isSeller && canFulfil && !delivery && (o.status === "confirmed" || o.status === "out_for_delivery");
   const canChangeRider = isSeller && canFulfil && activeDelivery && (o.status === "confirmed" || o.status === "out_for_delivery");
-  const canConfirmOrder = isSeller && canFulfil && o.status === "placed";
+  const canCancel = roleCan(role, { order: ["cancel"] });
+  // Confirming a hidden order gives our name away; like the API, only let someone who could also decline do it.
+  const canConfirmOrder = isSeller && canFulfil && o.status === "placed" && (!unnamed || canCancel);
   const canMarkReady = isSeller && canFulfil && o.status === "confirmed" && o.fulfilmentMode === "pickup";
   const canMarkDelivered = isSeller && canFulfil && (o.status === "ready_for_pickup" || o.status === "out_for_delivery");
   const canConfirmReceived = isBuyer && canReceive && o.status === "delivered";
@@ -146,6 +152,18 @@ export default function OrderDetail() {
     try {
       await updateStatus.mutateAsync({ status });
       setNotice({ tone: "success", title: tr("orderDetail.orderUpdated") });
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : tr("orderDetail.couldntUpdateOrder"));
+    }
+  }
+
+  /** Seller declines (and stays hidden) or buyer stops waiting. Either way the buyer's other offers reopen. */
+  async function cancelUnnamed() {
+    setCancelOpen(false);
+    setActionError(null);
+    try {
+      await updateStatus.mutateAsync({ status: "cancelled", note: tr(isSeller ? "privacy.declineNote" : "privacy.cancelNote") });
+      if (isBuyer && o.requestId) router.replace(`/requests/${o.requestId}`);
     } catch (e) {
       setActionError(e instanceof Error ? e.message : tr("orderDetail.couldntUpdateOrder"));
     }
@@ -402,14 +420,30 @@ export default function OrderDetail() {
         </Card>
       ) : null}
 
+      {unnamed && isSeller && o.status === "placed" ? (
+        <Notice title={tr("privacy.lookTitle", { buyer: counterparty.tradeName ?? counterparty.legalName })}>{tr("privacy.lookBody")}</Notice>
+      ) : null}
+      {unnamed && isBuyer && o.status === "placed" ? (
+        <Card style={{ gap: t.spacing.md }}>
+          <HiddenParty side="seller" verified />
+          <Text variant="heading">{tr("privacy.waitTitle")}</Text>
+          <Text color="muted">{tr("privacy.waitBody")}</Text>
+          {canCancel ? <Button title={tr("privacy.cancelWait")} variant="secondary" size="sm" loading={updateStatus.isPending} onPress={() => setCancelOpen(true)} /> : null}
+        </Card>
+      ) : null}
+      {unnamed && isBuyer && o.status === "cancelled" ? <Notice tone="warning" title={tr("privacy.declined")} /> : null}
+
       {hasOrderActions ? (
         <View style={{ gap: t.spacing.sm }}>
           {canConfirmOrder ? (
             <Button
-              title={tr("orderDetail.confirmOrder")}
+              title={tr(unnamed ? "privacy.confirmShare" : "orderDetail.confirmOrder")}
               loading={updateStatus.isPending}
               onPress={() => void changeStatus("confirmed")}
             />
+          ) : null}
+          {canConfirmOrder && unnamed ? (
+            <Button title={tr("privacy.decline")} variant="secondary" disabled={updateStatus.isPending} onPress={() => setCancelOpen(true)} />
           ) : null}
           {canMarkReady ? (
             <Button
@@ -450,8 +484,8 @@ export default function OrderDetail() {
         <Text variant="label" color="muted">
           {o.side === "buyer" ? tr("orderDetail.seller") : tr("orderDetail.buyer")}
         </Text>
-        <Text variant="heading">{counterparty.tradeName ?? counterparty.legalName}</Text>
-        <Text color="muted">{counterparty.address}</Text>
+        {unnamed && isBuyer ? <HiddenParty side="seller" verified /> : <Text variant="heading">{counterparty.tradeName ?? counterparty.legalName}</Text>}
+        {!!counterparty.address && <Text color="muted">{counterparty.address}</Text>}
         {!!counterparty.phone && <Text color="link">{counterparty.phone}</Text>}
       </Card>
 
@@ -555,6 +589,16 @@ export default function OrderDetail() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        title={tr(isSeller ? "privacy.declineTitle" : "privacy.cancelTitle")}
+        description={tr(isSeller ? "privacy.declineBody" : "privacy.cancelBody")}
+        confirmLabel={tr(isSeller ? "privacy.decline" : "privacy.cancelWait")}
+        tone="danger"
+        onConfirm={() => void cancelUnnamed()}
+      />
 
       <ConfirmDialog
         open={riderOpen}

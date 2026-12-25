@@ -108,6 +108,7 @@ function InventoryScreen() {
           <Button title={tr("inventory.readRegister")} variant="secondary" size="sm" onPress={() => router.push({ pathname: "/ocr", params: { for: "inventory" } })} />
           <Button title={tr("import.entry")} variant="secondary" size="sm" onPress={() => router.push("/inventory/import")} />
         </View>
+        {viewer.business?.privateMode ? <Notice title={tr("privacy.stockTitle")}>{tr("privacy.stockBody")}</Notice> : null}
         <StockRecommendationsSummary />
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
           <View style={{ flex: 1 }}>

@@ -47,6 +47,7 @@ const icons = {
   back: "chevron-left",
   tag: "tag",
   shield: "shield-check",
+  lock: "lock",
   receipt: "receipt",
   star: "star",
   location: "locate-fixed",

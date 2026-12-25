@@ -56,9 +56,9 @@ function IncomingRow({ item }: { item: IncomingRequest }) {
           {[qty(item.quantity, item.unit), item.rawPartNumber, item.brandText].filter(Boolean).join(" · ")}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.xs }}>
-          <Icon name={item.buyerVerified ? "verified" : "store"} size={14} color={item.buyerVerified ? "accent" : "muted"} />
+          <Icon name={item.buyerHidden ? "lock" : item.buyerVerified ? "verified" : "store"} size={14} color={item.buyerVerified ? "accent" : "muted"} />
           <Text variant="caption" color="muted" style={{ flex: 1 }} numberOfLines={1}>
-            {item.buyerName} · {reasonKeys[item.reason] ? tr(reasonKeys[item.reason]) : label(item.reason)} · {ago(item.createdAt)}
+            {item.buyerHidden ? `${tr("privacy.buyer")} (${tr("privacy.nameHidden")})` : item.buyerName} · {reasonKeys[item.reason] ? tr(reasonKeys[item.reason]) : label(item.reason)} · {ago(item.createdAt)}
           </Text>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>

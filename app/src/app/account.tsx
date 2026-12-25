@@ -12,6 +12,7 @@ import { useAppTheme } from "@/theme";
 import { Avatar, Badge, ConfirmDialog, GrainFill, Icon, List, Notice, Screen, ScreenHeader, Sheet, Switch, Text, type IconName } from "@/components/ui";
 import { initials, num, roleLabel, verificationStatusLabel } from "@/lib/format";
 import { signInContact } from "@/lib/identity";
+import { roleCan } from "@/lib/permissions";
 
 export default function Account() {
   const t = useAppTheme();
@@ -26,10 +27,12 @@ export default function Account() {
   const localePref = useSettingsStore((s) => s.locale);
   const setLocale = useSettingsStore((s) => s.setLocale);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [confirmPublic, setConfirmPublic] = useState(false);
   const [sheet, setSheet] = useState<"appearance" | "language" | null>(null);
   const me = biz.data?.[0];
   const activeBusiness = viewer.business ?? me;
   const receivesRequests = activeBusiness?.acceptsRequests !== false;
+  const privateMode = !!activeBusiness?.privateMode;
   const status = dash.data?.verificationStatus ?? me?.verificationStatus ?? "pending";
   const unread = useUnreadNotifications(!!session);
 
@@ -270,6 +273,28 @@ export default function Account() {
             </List.Section.Content>
           </List.Section>
           <List.Section>
+            <List.Section.Content>
+              <List.Item>
+                <List.Item.Icon>
+                  <Icon name="lock" size={20} color={privateMode ? "accent" : "muted"} />
+                </List.Item.Icon>
+                <List.Item.Content>
+                  <List.Item.Title>{tr("privacy.modeTitle")}</List.Item.Title>
+                  <List.Item.Subtitle>{tr(privateMode ? "privacy.modeOn" : "privacy.modeOff")}</List.Item.Subtitle>
+                </List.Item.Content>
+                <Switch
+                  checked={privateMode}
+                  disabled={!activeBusiness || updateProfile.isPending || !roleCan(activeBusiness.role, { business: ["update"] })}
+                  onCheckedChange={(on) => (on ? updateProfile.mutate({ privateMode: true }) : setConfirmPublic(true))}
+                >
+                  <Switch.Track>
+                    <Switch.Thumb />
+                  </Switch.Track>
+                </Switch>
+              </List.Item>
+            </List.Section.Content>
+          </List.Section>
+          <List.Section>
             <List.Section.Title>{tr("account.buying")}</List.Section.Title>
             <List.Section.Content>{rows(buying)}</List.Section.Content>
           </List.Section>
@@ -323,6 +348,19 @@ export default function Account() {
       </Screen>
 
       {sheets}
+
+      <ConfirmDialog
+        open={confirmPublic}
+        onOpenChange={setConfirmPublic}
+        title={tr("privacy.offTitle")}
+        description={tr("privacy.offBody")}
+        confirmLabel={tr("privacy.offConfirm")}
+        tone="danger"
+        onConfirm={() => {
+          setConfirmPublic(false);
+          updateProfile.mutate({ privateMode: false });
+        }}
+      />
 
       <ConfirmDialog
         open={confirmSignOut}

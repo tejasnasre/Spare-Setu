@@ -27,6 +27,7 @@ type LocalPhoto = PickedFile & { key: string };
 /** One screen, one required field. Everything else helps matching but is optional. */
 function NewRequestScreen() {
   const t = useAppTheme();
+  const viewer = useViewer();
   const tr = useTranslation();
   const p = useLocalSearchParams<{ title?: string; partNumber?: string; urgency?: Urgency }>();
   const [title, setTitle] = useState("");
@@ -195,6 +196,14 @@ function NewRequestScreen() {
       <View style={{ gap: t.spacing.xs }}>
         <Text variant="title">{tr("requestTab.title")}</Text>
         <Text color="muted">{tr("requestTab.subtitle")}</Text>
+        {viewer.business?.privateMode ? (
+          <View style={{ flexDirection: "row", gap: t.spacing.xs, alignItems: "flex-start" }}>
+            <Icon name="lock" size={14} color="accent" />
+            <Text variant="caption" color="muted" style={{ flex: 1 }}>
+              {tr("privacy.requestHint")}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {/* V2 Snap and Speak AI */}

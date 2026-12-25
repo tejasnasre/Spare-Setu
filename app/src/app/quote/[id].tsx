@@ -124,6 +124,7 @@ function QuoteForm({
   const quoted = existingQuote?.status === "submitted";
   const blocked = !open || quoted;
   const verified = verificationStatus === "verified";
+  const privateMode = !!viewer.business?.privateMode;
 
   function setEtaFromText(text: string) {
     setEtaText(text);
@@ -207,6 +208,8 @@ function QuoteForm({
           {r.maxBudgetPaise != null ? tr("quote.budgetStated") : ""}
         </Text>
       </Card>
+
+      {privateMode && !blocked && <Notice title={tr("privacy.offerTitle")}>{tr("privacy.offerBody")}</Notice>}
 
       {!verified && (
         <Notice tone="warning" title={tr("quote.verificationNeededTitle")}>
@@ -352,7 +355,7 @@ function QuoteForm({
         </View>
       </View>
 
-      <Input label={tr("quote.notesOptional")} value={notes} onChangeText={setNotes} placeholder={tr("quote.notesPlaceholder")} multiline style={{ minHeight: 80, textAlignVertical: "top" }} />
+      <Input label={tr("quote.notesOptional")} value={notes} onChangeText={setNotes} placeholder={tr(privateMode ? "privacy.offerNotes" : "quote.notesPlaceholder")} multiline style={{ minHeight: 80, textAlignVertical: "top" }} />
 
       {formError ? <Notice tone="destructive" title={tr("quote.couldntSendQuote")}>{formError}</Notice> : null}
       {submit.error && !formError ? <Notice tone="destructive" title={tr("quote.couldntSendQuote")}>{submit.error.message}</Notice> : null}

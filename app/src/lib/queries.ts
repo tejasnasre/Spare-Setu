@@ -427,6 +427,7 @@ export function useUpdateOrderStatus(orderId: string) {
       qc.invalidateQueries({ queryKey: keys.order(orderId) });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: keys.requests });
+      qc.invalidateQueries({ queryKey: ["request"] }); // a cancelled order reopens the request's other offers
       qc.invalidateQueries({ queryKey: keys.dashboard });
     },
   });
@@ -636,11 +637,11 @@ export function useThreadMessages(threadId: string) {
   });
 }
 
-/** Get-or-create the conversation for a request. Buyer passes the seller; supplier passes nothing. */
+/** Get-or-create the conversation for a request. Buyer passes the offer it's about; supplier passes nothing. */
 export function useStartThread() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { requestId: string; sellerOrganizationId?: string }) => api<Thread>("/v1/threads", { body }),
+    mutationFn: (body: { requestId: string; quoteId?: string }) => api<Thread>("/v1/threads", { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.threads }),
   });
 }

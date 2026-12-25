@@ -2,9 +2,10 @@ import { useState } from "react";
 import { RefreshControl, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAppTheme } from "@/theme";
-import { Badge, Button, Card, Chip, ConfirmDialog, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
+import { Badge, Button, Card, Chip, ConfirmDialog, Icon, Input, Notice, Screen, ScreenHeader, Text } from "@/components/ui";
 import { EmptyState, ErrorBox, Loading, QuoteCard } from "@/components/shop";
 import { SubstituteComparisonRows, SubstituteFinderCard, substituteWarning } from "@/components/shop/substitutes";
+import { HiddenParty } from "@/components/shop/hidden-party";
 import { MediaGallery } from "@/components/media/attachments";
 import {
   useAcceptQuote,
@@ -160,9 +161,9 @@ function BuyerRequestDetail({
     }
   }
 
-  async function messageSeller(sellerOrganizationId: string) {
+  async function messageSeller(quoteId: string) {
     try {
-      const th = await startThread.mutateAsync({ requestId: id, sellerOrganizationId });
+      const th = await startThread.mutateAsync({ requestId: id, quoteId });
       router.push(`/messages/${th.id}`);
     } catch {
       // Shown as a Notice under the offers
@@ -204,6 +205,15 @@ function BuyerRequestDetail({
           <Text variant="caption" color="muted">
             {tr((r.recipientsCount ?? 0) === 1 ? "requestDetail.waveLine_one" : "requestDetail.waveLine_other", { count: num(r.recipientsCount ?? 0) })}
           </Text>
+        ) : null}
+        {/* Always shown, match or not: whether a private factory has the part is its secret. */}
+        {open ? (
+          <View style={{ flexDirection: "row", gap: t.spacing.xs, alignItems: "flex-start" }}>
+            <Icon name="lock" size={14} color="accent" />
+            <Text variant="caption" color="muted" style={{ flex: 1 }}>
+              {tr("privacy.asking")}
+            </Text>
+          </View>
         ) : null}
         {r.neededBy ? (
           <Text variant="caption" color="muted">
@@ -267,7 +277,7 @@ function BuyerRequestDetail({
             accepting={accept.isPending && accept.variables === qt.id}
             onAccept={open && canAcceptQuote ? () => (accept.reset(), setPending(qt.id)) : undefined}
             rejecting={reject.isPending && reject.variables?.quoteId === qt.id}
-            onMessage={qt.organizationId ? () => void messageSeller(qt.organizationId!) : undefined}
+            onMessage={() => void messageSeller(qt.id)}
             messaging={startThread.isPending}
             onReject={
               open && canRejectQuote
@@ -355,7 +365,7 @@ function BuyerRequestDetail({
         open={!!pending}
         onOpenChange={(o) => !o && setPending(null)}
         title={tr("requestDetail.acceptOfferTitle")}
-        description={pendingQuote ? tr("requestDetail.acceptOfferDescription", { quantity: num(pendingQuote.quantity), seller: pendingQuote.seller?.name ?? tr("requestDetail.thisSeller") }) : undefined}
+        description={!pendingQuote ? undefined : pendingQuote.seller?.hidden ? tr("privacy.acceptBody", { quantity: qty(pendingQuote.quantity, r.unit) }) : tr("requestDetail.acceptOfferDescription", { quantity: num(pendingQuote.quantity), seller: pendingQuote.seller?.name ?? tr("requestDetail.thisSeller") })}
         confirmLabel={tr("requestDetail.acceptAndOrder")}
         loading={accept.isPending}
         onConfirm={confirmAccept}
@@ -481,6 +491,11 @@ function SupplierRequestDetail({
               {tr("requestDetail.away", { distance: km(r.distanceKm) })}
             </Text>
           )}
+          {r.buyerHidden && r.inDeliveryArea != null && (
+            <Text variant="caption" color="muted">
+              {tr(r.inDeliveryArea ? "privacy.inArea" : "privacy.outOfArea")}
+            </Text>
+          )}
         </View>
         <Text variant="title">{r.title}</Text>
         <Text color="muted">{[qty(r.quantity, r.unit), r.rawPartNumber, r.brandText ?? r.brandName].filter(Boolean).join(" · ")}</Text>
@@ -498,13 +513,19 @@ function SupplierRequestDetail({
             {tr("requestDetail.buyer")}
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
-            <Text variant="heading" style={{ flex: 1 }}>
-              {buyer.name}
-            </Text>
+            {buyer.hidden ? (
+              <View style={{ flex: 1 }}>
+                <HiddenParty side="buyer" />
+              </View>
+            ) : (
+              <Text variant="heading" style={{ flex: 1 }}>
+                {buyer.name}
+              </Text>
+            )}
             <Badge label={buyer.verificationStatus === "verified" ? tr("requestDetail.verified") : tr("requestDetail.unverified")} tone={buyer.verificationStatus === "verified" ? "success" : "warning"} />
           </View>
-          <Text color="muted" numberOfLines={2}>
-            {[buyer.businessType ? sellerTypeLabel(buyer.businessType) : null, buyer.city, buyer.state].filter(Boolean).join(" · ")}
+          <Text color="muted" numberOfLines={buyer.hidden ? undefined : 2}>
+            {buyer.hidden ? tr("privacy.buyerCard") : [buyer.businessType ? sellerTypeLabel(buyer.businessType) : null, buyer.city, buyer.state].filter(Boolean).join(" · ")}
           </Text>
           {buyer.rating && buyer.rating.count > 0 && (
             <Text variant="caption" color="muted">
@@ -551,7 +572,7 @@ function SupplierRequestDetail({
           <QuoteCard q={liveQuote} />
           <Text variant="caption" color="muted">
             {liveQuote.createdAt ? tr("requestDetail.offerSentLine", { ago: ago(liveQuote.createdAt) }) : ""}
-            {tr("requestDetail.offerSentNote")}
+            {tr(liveQuote.sellerHidden ? "privacy.offerSent" : "requestDetail.offerSentNote")}
           </Text>
           {open && (
             <Button

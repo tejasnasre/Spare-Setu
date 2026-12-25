@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
 import { useAppTheme } from "@/theme";
 import { Badge, Button, Card, Icon, Text, type IconName } from "@/components/ui";
 import { ago, conditionLabel, eta, km, num, orderStatusLabel, requestStatusLabel, roleLabel, rupees, qty, urgencyLabel } from "@/lib/format";
+import { HiddenParty } from "./hidden-party";
 import { SubstituteComparisonRows, substituteWarning } from "./substitutes";
 import { isDevanagariLocale, useTranslation, useEffectiveLocale, type TranslationKey } from "@/lib/i18n";
 import { fontFamilyForWeight } from "@/theme/fonts";
@@ -196,6 +197,7 @@ export function OrderRow({ o, onPress }: { o: Order; onPress?: () => void }) {
   const t = useAppTheme();
   const tr = useTranslation();
   const other = o.side === "buyer" ? o.sellerSnapshot : o.buyerSnapshot;
+  const unnamed = o.side === "buyer" && !!o.sellerHidden;
   return (
     <Row onPress={onPress}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: t.spacing.sm }}>
@@ -209,7 +211,7 @@ export function OrderRow({ o, onPress }: { o: Order; onPress?: () => void }) {
         {num(o.quantity)} × {o.partSnapshot.description}
       </Text>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Meta items={[other.tradeName ?? other.legalName, o.code]} />
+        <Meta items={[unnamed ? `${tr("privacy.seller")} (${tr("privacy.nameHidden")})` : (other.tradeName ?? other.legalName), o.code]} />
         <Text variant="label">{rupees(o.totalPaise)}</Text>
       </View>
     </Row>
@@ -262,7 +264,8 @@ export function QuoteCard({
           <Text variant="label" numberOfLines={2}>
             {q.partDescription}
           </Text>
-          <Meta items={[q.seller?.name, conditionLabel(q.condition), q.warrantyDays ? tr("shop.warrantyDays", { count: num(q.warrantyDays) }) : null]} />
+          {q.seller?.hidden && <HiddenParty side="seller" verified={q.seller.verificationStatus === "verified"} />}
+          <Meta items={[q.seller?.hidden ? null : q.seller?.name, conditionLabel(q.condition), q.warrantyDays ? tr("shop.warrantyDays", { count: num(q.warrantyDays) }) : null]} />
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <Text variant="heading">{rupees(q.unitPricePaise)}</Text>

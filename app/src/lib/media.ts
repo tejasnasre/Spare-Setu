@@ -1,5 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { api } from "./api";
 import type { MediaAsset } from "./types";
 import { translate } from "./i18n";
@@ -96,10 +97,23 @@ function uniqueName(original: string) {
 }
 
 /**
+ * Photos other businesses can see are re-encoded first: that drops the GPS position and phone details
+ * a camera writes into the file. The new name matters too, since it ends up in the photo's link.
+ */
+const SHOWN_TO_OTHERS: MediaPurpose[] = ["request_image", "part_image"];
+
+async function withoutMetadata(file: PickedFile): Promise<PickedFile> {
+  const rendered = await ImageManipulator.manipulate(file.uri).renderAsync();
+  const saved = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.85 });
+  return { uri: saved.uri, name: "photo.jpg", mimeType: "image/jpeg" };
+}
+
+/**
  * Upload one file and register it with our API. Returns the stored media asset
  * whose id can be passed in a request / inventory `mediaIds`.
  */
-export async function uploadMedia(file: PickedFile, purpose: MediaPurpose): Promise<MediaAsset> {
+export async function uploadMedia(picked: PickedFile, purpose: MediaPurpose): Promise<MediaAsset> {
+  const file = SHOWN_TO_OTHERS.includes(purpose) ? await withoutMetadata(picked) : picked;
   const auth = await api<UploadAuth>("/v1/media/upload-auth", { body: { purpose } });
   if (auth.allowedMimeTypes.length && !auth.allowedMimeTypes.includes(file.mimeType)) {
     throw new Error(translate("errors.unsupportedFileType", { type: file.mimeType }));

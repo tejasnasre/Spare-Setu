@@ -15,7 +15,7 @@ export type RequestDraft = {
   followUpQuestion: string | null;
 };
 
-export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean; acceptsRequests?: boolean | null };
+export type MyBusiness = { id: string; name: string; role: string; verificationStatus: string | null; profileComplete: boolean; acceptsRequests?: boolean | null; privateMode?: boolean | null };
 
 /** Private business profile returned by `GET /v1/businesses/me`. */
 export type BusinessProfile = {
@@ -69,6 +69,7 @@ export type BusinessProfileUpdate = {
   offersDelivery?: boolean;
   deliveryRadiusKm?: number;
   acceptsRequests?: boolean;
+  privateMode?: boolean;
 };
 
 export type BusinessProfileResponse = {
@@ -142,13 +143,18 @@ export type PartRequest = {
   brandName?: string | null;
   media?: RequestMedia[];
   distanceKm?: number | null;
+  /** Supplier view: the buyer isn't named to us yet. `inDeliveryArea` stands in for the distance. */
+  buyerHidden?: boolean;
+  inDeliveryArea?: boolean | null;
   closedReason?: string | null;
   seenAt?: string | null;
   declinedAt?: string | null;
 };
 
 export type PublicBusiness = {
-  id: string;
+  id: string | null;
+  /** Private mode: only `name` (a stand-in) and `verificationStatus` are sent. */
+  hidden?: boolean;
   name: string;
   slug?: string;
   logo?: string | null;
@@ -187,11 +193,12 @@ export type IncomingRequest = {
   createdAt: string;
   quotesCount: number;
   reason: string;
-  distanceKm: number;
+  distanceKm: number | null;
   matchedItemId: string | null;
   seenAt: string | null;
   declinedAt: string | null;
   buyerName: string;
+  buyerHidden?: boolean;
   buyerVerified: boolean;
   myQuoteStatus: string | null;
 };
@@ -200,8 +207,8 @@ export type RequestRouting = {
   requestId: string;
   organizationId: string;
   reason: string;
-  matchScore: number;
-  distanceKm: number;
+  matchScore: number | null;
+  distanceKm: number | null;
   matchedItemId: string | null;
   notifiedAt: string;
   seenAt: string | null;
@@ -316,8 +323,8 @@ export type SubstitutesResult = {
 export type Quote = {
   id: string;
   requestId?: string;
-  /** Seller's organization id (present on the buyer's quote list; used to start a chat). */
-  organizationId?: string;
+  /** The buyer's list: this seller isn't named yet. On our own offers: we sent it without our name. */
+  sellerHidden?: boolean;
   partDescription: string;
   partNumber?: string | null;
   brandText?: string | null;
@@ -338,7 +345,7 @@ export type Quote = {
   createdAt?: string;
   status: string;
   distanceKm?: number | null;
-  seller?: { name: string; ratingAvg?: string | number; ratingCount?: number; verificationStatus?: string };
+  seller?: { name: string; hidden?: boolean; ratingAvg?: string | number; ratingCount?: number; verificationStatus?: string };
   /** V4 technician approval flow for substitute / equivalent offers. */
   requiresApproval?: boolean;
   substituteCheck?: SubstituteCheck | null;
@@ -384,6 +391,9 @@ export type Order = {
   code: string;
   status: string;
   side: "buyer" | "seller";
+  /** The seller offered without its name and hasn't confirmed yet, so the buyer can't see who it is. */
+  sellerHidden?: boolean;
+  requestId?: string | null;
   quantity: number;
   unit: string;
   totalPaise: number;
@@ -597,8 +607,9 @@ export type Thread = {
   requestId: string | null;
   orderId: string | null;
   requestTitle: string | null;
-  counterpartyId: string;
+  counterpartyId: string | null;
   counterpartyName: string;
+  counterpartyHidden?: boolean;
   lastMessageAt: string;
   lastMessage: string | null;
   unread: number;
