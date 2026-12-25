@@ -1,14 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { gstinChecksum, normalizeIndianMobile, validateGstin } from "../src/lib/validators/india";
+import { normalizeIndianMobile, validateGstin } from "../src/lib/validators/india";
 import { computeTotals } from "../src/lib/money";
 import { parseCsv } from "../src/lib/csv";
 import { normalizePartNumber, toTsQuery } from "../src/lib/parts";
 import { roleAllows } from "../src/lib/permissions";
-
-export function makeGstin(state: string, pan: string, entity = "1") {
-  const base = `${state}${pan}${entity}Z`;
-  return base + gstinChecksum(base);
-}
 
 describe("GSTIN", () => {
   test("accepts a known-valid GSTIN", () => {

@@ -5,6 +5,7 @@
  */
 if (process.env.E2E === "1") {
   let mockOrderSeq = 0;
+  const run = Date.now().toString(36); // provider order ids are unique in the DB, so runs can't share them
   const mockRazorpay = Bun.serve({
     port: 0,
     async fetch(req) {
@@ -12,7 +13,7 @@ if (process.env.E2E === "1") {
       if (req.method === "POST" && url.pathname === "/v1/orders") {
         const body = (await req.json()) as { amount: number; currency: string; receipt: string };
         return Response.json({
-          id: `order_e2e${++mockOrderSeq}`,
+          id: `order_e2e${run}${++mockOrderSeq}`,
           amount: body.amount,
           currency: body.currency || "INR",
           receipt: body.receipt,

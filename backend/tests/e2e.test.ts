@@ -5,78 +5,24 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { makeGstin } from "./unit.test";
+import { harness } from "./harness";
 
 const enabled = process.env.E2E === "1";
 const d = enabled ? describe : describe.skip;
 
 d("buyer finds a part, supplier quotes, order completes", async () => {
   // Mock Razorpay env + server are configured in tests/setup.ts (bun test preload).
-  const { app } = await import("../src/index");
-  const { db } = await import("../src/db");
-  const S = await import("../src/db/schema");
-  const run = Date.now().toString(36);
-
-  const call = async (method: string, path: string, opts: { cookie?: string; org?: string; body?: unknown; raw?: string; headers?: Record<string, string> } = {}) => {
-    const res = await app.handle(
-      new Request(`http://localhost${path}`, {
-        method,
-        headers: {
-          ...(opts.raw === undefined ? { "content-type": "application/json" } : {}),
-          origin: "http://localhost:3000",
-          ...(opts.cookie ? { cookie: opts.cookie } : {}),
-          ...(opts.org ? { "x-organization-id": opts.org } : {}),
-          ...(opts.headers ?? {}),
-        },
-        body: opts.raw !== undefined ? opts.raw : opts.body === undefined ? undefined : JSON.stringify(opts.body),
-      }),
-    );
-    const text = await res.text();
-    let json: any = null;
-    try { json = JSON.parse(text); } catch { json = text; }
-    return { status: res.status, json, headers: res.headers };
-  };
-
-  const signUp = async (name: string, role?: string) => {
-    const email = `${name}-${run}@example.com`;
-    const r = await call("POST", "/api/auth/sign-up/email", { body: { email, password: "correct-horse-battery", name } });
-    expect(r.status).toBe(200);
-    await db.update(S.user).set({ emailVerified: true, ...(role ? { role } : {}) }).where(eq(S.user.email, email));
-    const s = await call("POST", "/api/auth/sign-in/email", { body: { email, password: "correct-horse-battery" } });
-    expect(s.status).toBe(200);
-    const cookie = s.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-    return { email, cookie, id: s.json.user.id as string };
-  };
-
-  const randomPan = () => {
-    const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-    const r = (n: number) => Array.from({ length: n }, () => L[Math.floor(Math.random() * L.length)]).join("");
-    return `${r(3)}C${r(1)}${String(Math.floor(Math.random() * 9000) + 1000)}${r(1)}`;
-  };
-
-  const bizBody = (type: string, name: string, lat: number, lng: number) => ({
-    businessType: type,
-    legalName: `${name} Pvt Ltd`,
-    tradeName: name,
-    constitution: "private_limited",
-    gstin: makeGstin("27", randomPan()),
-    addressLine1: "Plot 12, MIDC Hingna",
-    city: "Nagpur",
-    district: "Nagpur",
-    pincode: "440016",
-    lat,
-    lng,
-    contactPhone: "98765 43210",
-    contactEmail: `${name.toLowerCase().replace(/\s/g, "")}@example.com`,
-    offersDelivery: true,
-    deliveryRadiusKm: 20,
-    acceptTerms: true,
-  });
+  const { db, S, run, call, signUp, bizBody } = await harness();
 
   let buyer: Awaited<ReturnType<typeof signUp>>, dealer: typeof buyer, staff: typeof buyer, tech: typeof buyer;
   let buyerOrg: string, dealerOrg: string, itemId: string, requestId: string, quoteId: string, orderId: string, code: string;
 
   beforeAll(async () => {
+    // Earlier runs on this database left dealers with the same bearing and requests nearby. Retire them, or
+    // they crowd this run out of the "five best" suppliers and the top stock suggestions.
+    const earlier = (email: string) => db.select({ id: S.businessProfile.organizationId }).from(S.businessProfile).where(eq(S.businessProfile.contactEmail, email));
+    await db.update(S.inventoryItem).set({ status: "paused" }).where(inArray(S.inventoryItem.organizationId, earlier("hingnabearinghouse@example.com")));
+    await db.update(S.partRequest).set({ status: "cancelled" }).where(inArray(S.partRequest.organizationId, earlier("vidarbhacastings@example.com")));
     // Roles must be set before sign-in: sessions are cookie-cached for 5 minutes.
     [buyer, dealer, staff, tech] = [await signUp("buyer"), await signUp("dealer"), await signUp("staff", "admin"), await signUp("technician")];
   });
