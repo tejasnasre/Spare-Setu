@@ -98,6 +98,9 @@ every supplier at once:
 3. **Manual widen** (`POST /v1/requests/:id/widen`): increases the radius and
    immediately alerts the next wave (up to 20 new suppliers) in that radius.
 
+Businesses in [private mode](./private-mode.md) that match are asked in the same wave, on top of the
+numbers above, and are left out of `recipientsCount` so the buyer can't detect them.
+
 ### Match score
 
 `backend/src/lib/matching.ts` ranks stock matches with:

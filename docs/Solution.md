@@ -34,6 +34,7 @@ Problem: [ProblemStatement.md](./ProblemStatement.md) · API reference: [api.md]
    - **GST is computed correctly**: intra-state CGST+SGST and inter-state IGST, in integer **paise**. Delivery is included in the taxable value.
    - An **append-only order event log**, an **audit log** for sensitive actions, and **consent records** (Terms, Privacy, Seller Agreement, versioned, with IP and user agent) support the IT Act and DPDP Act 2023.
    - Contacts (phone, email) are hidden until an order exists. Chat **blocks phone numbers and emails** before an order, to discourage off-platform deals. The buyer's budget ceiling and exact coordinates are never shown to suppliers.
+   - **Private mode** (default for factories): a rival's stock is never listed, only matched silently, and names stay hidden until both sides agree. See [private-mode.md](./private-mode.md).
    - The **handover code** proves delivery: a 6-digit code the buyer shows at pickup or delivery. Only its SHA-256 hash is stored, with a maximum of 5 attempts.
    - Records with order history are **archived, never deleted**. GST law requires keeping books for about 6 years. User deletion detaches personal data but keeps the transactional records.
 5. **Start small, grow by area.** `industrial_area` has an `is_live` flag. We launch in **MIDC Hingna** (seeded), then open Butibori, MIHAN and Kalmeshwar. All matching is radius-based, so new areas need no code changes.

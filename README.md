@@ -73,6 +73,10 @@ Factory line stops ──▶ Buyer posts request            ──▶ 5 best nea
 
 A search page is useless when the local network is still sparse — nobody has listed anything yet. So Spare Setu **broadcasts the request to suppliers who deal in that category/brand nearby, even if they haven't listed the exact part**. The right dealer's phone buzzes even on day one. And if the first wave doesn't reply, the search **auto-widens in timed waves** (line-down: every 10 min, up to 150 km) until someone does — or the buyer widens it manually with one tap.
 
+### Rivals can trade: private mode
+
+The factory that has the part is often your competitor, and it won't show its stock or its name. So **we ask, we don't list**. Private stock is never searchable. We match it silently, the factory can make an unnamed offer ("Verified by Spare Setu", price, time), and names are exchanged only when both sides agree. The seller always decides last, already knowing who is asking. On by default for factories ([how it works](docs/private-mode.md)).
+
 ### The other big insight: safety-critical matching is rule-based, AI only explains
 
 For substitutes, an LLM guessing dimensions could shut down (or damage) a machine. So compatibility is decided by **deterministic rules over a hand-checked bearing table** (exact bore/OD/width + seal-compatibility rules), and AI is allowed only to *explain* a result the rules already verified. The same philosophy applies throughout: transparent, explainable scoring — never a black box.
@@ -136,6 +140,7 @@ Full audited checklist: [`FEATURE-CHECKLIST.md`](FEATURE-CHECKLIST.md). Highligh
 - **KYB for every business**: GSTIN checksum + uniqueness, PAN derived from GSTIN, Udyam validation, human verification queue with documents
 - Only verified sellers can quote; buyers can still post requests before full verification so a stopped line is never blocked by paperwork
 - Role-based access inside a business: owner/admin, procurement (can spend), maintenance (can request/receive, *cannot* spend, *can* approve substitutes), store keeper, sales, viewer — enforced server-side on every call
+- **Private mode**: factories trade without showing their name or stock until both sides agree ([docs](docs/private-mode.md))
 - Privacy by design: supplier view hides budget & exact location; contacts hidden until an order exists; chat blocks phone/email before an order; signed expiring URLs for private documents; audit log; append-only order events
 - Verified businesses & ratings, disputes, reports, admin moderation
 
@@ -157,7 +162,8 @@ Full audited checklist: [`FEATURE-CHECKLIST.md`](FEATURE-CHECKLIST.md). Highligh
 3. **Phone B (dealer):** push notification → incoming inbox → open request → send a quote. For the substitute twist, quote an equivalent (e.g. `6205-ZZ` when `6205-2RS` was asked) and mark it as an alternative.
 4. **Phone A:** quote arrives → see the **Substitute Finder comparison card** (25×52×15 mm, seal caveat) and the "technician approval required" block → approve as maintenance → accept.
 5. **Either phone:** order detail — GST breakup, handover code, **Book rider** → open the rider tracking link in a browser → move → live distance updates. Mark delivered with the code.
-6. **Supplier phone:** *My stock* → photograph a register page (read on-device by PP-OCRv6, then turned into editable rows) / scan label barcodes / import CSV → item live; open *Recommendations* to see demand-based stock suggestions. Bonus: use **voice search** (on-device Whisper) to find a part by speaking in Hindi/Marathi.
+6. **"But that factory is my competitor!"** Search `D1VW001CNJW`: nothing is listed. Post it as a request: a private factory answers with its **name hidden**. Accept, and the factory sees who you are and picks *Confirm and share my name* or *Decline, stay hidden*.
+7. **Supplier phone:** *My stock* → photograph a register page (read on-device by PP-OCRv6, then turned into editable rows) / scan label barcodes / import CSV → item live; open *Recommendations* to see demand-based stock suggestions. Bonus: use **voice search** (on-device Whisper) to find a part by speaking in Hindi/Marathi.
 
 ---
 
@@ -297,7 +303,7 @@ bun run typecheck && bun run lint
 ## 11. Documentation map
 
 - [Problem statement](docs/ProblemStatement.md) · [Solution](docs/Solution.md) · [Feature checklist](FEATURE-CHECKLIST.md)
-- [AI endpoints & Smart Match](docs/ai-and-smart-match.md) · [Substitute Finder](docs/substitute-finder.md)
+- [Private mode](docs/private-mode.md) · [AI endpoints & Smart Match](docs/ai-and-smart-match.md) · [Substitute Finder](docs/substitute-finder.md)
 - [Delivery tracking](docs/delivery-tracking.md) · [Payments](docs/payments.md) · [Notifications](docs/notifications.md)
 - [Stock recommendations](docs/stock-recommendations.md) · [DataBridge API](docs/databridge-api.md) · [Deploy](docs/deploy.md) · [Design system](docs/design-system.md)
 
