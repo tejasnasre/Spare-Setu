@@ -3,6 +3,8 @@
  *  1. POST /v1/media/upload-auth { purpose }  -> signed params + the folder the client must upload into
  *  2. client uploads to ImageKit
  *  3. POST /v1/media { fileId, purpose }      -> server verifies with ImageKit and records the asset
+ *
+ * File URLs reach the other side of a deal before it is agreed, so they must not say whose file it is.
  */
 import { Elysia, t } from "elysia";
 import { and, eq, sql } from "drizzle-orm";
@@ -10,7 +12,8 @@ import { db } from "../db";
 import { mediaAsset, member } from "../db/schema";
 import { context } from "../plugins/context";
 import { http } from "../plugins/http";
-import { deleteFile, getFileDetails, signedUrl, uploadAuth } from "../lib/imagekit";
+import { deleteFile, getFileDetails, signedPhotoUrl, signedUrl, uploadAuth } from "../lib/imagekit";
+import { newUploadFolder, ownsUploadFolder } from "../lib/upload-folder";
 import { forbidden, notFound, unprocessable } from "../lib/errors";
 import { platformRoleAllows } from "../lib/permissions";
 import { Id, oneOf } from "./_shared";
@@ -33,7 +36,8 @@ const IMG = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"
 const AUDIO = ["audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac", "audio/mpeg", "audio/3gpp", "audio/webm", "audio/wav", "audio/x-wav"];
 const RULES: Record<Purpose, { mimes: string[]; maxBytes: number; private: boolean }> = {
   part_image: { mimes: IMG, maxBytes: 8e6, private: false },
-  request_image: { mimes: IMG, maxBytes: 8e6, private: false },
+  // Private: on a public URL anyone can ask ImageKit for the photo's metadata (tr=md-true), GPS included.
+  request_image: { mimes: IMG, maxBytes: 8e6, private: true },
   request_audio: { mimes: AUDIO, maxBytes: 10e6, private: true },
   business_logo: { mimes: IMG, maxBytes: 2e6, private: false },
   avatar: { mimes: IMG, maxBytes: 2e6, private: false },
@@ -44,8 +48,6 @@ const RULES: Record<Purpose, { mimes: string[]; maxBytes: number; private: boole
   import_file: { mimes: ["text/csv", "text/plain", "application/vnd.ms-excel"], maxBytes: 5e6, private: true },
 };
 
-const folderFor = (purpose: Purpose, orgId: string) => `/orgs/${orgId}/${purpose}`;
-
 export const mediaModule = new Elysia({ prefix: "/v1/media", tags: ["Media"] })
   .use(http)
   .use(context)
@@ -53,7 +55,7 @@ export const mediaModule = new Elysia({ prefix: "/v1/media", tags: ["Media"] })
     "/upload-auth",
     ({ body, biz }) => {
       const rule = RULES[body.purpose];
-      return { ...uploadAuth(folderFor(body.purpose, biz.id)), maxBytes: rule.maxBytes, allowedMimeTypes: rule.mimes, isPrivateFile: rule.private };
+      return { ...uploadAuth(newUploadFolder(body.purpose, biz.id)), maxBytes: rule.maxBytes, allowedMimeTypes: rule.mimes, isPrivateFile: rule.private };
     },
     { business: { allowMissingProfile: true }, rateLimit: { max: 60, windowSec: 600, scope: "media.auth" }, body: t.Object({ purpose: PurposeT }) },
   )
@@ -63,12 +65,11 @@ export const mediaModule = new Elysia({ prefix: "/v1/media", tags: ["Media"] })
       const file = await getFileDetails(body.fileId);
       if (!file) throw notFound("Uploaded file");
       const rule = RULES[body.purpose];
-      const folder = folderFor(body.purpose, biz.id) + "/";
       const reject = async (msg: string) => {
         await deleteFile(body.fileId);
         throw unprocessable(msg);
       };
-      if (!file.filePath.startsWith(folder)) return reject("File was uploaded to the wrong folder");
+      if (!ownsUploadFolder(file.filePath, body.purpose, biz.id)) return reject("File was uploaded to the wrong folder");
       const mime = file.mime ?? "";
       if (!rule.mimes.includes(mime)) return reject(`File type ${mime || "unknown"} is not allowed here`);
       if (file.size > rule.maxBytes) return reject("File is too large");
@@ -118,7 +119,8 @@ export const mediaModule = new Elysia({ prefix: "/v1/media", tags: ["Media"] })
         allowed = await counterpartyCanView(m.id, user.id);
       }
       if (!allowed) throw forbidden();
-      return { url: signedUrl(m.url, 600), expiresInSec: 600 };
+      const chatPhoto = m.purpose === "message_attachment" && m.mimeType?.startsWith("image/");
+      return { url: chatPhoto ? signedPhotoUrl(m.url) : signedUrl(m.url, 600), expiresInSec: 600 };
     },
     { auth: true, params: t.Object({ id: Id }) },
   );

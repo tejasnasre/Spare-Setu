@@ -187,6 +187,29 @@ Note: `GET /health` returns `503` with its normal JSON body when the database pi
 }
 ```
 
+### 1.8 Private mode (hidden names and stock)
+
+A business with `privateMode: true` (default for `manufacturer`) is anonymous until a deal is agreed. Rationale and rules: [`docs/private-mode.md`](../docs/private-mode.md). Rules live in `src/lib/privacy.ts`.
+
+| Moment | Supplier sees of the buyer | Buyer sees of the seller |
+| --- | --- | --- |
+| Request posted | `hiddenBusiness` | nothing: not even that private stock matched |
+| Offer sent | `hiddenBusiness` | `hiddenBusiness` + the terms of the offer |
+| Buyer accepts (order `placed`) | **full identity** | still hidden (`sellerHidden: true`) |
+| Seller confirms (`confirmed`) | full identity | **full identity** |
+| Seller declines (`cancelled` from `placed`) | full identity | never revealed |
+
+**hiddenBusiness** replaces `publicBusiness`. It carries no type, rating or distance on purpose:
+
+```json
+{ "id": null, "hidden": true, "name": "Seller (name hidden)", "verificationStatus": "verified" }
+```
+
+- Private stock never appears in `/v1/browse/*`, `/v1/inventory/search`, `inStockNearby`, `matches`, `substitutes` or any count, and can't be bought by id (`404`). Going public or private takes effect at once; cached browse responses can lag by up to 5 minutes.
+- `buyerHidden` / `sellerHidden` / `counterpartyHidden` in responses mean "hidden from you right now" (on orders: "the seller is not named yet"). Hidden parties have `null` ids and `distanceKm: null`.
+- The setting is copied to each request, offer and chat when it is created. Switching it later doesn't unmask them.
+- Text a hidden side writes (request title/description/machine, offer description/brand/notes, chat, rejection and decline reasons) is refused with `422` and `{ field }` if it contains its own name, GSTIN, PAN, phone, email, website or address.
+
 ---
 
 ## 2. Health
@@ -260,7 +283,7 @@ Returns all industrial areas ordered by `isLive` desc, `name` asc. Row fields: `
 
 ## 5. Public Browse (`/v1/browse`)
 
-All browse endpoints are public (no auth) and only expose **live listings**: `inventory_item.status = 'active'` with `available = quantity - reservedQuantity >= 1`.
+All browse endpoints are public (no auth) and only expose **live listings**: `inventory_item.status = 'active'` with `available = quantity - reservedQuantity >= 1`, from businesses that are not in private mode (§1.8).
 
 ### Shared browse shapes
 
@@ -425,7 +448,7 @@ Fuzzy search over normalized part number, aliases and full-text, ordered by scor
 **Response:** `[{ id, name, partNumber, brandId, brandName, categoryId, isVerified, score }]`.
 
 ### `GET /v1/catalog/parts/:id`
-Auth: `auth`. Returns all `part` columns except `searchVector`, plus `aliases: [{ alias, kind }]`. `404` `Part not found`.
+Auth: `auth`. Returns all `part` columns except `searchVector` and `createdByUserId`, plus `aliases: [{ alias, kind }]`. `404` `Part not found`.
 
 ### `POST /v1/catalog/parts`
 Auth: `business` (`business: true`). Rate limit 30 / h (`part.create`). Any business can suggest a catalog part; staff verify later.
@@ -484,6 +507,7 @@ Auth: `business` (`business: true`). Rate limit 30 / h (`part.create`). Any busi
 | `offersDelivery` | boolean, default `false` |
 | `deliveryRadiusKm` | 0–200, default 15 |
 | `acceptsRequests` | boolean, default `true` |
+| `privateMode` | boolean, default `true` for `manufacturer`, else `false` (§1.8) |
 | `defaultPaymentTerms` | PaymentTerms, default `cash_on_delivery` |
 
 Identity normalization failures return `422 UNPROCESSABLE` with `{ field }` details: `"stateCode is required when GSTIN is not provided"`, `"Unsupported state code"`, `"PAN does not match the PAN inside the GSTIN"`, `"PAN format is invalid"`, `"Udyam number must look like UDYAM-MH-20-0012345"`, `"Address state does not match GSTIN state"`, `"Invalid pincode"` (plus validator-specific GSTIN reasons).
@@ -502,7 +526,7 @@ Auth: `auth`. Rate limit 5 / h (`business.create`). Body: `ProfileFields` + `cat
 ### `GET /v1/businesses/mine`
 Auth: `auth`. Lists the caller's memberships.
 
-**Response:** `[{ id, name, logo, role, verificationStatus: string|null, profileComplete: boolean, acceptsRequests: boolean|null }]`.
+**Response:** `[{ id, name, logo, role, verificationStatus: string|null, profileComplete: boolean, acceptsRequests: boolean|null, privateMode: boolean|null }]`.
 
 ### `GET /v1/businesses/me`
 Auth: `business` (`business: true`, profile required). Returns the current business's full private data:
@@ -567,7 +591,7 @@ Auth: `business` (profile required). Params `id` = organization id. Returns publ
   "viewerIsMember": true
 }
 ```
-`brands[].authorisedDealer` reflects `businessBrand.authorisationVerified`. Missing or `suspended` business → `404` `Business not found`.
+`brands[].authorisedDealer` reflects `businessBrand.authorisationVerified`. Missing or `suspended` business → `404` `Business not found`. So does a business in private mode, unless the caller belongs to it or an order has already named it to them.
 
 ### `GET /v1/businesses/me/members`
 Auth: `business` (profile required).
@@ -587,7 +611,7 @@ Direct-to-ImageKit upload flow: request upload credentials, upload from the clie
 | Purpose | Allowed MIME types | Max bytes | Private |
 | --- | --- | --- | --- |
 | `part_image` | jpeg, png, webp, heic, heif | 8 MB | no |
-| `request_image` | jpeg, png, webp, heic, heif | 8 MB | no |
+| `request_image` | jpeg, png, webp, heic, heif | 8 MB | yes (a public link would hand out the photo's GPS data) |
 | `request_audio` | m4a/mp4, x-m4a, m4a, aac, mpeg, 3gpp, webm, wav, x-wav | 10 MB | yes |
 | `business_logo` | images | 2 MB | no |
 | `avatar` | images | 2 MB | no |
@@ -597,7 +621,7 @@ Direct-to-ImageKit upload flow: request upload credentials, upload from the clie
 | `message_attachment` | images + audio + pdf | 10 MB | yes |
 | `import_file` | text/csv, text/plain, application/vnd.ms-excel | 5 MB | yes |
 
-Folder for all uploads: `/orgs/{organizationId}/{purpose}`.
+Every upload gets its own opaque folder, `/u/{48 hex chars}`. File links are seen by the other side of a deal, so the folder must not say whose file it is; the server recognises its own folders by a keyed hash (`src/lib/upload-folder.ts`).
 
 ### `POST /v1/media/upload-auth`
 Auth: `business` with `allowMissingProfile` (implies `business` guard with no profile requirement). Rate limit 60 / 10 min (`media.auth`). Body `{ "purpose": Purpose }`.
@@ -607,7 +631,7 @@ Auth: `business` with `allowMissingProfile` (implies `business` guard with no pr
 {
   "token": "uuidv7", "expire": 1760000000, "signature": "hmac...",
   "publicKey": "...", "urlEndpoint": "https://ik.imagekit.io/...",
-  "folder": "/orgs/{orgId}/{purpose}",
+  "folder": "/u/{48 hex chars}",
   "maxBytes": 8000000,
   "allowedMimeTypes": ["image/jpeg", "..."],
   "isPrivateFile": false
@@ -619,7 +643,7 @@ Auth: `business` with `allowMissingProfile` (implies `business` guard with no pr
 Auth: `business` with `allowMissingProfile`. Rate limit 60 / 10 min (`media.register`). Body `{ "fileId": string ≤64, "purpose": Purpose }`.
 
 Fetches file metadata from ImageKit (`getFileDetails`; invalid/missing file → `404` `"Uploaded file not found"`; ImageKit failure → `502 STORAGE_ERROR` `"Could not verify the uploaded file"`). Validations (on failure the remote ImageKit file is deleted and the request returns `422 UNPROCESSABLE`):
-- `"File was uploaded to the wrong folder"` — `filePath` must start with `/orgs/{orgId}/{purpose}/`
+- `"File was uploaded to the wrong folder"` — `filePath` must be in a folder issued to this business for this purpose
 - `"File type <mime> is not allowed here"`
 - `"File is too large"`
 - `"This file must be uploaded as private"`
@@ -684,7 +708,7 @@ Query:
 - `condition` — Condition optional
 - `quantity` — number ≥1 optional (minimum available)
 
-Excludes the caller's own organization; limit 40; only verified sellers, active stock with `available >= quantity`.
+Excludes the caller's own organization and sellers in private mode; limit 40; only verified sellers, active stock with `available >= quantity`.
 
 **Response:** array of stock matches:
 
@@ -822,6 +846,8 @@ Behavior & validation:
 - Defaults: `urgency = urgent`; `acceptableConditions = ["new","new_old_stock"]`; `acceptEquivalents = true`; `deliveryPreference = either`; `unit = catalog.defaultUnit ?? "piece"`; `normalizedPartNumber` derived from final raw PN; `code = REQ-XXXXXX`.
 - `searchRadiusKm` default by urgency: `line_down` 30, `urgent` 25, `planned` 60.
 - Expiry by urgency: `line_down` 24 h, `urgent` 72 h, `planned` 14 days.
+- `buyerHidden` is copied from the business's `privateMode`.
+- Private businesses that match are alerted on top of the wave and are not included in `recipientsCount` or `inStockNearby` (§1.8).
 - Attaches media in order; dispatches **wave 1** alerting up to 5 best suppliers (stock matches first, then likely suppliers by category/brand/distance, max 60 recipients total across waves) and notifies them (in-app, plus email/SMS for relevant alerts); audits `request.created`.
 
 **201 Response:** `{ request: <stripped part_request row>, inStockNearby: <StockMatch[] from findStock, filtered textScore>=0.3, max 20> }`.
@@ -847,6 +873,7 @@ Auth: `business` + `quote:read`. Supplier inbox: requests routed to this busines
   "distanceKm": 4.2, "matchedItemId": "...|null",
   "seenAt": "...|null", "declinedAt": "...|null",
   "buyerName": "...", "buyerVerified": true,
+  "buyerHidden": false, // true: buyerName is "Buyer (name hidden)", distanceKm is null
   "myQuoteStatus": "submitted | ... | null"
 }
 ```
@@ -854,7 +881,7 @@ Auth: `business` + `quote:read`. Supplier inbox: requests routed to this busines
 ### `GET /v1/requests/nearby`
 Auth: `business` + `quote:read`. Rate limit 30 / min (`request.nearby`). Open/quoted, unexpired requests from other businesses within radius. Query: `radiusKm?` 1–200 (default `max(business.deliveryRadiusKm, 25)`), `categoryId?`. Max 50, sorted line_down first then distance.
 
-**Response:** array of `{ id, code, title, rawPartNumber, brandText, quantity, unit, urgency, categoryId, expiresAt, quotesCount, distanceKm }`.
+**Response:** array of `{ id, code, title, rawPartNumber, brandText, quantity, unit, urgency, categoryId, expiresAt, quotesCount, buyerHidden, distanceKm }`. `distanceKm` is `null` for a hidden buyer.
 
 ### `GET /v1/requests/:id`
 Auth: `business` + `request:read`. Two views depending on caller:
@@ -865,9 +892,10 @@ Auth: `business` + `request:read`. Two views depending on caller:
   "view": "buyer",
   "request": { /* stripped request + brandName, media: [{ id, url, mimeType }] (private URLs signed 600s) */ },
   "quotes": [{
-    /* all quote columns */
-    "seller": "publicBusiness (logo null, slug \"\")",
-    "distanceKm": 4.2,
+    /* all quote columns; without organizationId, createdByUserId, inventoryItemId while sellerHidden */
+    "sellerHidden": false,
+    "seller": "publicBusiness (logo null, slug \"\") | hiddenBusiness",
+    "distanceKm": 4.2, // null while sellerHidden
     "requiresApproval": false,
     "substituteCheck": { "requiresApproval": false, "verified": null, "comparison": null, "why": [], "warning": null }
   }]
@@ -880,10 +908,12 @@ Quotes are ordered by `etaMinutes` asc.
 {
   "view": "supplier",
   "request": {
-    /* stripped request minus maxBudgetPaise/lat/lng, plus brandName, media, distanceKm */
+    /* stripped request minus maxBudgetPaise/lat/lng, plus brandName, media, distanceKm; while buyerHidden also minus organizationId/createdByUserId */
+    "buyerHidden": false,
+    "inDeliveryArea": true // inside this supplier's deliveryRadiusKm; null if it doesn't deliver
   },
-  "buyer": "publicBusiness | null",
-  "myQuote": { /* latest quote by this supplier or null */ },
+  "buyer": "publicBusiness | hiddenBusiness | null",
+  "myQuote": { /* latest quote by this supplier or null; the substitute approver's name and note are null while buyerHidden */ },
   "routing": { /* request_recipient row or null: { requestId, organizationId, reason, matchScore, distanceKm, matchedItemId, wave, seenAt, declinedAt, declineReason, createdAt } */ }
 }
 ```
@@ -944,7 +974,8 @@ Validations & behavior:
 - `isEquivalent` true but buyer `acceptEquivalents = false` → `422` `"Buyer wants the exact part, not an equivalent"`.
 - `quantity > request.quantity` → `422` `"Buyer needs <n>; you can't quote more"` `{ field: "quantity" }`.
 - `fulfilmentMode = pickup` when buyer wants `delivery` → `422` `"Buyer needs delivery"`; non-pickup when buyer wants `pickup` → `422` `"Buyer will pick up"`.
-- `seller_delivery`: profile must `offersDelivery` (`422` `"Enable delivery in your business profile first"`) and buyer distance must be ≤ `deliveryRadiusKm` (`422` `"Buyer is X km away, outside your Y km delivery radius"`).
+- `seller_delivery`: profile must `offersDelivery` (`422` `"Enable delivery in your business profile first"`) and buyer distance must be ≤ `deliveryRadiusKm` (`422` `"Buyer is X km away, outside your Y km delivery radius"`; no distance is given for a hidden buyer).
+- `sellerHidden` is copied from the business's `privateMode`.
 - Linked `inventoryItemId`: must belong to seller and be `active` (`422` `"Linked stock item is not active"` `{ field: "inventoryItemId" }`) with available ≥ quoted quantity (`422` `"Only N available in that stock item"`).
 - `validUntil = min(now + validForHours (default 24h), request.expiresAt, now + 7 days)`.
 - Inserts quote with `gstRatePercent` default `"18"`, `deliveryFeePaise` default 0, `warrantyDays` default 0, `paymentTerms` default supplier's `defaultPaymentTerms`, `status: "submitted"`.
@@ -983,13 +1014,15 @@ Runs `acceptQuote` in one transaction:
 - Attaches any request thread for this seller to the new order (`thread.orderId`).
 - Route notifies seller (`order.placed` + SMS/email) and audits `order.placed`.
 
-**201 Response:** `{ order: <order row without handoverCodeHash>, handoverCode: "123456" }` (note: `order` still contains `handoverAttempts` from this route; list/detail endpoints strip it).
+**201 Response:** `{ order: presented order, handoverCode: "123456" }`.
 
 ---
 
 ## 12. Orders (`/v1/orders`)
 
-"Presented" order (used by order endpoints): all `order` columns **minus** `handoverCodeHash` and `handoverAttempts`, plus `side: "buyer" | "seller" | null` relative to the acting organization.
+"Presented" order (used by order endpoints): all `order` columns **minus** `handoverCodeHash` and `handoverAttempts`, plus `side: "buyer" | "seller" | null` relative to the acting organization and `sellerHidden` (the seller of an unnamed offer hasn't confirmed yet).
+
+While `sellerHidden` is true the buyer gets `sellerOrganizationId`, `inventoryItemId`, `invoiceMediaId` and the seller's ids in `events` as `null`, and a placeholder `sellerSnapshot`/`counterparty`. The seller sees the buyer in full: this is its last look before confirming. Until then online payment and invoice upload return `409`, and confirming needs both `order:fulfil` and `order:cancel`.
 
 Order row columns include: `id`, `code` (`ORD-…`), `buyerOrganizationId`, `sellerOrganizationId`, `requestId`, `quoteId`, `inventoryItemId`, `placedByUserId`, `status`, `fulfilmentMode`, `quantity`, `unit`, `unitPricePaise`, `gstRatePercent`, `subtotalPaise`, `cgstPaise`, `sgstPaise`, `igstPaise`, `deliveryFeePaise`, `totalPaise`, `currency`, `paymentTerms`, `paymentStatus`, `buyerPoNumber`, `sellerInvoiceNumber`, `invoiceMediaId`, `buyerSnapshot`, `sellerSnapshot`, `partSnapshot` (`{ description, partNumber, brand, condition, hsnCode, isEquivalent }`), `substituteApproval`, `deliveryAddress`, `deliveryLat`, `deliveryLng`, `handoverCodeHash`, `handoverAttempts`, `expectedAt`, `confirmedAt`, `readyAt`, `dispatchedAt`, `deliveredAt`, `completedAt`, `cancelledAt`, `cancelledByOrganizationId`, `cancelReason`, `createdAt`, `updatedAt`.
 
@@ -1017,7 +1050,7 @@ Transition effects:
 - Delivered/cancelled closes any open rider delivery (status `delivered`/`cancelled`, timestamp) and appends a `delivery_event`.
 - Stock: cancelling a `placed`/`confirmed`/`ready_for_pickup`/`out_for_delivery` order releases reserved quantity; `delivered` decrements both `quantity` and `reservedQuantity` (floor 0) and sets `out_of_stock` if quantity reaches 0.
 - `completed` (from non-disputed) increments `ordersCompleted` on both businesses; seller cancellation increments seller's `ordersCancelledBySelf`.
-- Requests: `delivered`/`completed` sets linked request `ordered` → `fulfilled`; `cancelled` re-opens linked `ordered`/`fulfilled` unexpired requests to `quoted` (if quotesCount > 0) or `open`.
+- Requests: `delivered`/`completed` sets linked request `ordered` → `fulfilled`; `cancelled` re-opens linked `ordered`/`fulfilled` unexpired requests to `quoted` (if quotesCount > 0) or `open`, puts back the still-valid offers that were closed with `"Buyer chose another offer"`, and closes the offer behind the order (`withdrawn` if the seller cancelled, else `rejected`).
 
 ### `GET /v1/orders`
 Auth: `business` + `order:read`. Query: `Pagination` + `side?` (`buyer|seller|any`, default any) + `active?` (BooleanString; active = `placed, confirmed, ready_for_pickup, out_for_delivery, delivered, disputed`) + `status?`. Keyset page of presented orders, newest first.
@@ -1294,7 +1327,8 @@ Auth: `business` + `message:read`. Lists caller's threads (either side), max 100
 {
   "id": "threadId", "requestId": "...|null", "orderId": "...|null",
   "requestTitle": "...|null",
-  "counterpartyId": "orgId", "counterpartyName": "...",
+  "counterpartyId": "orgId | null", "counterpartyName": "...",
+  "counterpartyHidden": false, // true: id is null, name is "Buyer/Seller (name hidden)" (§1.8)
   "lastMessageAt": "...",
   "lastMessage": "body of latest message | null" // attachment-only messages show null here
   "unread": 2 // count of messages from the other org newer than caller's last_read_at
@@ -1302,22 +1336,22 @@ Auth: `business` + `message:read`. Lists caller's threads (either side), max 100
 ```
 
 ### `POST /v1/threads`
-Auth: `business` + `message:send`. Get-or-create the thread for a request. Body `{ "requestId": Id, "sellerOrganizationId"?: Id }`.
+Auth: `business` + `message:send`. Get-or-create the thread for a request. Body `{ "requestId": Id, "quoteId"?: Id, "sellerOrganizationId"?: Id }`.
 
 - Request missing → `404` `Request not found`.
-- If caller is the buyer (owns request): `sellerOrganizationId` is required (`422` `"sellerOrganizationId is required"`) and must be in `request_recipient` for this request, else `403` `"You can only message suppliers this request was sent to"`.
+- If caller is the buyer (owns request): pass `quoteId`, the offer to talk about (works for unnamed sellers too). `sellerOrganizationId` is still accepted for named sellers in `request_recipient` for this request, else `403` `"You can only message suppliers this request was sent to"`. A business in private mode gets that same answer, so it can't be used to test who was asked. Neither given → `422` `"quoteId is required"`.
 - If caller is a supplier: must pass `supplierCanSee`, else `404` `Request not found`.
-- Upserts by `(requestId, sellerOrganizationId)` (unique) and returns the thread row.
+- Upserts by `(requestId, sellerOrganizationId)` (unique) and returns the thread row; a hidden counterparty's organization id is `null`.
 
 ### `GET /v1/threads/:id/messages`
-Auth: `business` + `message:read`. Caller must be buyer or seller on the thread, else `404` `Conversation not found`. Query: `Pagination` (default limit **50**, max 100). Returns keyset page `{ items, nextCursor }` ordered newest-first by id desc (message rows: `id`, `threadId`, `senderUserId`, `senderOrganizationId`, `body`, `mediaId`, `createdAt`). Side effect: upserts `thread_read` for the caller's org with `lastReadAt = now`.
+Auth: `business` + `message:read`. Caller must be buyer or seller on the thread, else `404` `Conversation not found`. Query: `Pagination` (default limit **50**, max 100). Returns keyset page `{ items, nextCursor }` ordered newest-first by id desc (message rows: `id`, `threadId`, `senderUserId`, `senderOrganizationId`, `body`, `mediaId`, `createdAt`; the sender ids are `null` for a hidden counterparty). Side effect: upserts `thread_read` for the caller's org with `lastReadAt = now`.
 
 ### `POST /v1/threads/:id/messages`
 Auth: `business` + `message:send`. Rate limit 60 / min (`message.send`). Body `{ "body"?: string 1–2000, "mediaId"?: Id }`.
 
 - Neither `body` nor `mediaId` → `422` `"Message is empty"`.
 - `mediaId` must be owned by the business with purpose `message_attachment`, else `422` `"Invalid attachment"`.
-- Contact-info guard before an order exists: if the thread has no `orderId` and `body` matches an Indian mobile-like number or an email pattern (`/(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|[\w.+-]+@[\w-]+\.[\w.]+/`) → `422` `"Phone numbers and emails are shared automatically once an order is placed. Please keep the chat on Spare Setu until then."`.
+- Contact-info guard before the deal: if no order exists yet, or its seller is still hidden, and `body` matches an Indian mobile-like number or an email pattern (`/(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}|[\w.+-]+@[\w-]+\.[\w.]+/`) → `422` `"Phone numbers and emails are shared automatically once an order is placed. Please keep the chat on Spare Setu until then."`.
 - Inserts the message, updates `thread.lastMessageAt = now`, notifies the other organization (`message.new`, body sliced to 120 chars or `📎 Attachment`).
 
 **201 Response:** message row.

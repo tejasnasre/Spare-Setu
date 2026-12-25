@@ -528,6 +528,7 @@ async function main() {
       offersDelivery: biz.type === "dealer" || biz.type === "distributor",
       deliveryRadiusKm: biz.type === "dealer" ? 25 : 15,
       acceptsRequests: biz.type !== "manufacturer",
+      privateMode: biz.type === "manufacturer", // same default as onboarding
       verificationStatus: "verified",
       verifiedAt: new Date(),
       ratingAvg: String((3.5 + Math.random() * 1.5).toFixed(2)),

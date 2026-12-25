@@ -4,7 +4,8 @@ import { db } from "../db";
 import { businessProfile, dispute, mediaAsset, order, orderDelivery, orderEvent, review } from "../db/schema";
 import { context } from "../plugins/context";
 import { http } from "../plugins/http";
-import { buyListing, regenerateHandoverCode, sideOf, transition } from "../lib/orders";
+import { buyListing, presentOrder, regenerateHandoverCode, sideOf, transition } from "../lib/orders";
+import { assertUnnamed, sellerIsHidden } from "../lib/privacy";
 import { roleAllows } from "../lib/permissions";
 import { notifyOrg } from "../lib/notify";
 import { orderPlacedSms } from "../lib/sms";
@@ -17,11 +18,6 @@ import { FulfilmentT, Id, Pagination, ShortText, page, oneOf } from "./_shared";
 
 type OrderRow = typeof order.$inferSelect;
 const ACTIVE = ["placed", "confirmed", "ready_for_pickup", "out_for_delivery", "delivered", "disputed"] as const;
-
-function present(o: OrderRow, orgId: string) {
-  const { handoverCodeHash, handoverAttempts, ...rest } = o;
-  return { ...rest, side: sideOf(o, orgId) };
-}
 
 async function loadMine(id: string, orgId: string) {
   const [o] = await db.select().from(order).where(and(eq(order.id, id), or(eq(order.buyerOrganizationId, orgId), eq(order.sellerOrganizationId, orgId))));
@@ -84,7 +80,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
         )
         .orderBy(desc(order.id))
         .limit(limit + 1);
-      return page(rows.map((o) => present(o, biz.id)), limit);
+      return page(rows.map((o) => presentOrder(o, biz.id)), limit);
     },
     {
       business: { can: { order: ["read"] } },
@@ -105,7 +101,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
       notifySellerOfOrder(o);
       await audit({ actorUserId: user.id, organizationId: biz.id, action: "order.placed", entityType: "order", entityId: o.id, ip, meta: { direct: true } });
       set.status = 201;
-      return { order: present(o, biz.id), handoverCode };
+      return { order: presentOrder(o, biz.id), handoverCode };
     },
     {
       business: { can: { purchase: ["place_order"] } },
@@ -127,7 +123,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
   .post(
     "/checkout",
     async ({ body, biz, user, ip, set }) => {
-      const placed: { inventoryItemId: string; order: ReturnType<typeof present>; handoverCode: string }[] = [];
+      const placed: { inventoryItemId: string; order: ReturnType<typeof presentOrder>; handoverCode: string }[] = [];
       const failed: { inventoryItemId: string; error: string }[] = [];
       for (const line of body.lines) {
         try {
@@ -139,7 +135,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
             deliveryAddress: body.deliveryAddress,
           });
           notifySellerOfOrder(o);
-          placed.push({ inventoryItemId: line.inventoryItemId, order: present(o, biz.id), handoverCode });
+          placed.push({ inventoryItemId: line.inventoryItemId, order: presentOrder(o, biz.id), handoverCode });
         } catch (e) {
           failed.push({ inventoryItemId: line.inventoryItemId, error: e instanceof Error ? e.message : "Could not place order" });
         }
@@ -174,12 +170,13 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
         db.select().from(dispute).where(eq(dispute.orderId, o.id)),
         db.select().from(orderDelivery).where(eq(orderDelivery.orderId, o.id)).then((rows) => rows[0] ?? null),
       ]);
+      const shown = presentOrder(o, biz.id);
       return {
-        order: present(o, biz.id),
+        order: shown,
         // Contact details come from the legal snapshots — visible only to the two parties.
-        counterparty: sideOf(o, biz.id) === "buyer" ? o.sellerSnapshot : o.buyerSnapshot,
+        counterparty: shown.side === "buyer" ? shown.sellerSnapshot : shown.buyerSnapshot,
         delivery: delivery ? presentDelivery(delivery, o) : null,
-        events,
+        events: shown.side === "buyer" && shown.sellerHidden ? events.map((e) => (e.actorOrganizationId === biz.id ? e : { ...e, actorUserId: null, actorOrganizationId: null })) : events,
         reviews,
         disputes,
         canReview: o.status === "completed" && !reviews.some((r) => r.reviewerOrganizationId === biz.id),
@@ -195,24 +192,30 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
     async ({ params, body, biz, user, ip }) => {
       const o = await loadMine(params.id, biz.id);
       const side = sideOf(o, biz.id)!;
+      const unnamed = sellerIsHidden(o);
       const needs =
         body.status === "completed"
           ? { order: ["receive"] as const }
           : body.status === "cancelled"
             ? { order: ["cancel"] as const }
-            : { order: ["fulfil"] as const };
+            : // Confirming a hidden order gives the business's name away, so it takes someone who could also have declined.
+              { order: unnamed ? (["fulfil", "cancel"] as const) : (["fulfil"] as const) };
       if (!roleAllows(biz.role, needs as never)) throw forbidden(`Your role (${biz.role}) can't do this`);
+      if (unnamed && side === "seller" && body.status !== "confirmed") assertUnnamed(biz.profile, { note: body.note });
 
       const { after } = await transition({ orderId: o.id, to: body.status, side, actorUserId: user.id, actorOrgId: biz.id, note: body.note, handoverCode: body.handoverCode });
       const other = side === "buyer" ? o.sellerOrganizationId : o.buyerOrganizationId;
       void notifyOrg(other, { order: ["read"] }, {
         type: "order.status",
         title: `${o.code}: ${STATUS_COPY[body.status] ?? body.status}`,
-        body: body.note ?? o.partSnapshot.description,
+        body:
+          unnamed && body.status === "confirmed"
+            ? `${o.sellerSnapshot.tradeName ?? o.sellerSnapshot.legalName} has your part. Their address and phone are in the order.`
+            : (body.note ?? o.partSnapshot.description),
         data: { orderId: o.id, status: body.status },
       });
       await audit({ actorUserId: user.id, organizationId: biz.id, action: `order.${body.status}`, entityType: "order", entityId: o.id, ip });
-      return present(after, biz.id);
+      return presentOrder(after, biz.id);
     },
     {
       business: true,
@@ -239,10 +242,11 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
       const o = await loadMine(params.id, biz.id);
       if (sideOf(o, biz.id) !== "seller") throw forbidden("Only the seller attaches the invoice");
       if (o.status === "cancelled") throw conflict("Order is cancelled");
+      if (sellerIsHidden(o)) throw conflict("Confirm the order first. The invoice carries your name.");
       const [m] = await db.select().from(mediaAsset).where(and(eq(mediaAsset.id, body.mediaId), eq(mediaAsset.organizationId, biz.id), eq(mediaAsset.purpose, "invoice")));
       if (!m) throw notFound("Invoice file");
       const [u] = await db.update(order).set({ invoiceMediaId: m.id, sellerInvoiceNumber: body.invoiceNumber }).where(eq(order.id, o.id)).returning();
-      return present(u!, biz.id);
+      return presentOrder(u!, biz.id);
     },
     {
       business: { can: { order: ["fulfil"] } },
@@ -259,7 +263,7 @@ export const ordersModule = new Elysia({ prefix: "/v1/orders", tags: ["Orders"] 
       if (sideOf(o, biz.id) !== "seller") throw forbidden("Only the seller records payment received");
       const [u] = await db.update(order).set({ paymentStatus: body.paymentStatus }).where(eq(order.id, o.id)).returning();
       await db.insert(orderEvent).values({ orderId: o.id, actorUserId: user.id, actorOrganizationId: biz.id, fromStatus: o.status, toStatus: o.status, note: `Payment marked ${body.paymentStatus}${body.reference ? ` (ref ${body.reference})` : ""}` });
-      return present(u!, biz.id);
+      return presentOrder(u!, biz.id);
     },
     {
       business: { can: { order: ["fulfil"] } },

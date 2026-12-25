@@ -66,3 +66,6 @@ export function signedUrl(url: string, ttlSec = 600) {
   const sep = url.includes("?") ? "&" : "?";
   return `${url}${sep}ik-t=${expiry}&ik-s=${sig}`;
 }
+
+/** Signed link to a private photo without its metadata (GPS, phone model). The signature covers `tr`, so it can't be changed to one that keeps it. */
+export const signedPhotoUrl = (url: string, ttlSec = 600) => signedUrl(`${url}${url.includes("?") ? "&" : "?"}tr=md-false`, ttlSec);

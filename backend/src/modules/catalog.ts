@@ -116,7 +116,7 @@ export const catalogModule = new Elysia({ prefix: "/v1/catalog", tags: ["Catalog
       const [p] = await db.select().from(part).where(eq(part.id, params.id));
       if (!p) throw notFound("Part");
       const aliases = await db.select({ alias: partAlias.alias, kind: partAlias.kind }).from(partAlias).where(eq(partAlias.partId, p.id));
-      const { searchVector, ...rest } = p;
+      const { searchVector, createdByUserId, ...rest } = p; // who added a part says who uses it
       return { ...rest, aliases };
     },
     { auth: true, params: t.Object({ id: Id }) },

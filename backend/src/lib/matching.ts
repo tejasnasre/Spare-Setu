@@ -12,8 +12,30 @@
 import { and, eq, ne, sql, type SQL } from "drizzle-orm";
 import { db } from "../db";
 import { brand, businessProfile, inventoryItem, organization } from "../db/schema";
-import { distanceKmSql, withinBox } from "./geo";
+import { CELL_ERROR_KM, cellDistanceKmSql, distanceKmSql, withinBox } from "./geo";
 import { normalizePartNumber, toTsQuery } from "./parts";
+
+/**
+ * Which businesses a match may return. "public" is the default and safe to show a buyer. "private" returns
+ * only businesses in private mode (lib/privacy.ts), and only to decide whom to alert: never send it to a buyer.
+ */
+export type Audience = "public" | "private";
+
+/** Distance and reach for one audience. Private businesses are placed by grid cell, so probing with small radii finds nothing finer. */
+function within(q: { lat: number; lng: number; radiusKm: number }, audience: Audience) {
+  const hidden = audience === "private";
+  const { lat, lng, privateMode } = businessProfile;
+  const dist = hidden ? cellDistanceKmSql(lat, lng, q.lat, q.lng) : distanceKmSql(lat, lng, q.lat, q.lng);
+  const reachKm = q.radiusKm + (hidden ? CELL_ERROR_KM : 0);
+  return {
+    dist,
+    inReach: and(
+      eq(privateMode, hidden),
+      withinBox(lat, lng, q.lat, q.lng, reachKm + (hidden ? CELL_ERROR_KM : 0)),
+      sql`${dist} <= ${reachKm}`,
+    ),
+  };
+}
 
 export type MatchQuery = {
   text: string;
@@ -26,12 +48,13 @@ export type MatchQuery = {
   minQuantity?: number;
   excludeOrgId?: string;
   limit?: number;
+  audience?: Audience;
 };
 
 export async function findStock(q: MatchQuery) {
   const n = normalizePartNumber(q.partNumber) ?? normalizePartNumber(q.text);
   const tsq = toTsQuery([q.text, q.partNumber].filter(Boolean).join(" "));
-  const dist = distanceKmSql(businessProfile.lat, businessProfile.lng, q.lat, q.lng);
+  const { dist, inReach } = within(q, q.audience ?? "public");
 
   // Parts equivalent to the requested one via the catalog (cross references, superseded numbers).
   // Every number for the same catalog part(s): canonical PN + all aliases (cross-brand equivalents,
@@ -98,8 +121,7 @@ export async function findStock(q: MatchQuery) {
         eq(businessProfile.verificationStatus, "verified"),
         q.excludeOrgId ? ne(inventoryItem.organizationId, q.excludeOrgId) : undefined,
         q.conditions?.length ? sql`${inventoryItem.condition}::text = any(${`{${q.conditions.join(",")}}`}::text[])` : undefined,
-        withinBox(businessProfile.lat, businessProfile.lng, q.lat, q.lng, q.radiusKm),
-        sql`${dist} <= ${q.radiusKm}`,
+        inReach,
         textMatch,
       ),
     )
@@ -112,8 +134,8 @@ export async function findStock(q: MatchQuery) {
  * that deal in the category (or brand) and accept requests, within radius.
  * This is what makes the network useful while stock data is still sparse.
  */
-export async function findLikelySuppliers(q: { lat: number; lng: number; radiusKm: number; categoryId?: string | null; brandId?: string | null; excludeOrgId: string; limit?: number }) {
-  const dist = distanceKmSql(businessProfile.lat, businessProfile.lng, q.lat, q.lng);
+export async function findLikelySuppliers(q: { lat: number; lng: number; radiusKm: number; categoryId?: string | null; brandId?: string | null; excludeOrgId: string; limit?: number; audience?: Audience }) {
+  const { dist, inReach } = within(q, q.audience ?? "public");
   const dealsIn = sql`(
     ${q.categoryId ? sql`exists (select 1 from business_category bc join part_category pc on pc.id = bc.category_id
         where bc.organization_id = ${businessProfile.organizationId} and (pc.id = ${q.categoryId} or pc.id = (select parent_id from part_category where id = ${q.categoryId}))) or` : sql``}
@@ -128,8 +150,7 @@ export async function findLikelySuppliers(q: { lat: number; lng: number; radiusK
         eq(businessProfile.verificationStatus, "verified"),
         eq(businessProfile.acceptsRequests, true),
         ne(businessProfile.organizationId, q.excludeOrgId),
-        withinBox(businessProfile.lat, businessProfile.lng, q.lat, q.lng, q.radiusKm),
-        sql`${dist} <= ${q.radiusKm}`,
+        inReach,
         q.categoryId || q.brandId ? dealsIn : sql`${businessProfile.businessType} in ('dealer','distributor','repair_shop','oem_service_center')`,
       ),
     )

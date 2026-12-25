@@ -6,7 +6,7 @@
  * human review of uploaded documents by Spare Setu staff (see modules/admin.ts).
  */
 import { Elysia, t } from "elysia";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { db } from "../db";
 import {
   brand,
@@ -17,6 +17,7 @@ import {
   legalAcceptance,
   mediaAsset,
   member,
+  order,
   organization,
   partCategory,
   verificationDocument,
@@ -65,6 +66,8 @@ const ProfileFields = {
   offersDelivery: t.Optional(t.Boolean()),
   deliveryRadiusKm: t.Optional(t.Number({ minimum: 0, maximum: 200 })),
   acceptsRequests: t.Optional(t.Boolean()),
+  /** Hide the name and stock from other businesses (lib/privacy.ts). Applies to new requests and offers. */
+  privateMode: t.Optional(t.Boolean()),
   defaultPaymentTerms: t.Optional(PaymentTermsT),
 };
 
@@ -141,6 +144,21 @@ export function publicBusiness(p: typeof businessProfile.$inferSelect, org: { na
   };
 }
 
+/** Has `them` already been named to `me` by an order? If so its profile is no secret any more. */
+async function haveDealt(me: string, them: string) {
+  const [o] = await db
+    .select({ id: order.id })
+    .from(order)
+    .where(
+      or(
+        and(eq(order.sellerOrganizationId, me), eq(order.buyerOrganizationId, them)),
+        and(eq(order.buyerOrganizationId, me), eq(order.sellerOrganizationId, them), or(eq(order.sellerHidden, false), isNotNull(order.confirmedAt))),
+      ),
+    )
+    .limit(1);
+  return !!o;
+}
+
 async function setCategories(orgId: string, ids: string[]) {
   const uniq = [...new Set(ids)];
   if (uniq.length) {
@@ -201,6 +219,8 @@ export const businessModule = new Elysia({ prefix: "/v1/businesses", tags: ["Bus
             offersDelivery: body.offersDelivery ?? false,
             deliveryRadiusKm: body.deliveryRadiusKm ?? 15,
             acceptsRequests: body.acceptsRequests ?? true,
+            // A factory's neighbours are its rivals; dealers and repair shops want to be found.
+            privateMode: body.privateMode ?? body.businessType === "manufacturer",
             defaultPaymentTerms: body.defaultPaymentTerms ?? "cash_on_delivery",
             ...(identity as Required<Pick<typeof identity, "state" | "stateCode" | "contactPhone">>),
           })
@@ -258,6 +278,7 @@ export const businessModule = new Elysia({ prefix: "/v1/businesses", tags: ["Bus
         verificationStatus: r.profile?.verificationStatus ?? null,
         profileComplete: !!r.profile,
         acceptsRequests: r.profile?.acceptsRequests ?? null,
+        privateMode: r.profile?.privateMode ?? null,
       }));
     },
     { auth: true },
@@ -442,6 +463,7 @@ export const businessModule = new Elysia({ prefix: "/v1/businesses", tags: ["Bus
         .innerJoin(organization, eq(organization.id, businessProfile.organizationId))
         .where(eq(businessProfile.organizationId, params.id));
       if (!row || row.p.verificationStatus === "suspended") throw notFound("Business");
+      if (row.p.privateMode && params.id !== biz.id && !(await haveDealt(biz.id, params.id))) throw notFound("Business");
       const [cats, brands] = await Promise.all([
         db.select({ id: partCategory.id, name: partCategory.name }).from(businessCategory).innerJoin(partCategory, eq(partCategory.id, businessCategory.categoryId)).where(eq(businessCategory.organizationId, params.id)),
         db.select({ id: brand.id, name: brand.name, authorisedDealer: businessBrand.authorisationVerified }).from(businessBrand).innerJoin(brand, eq(brand.id, businessBrand.brandId)).where(eq(businessBrand.organizationId, params.id)),

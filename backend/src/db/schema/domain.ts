@@ -268,6 +268,11 @@ export const businessProfile = pgTable(
     deliveryRadiusKm: real().notNull().default(15),
     /** Will this business receive broadcast requests for categories it deals in? */
     acceptsRequests: boolean().notNull().default(true),
+    /**
+     * Private mode (docs/private-mode.md): stock is never listed, only matched silently, and the name
+     * stays hidden until a deal is agreed. On by default for factories, whose neighbours are rivals.
+     */
+    privateMode: boolean().notNull().default(false),
     defaultPaymentTerms: paymentTerms().notNull().default("cash_on_delivery"),
     verificationStatus: verificationStatus().notNull().default("unverified"),
     verificationSubmittedAt: timestamp({ withTimezone: true }),
@@ -489,6 +494,8 @@ export const partRequest = pgTable(
     waveCount: integer().notNull().default(1),
     /** When the latest alert wave went out — the sweeper widens if no quote arrives after a delay. */
     lastWaveAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    /** Posted in private mode: suppliers don't see who is asking until the buyer accepts their offer. */
+    buyerHidden: boolean().notNull().default(false),
     searchVector: tsvector().generatedAlwaysAs(
       sql`to_tsvector('simple', coalesce(title,'') || ' ' || coalesce(raw_part_number,'') || ' ' || coalesce(normalized_part_number,'') || ' ' || coalesce(brand_text,'') || ' ' || coalesce(description,'') || ' ' || coalesce(machine_info,''))`,
     ),
@@ -562,6 +569,8 @@ export const quote = pgTable(
     paymentTerms: paymentTerms().notNull().default("cash_on_delivery"),
     notes: text(),
     validUntil: timestamp({ withTimezone: true }).notNull(),
+    /** Offered in private mode: the buyer sees the seller's name only once the seller confirms the order. */
+    sellerHidden: boolean().notNull().default(false),
     status: quoteStatus().notNull().default("submitted"),
     rejectionReason: text(),
     /** V4: technician approval for a substitute/equivalent quote, recorded before ordering. */
@@ -642,6 +651,8 @@ export const order = pgTable(
     buyerPoNumber: text(),
     sellerInvoiceNumber: text(),
     invoiceMediaId: text().references(() => mediaAsset.id, { onDelete: "set null" }),
+    /** Copied from the quote. The seller stays unnamed to the buyer while `confirmedAt` is null (lib/privacy.ts). */
+    sellerHidden: boolean().notNull().default(false),
     // Legal snapshots at the moment of ordering — never change afterwards.
     buyerSnapshot: jsonb().$type<PartySnapshot>().notNull(),
     sellerSnapshot: jsonb().$type<PartySnapshot>().notNull(),
@@ -824,6 +835,8 @@ export const thread = pgTable(
     orderId: text().references(() => order.id, { onDelete: "cascade" }),
     buyerOrganizationId: text().notNull().references(() => organization.id, { onDelete: "cascade" }),
     sellerOrganizationId: text().notNull().references(() => organization.id, { onDelete: "cascade" }),
+    /** The seller was in private mode when the chat opened, so the buyer doesn't see who they are talking to. */
+    sellerHidden: boolean().notNull().default(false),
     lastMessageAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     createdAt: createdAt(),
   },

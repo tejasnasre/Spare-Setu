@@ -8,11 +8,14 @@
  *
  * Provider-wide failures (network, 429, 5xx) stop the run and are retried next tick without
  * penalising rows. A provider rejecting one specific input backs that row off exponentially.
+ *
+ * Private stock is never searched, so it is not sent to the provider either (lib/privacy.ts).
  */
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { brand, inventoryItem, inventoryMedia, listingEmbedding, listingImageEmbedding, mediaAsset, partCategory } from "../db/schema";
 import { EmbeddingError, GEMINI_MODEL, geminiDocumentText, providers, sniffImage, type ImageInput } from "../lib/embeddings";
+import { listedPublicly } from "../lib/privacy";
 import { env } from "../config/env";
 import { log } from "../lib/logger";
 
@@ -91,6 +94,7 @@ export async function indexListingText(limit = 50) {
     .where(
       and(
         eq(inventoryItem.status, "active"),
+        listedPublicly,
         sql`(${listingEmbedding.retryAt} is null or ${listingEmbedding.retryAt} <= now())`,
         sql`(${listingEmbedding.inventoryItemId} is null or ${listingEmbedding.updatedAt} < ${inventoryItem.updatedAt} or ${listingEmbedding.gemini} is null)`,
       ),
@@ -182,7 +186,7 @@ export async function indexListingImages(limit = 18) {
     .selectDistinct({ id: mediaAsset.id, url: mediaAsset.url, attempts: listingImageEmbedding.attempts })
     .from(mediaAsset)
     .innerJoin(inventoryMedia, eq(inventoryMedia.mediaId, mediaAsset.id))
-    .innerJoin(inventoryItem, and(eq(inventoryItem.id, inventoryMedia.inventoryItemId), eq(inventoryItem.status, "active")))
+    .innerJoin(inventoryItem, and(eq(inventoryItem.id, inventoryMedia.inventoryItemId), eq(inventoryItem.status, "active"), listedPublicly))
     .leftJoin(listingImageEmbedding, eq(listingImageEmbedding.mediaId, mediaAsset.id))
     .where(
       and(

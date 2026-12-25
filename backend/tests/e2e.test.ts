@@ -88,19 +88,24 @@ d("buyer finds a part, supplier quotes, order completes", async () => {
     // Smart Match: wave 1 alerts at most the five best suppliers, recorded with wave 1.
     expect(r.json.request.recipientsCount).toBeLessThanOrEqual(5);
     expect(r.json.request.waveCount).toBe(1);
-    const recips = await db.select().from(S.requestRecipient).where(eq(S.requestRecipient.requestId, requestId));
-    expect(recips.length).toBe(r.json.request.recipientsCount);
+    const recips = await db
+      .select({ wave: S.requestRecipient.wave, privateMode: S.businessProfile.privateMode })
+      .from(S.requestRecipient)
+      .innerJoin(S.businessProfile, eq(S.businessProfile.organizationId, S.requestRecipient.organizationId))
+      .where(eq(S.requestRecipient.requestId, requestId));
+    // Private businesses are asked too but not counted: tests/private-mode.test.ts.
+    expect(recips.filter((x) => !x.privateMode).length).toBe(r.json.request.recipientsCount);
     expect(recips.every((x) => x.wave === 1)).toBe(true);
   });
 
-  test("supplier sees it in the inbox; budget and exact location are hidden", async () => {
+  test("supplier sees it in the inbox; budget, location and the factory's name are hidden", async () => {
     const inbox = await call("GET", "/v1/requests/incoming", { cookie: dealer.cookie, org: dealerOrg });
     expect(inbox.json.items.some((i: any) => i.id === requestId && i.reason === "stock_match")).toBe(true);
     const det = await call("GET", `/v1/requests/${requestId}`, { cookie: dealer.cookie, org: dealerOrg });
     expect(det.json.view).toBe("supplier");
     expect(det.json.request.lat).toBeUndefined();
     expect(det.json.request.maxBudgetPaise).toBeUndefined();
-    expect(det.json.buyer.gstinMasked).toContain("XXXX");
+    expect(det.json.buyer).toEqual({ id: null, hidden: true, name: "Buyer (name hidden)", verificationStatus: "verified" });
   });
 
   test("chat blocks phone numbers before an order", async () => {

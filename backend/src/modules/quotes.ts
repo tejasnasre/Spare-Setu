@@ -1,6 +1,8 @@
 /**
  * Quotes: a verified supplier's offer against a request. Price, condition,
  * and — most importantly for a stopped line — how fast the part can be in hand (etaMinutes).
+ *
+ * A supplier in private mode offers without its name; see lib/privacy.ts for when each side is named.
  */
 import { Elysia, t } from "elysia";
 import { and, desc, eq, lt, sql } from "drizzle-orm";
@@ -8,13 +10,14 @@ import { db } from "../db";
 import { inventoryItem, partRequest, quote, requestRecipient } from "../db/schema";
 import { context } from "../plugins/context";
 import { http } from "../plugins/http";
-import { supplierCanSee } from "./requests";
-import { acceptQuote } from "../lib/orders";
+import { supplierCanSee, withinReachOf } from "./requests";
+import { acceptQuote, presentOrder } from "../lib/orders";
 import { evaluateQuoteSubstitute } from "../lib/bearings";
 import { notifyOrg } from "../lib/notify";
 import { orderPlacedSms } from "../lib/sms";
 import { audit } from "../lib/audit";
 import { haversineKm } from "../lib/geo";
+import { assertUnnamed, buyerIsHiddenFrom, CONTACT_RE, quoteForBuyer, quoteForSeller } from "../lib/privacy";
 import { env } from "../config/env";
 import { conflict, notFound, unprocessable } from "../lib/errors";
 import { formatInr } from "../lib/format";
@@ -39,9 +42,15 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
       if (body.fulfilmentMode === "pickup" && req.deliveryPreference === "delivery") throw unprocessable("Buyer needs delivery");
       if (body.fulfilmentMode !== "pickup" && req.deliveryPreference === "pickup") throw unprocessable("Buyer will pick up");
       if (body.fulfilmentMode === "seller_delivery") {
-        const d = haversineKm(req.lat, req.lng, biz.profile.lat, biz.profile.lng);
         if (!biz.profile.offersDelivery) throw unprocessable("Enable delivery in your business profile first");
-        if (d > biz.profile.deliveryRadiusKm) throw unprocessable(`Buyer is ${d.toFixed(1)} km away, outside your ${biz.profile.deliveryRadiusKm} km delivery radius`);
+        if (!withinReachOf(req, biz.profile, biz.profile.deliveryRadiusKm)) {
+          const away = req.buyerHidden ? "" : `${haversineKm(req.lat, req.lng, biz.profile.lat, biz.profile.lng).toFixed(1)} km away, `;
+          throw unprocessable(`Buyer is ${away}outside your ${biz.profile.deliveryRadiusKm} km delivery radius`);
+        }
+      }
+      if (biz.profile.privateMode) {
+        assertUnnamed(biz.profile, { partDescription: body.partDescription, brandText: body.brandText, notes: body.notes });
+        if (body.notes && CONTACT_RE.test(body.notes)) throw unprocessable("Remove the phone number to stay hidden. Contacts are shared once you both agree to the deal.", { field: "notes" });
       }
 
       if (body.inventoryItemId) {
@@ -76,6 +85,7 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
             paymentTerms: body.paymentTerms ?? biz.profile.defaultPaymentTerms,
             notes: body.notes,
             validUntil,
+            sellerHidden: biz.profile.privateMode,
           })
           .returning();
         await tx
@@ -132,13 +142,13 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
     async ({ query, biz }) => {
       const limit = query.limit ?? 20;
       const rows = await db
-        .select({ q: quote, requestTitle: partRequest.title, requestCode: partRequest.code, requestStatus: partRequest.status })
+        .select({ q: quote, requestTitle: partRequest.title, requestCode: partRequest.code, requestStatus: partRequest.status, buyerHidden: buyerIsHiddenFrom(biz.id) })
         .from(quote)
         .innerJoin(partRequest, eq(partRequest.id, quote.requestId))
         .where(and(eq(quote.organizationId, biz.id), query.status ? eq(quote.status, query.status) : undefined, query.cursor ? lt(quote.id, query.cursor) : undefined))
         .orderBy(desc(quote.id))
         .limit(limit + 1);
-      const p = page(rows.map((r) => ({ ...r.q, request: { title: r.requestTitle, code: r.requestCode, status: r.requestStatus } })), limit);
+      const p = page(rows.map((r) => ({ ...quoteForSeller(r.q, r.buyerHidden), request: { title: r.requestTitle, code: r.requestCode, status: r.requestStatus } })), limit);
       return p;
     },
     {
@@ -168,12 +178,13 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
     "/v1/quotes/:id/reject",
     async ({ params, body, biz }) => {
       const [q] = await db
-        .select({ id: quote.id, status: quote.status, sellerId: quote.organizationId, requestTitle: partRequest.title, requestId: partRequest.id })
+        .select({ id: quote.id, status: quote.status, sellerId: quote.organizationId, requestTitle: partRequest.title, requestId: partRequest.id, buyerHidden: partRequest.buyerHidden })
         .from(quote)
         .innerJoin(partRequest, eq(partRequest.id, quote.requestId))
         .where(and(eq(quote.id, params.id), eq(partRequest.organizationId, biz.id)));
       if (!q) throw notFound("Quote");
       if (q.status !== "submitted") throw conflict(`Quote is ${q.status}`);
+      if (q.buyerHidden) assertUnnamed(biz.profile, { reason: body.reason }); // the seller reads this
       await db.update(quote).set({ status: "rejected", rejectionReason: body.reason }).where(eq(quote.id, q.id));
       void notifyOrg(q.sellerId, { quote: ["read"] }, { type: "quote.rejected", title: "Offer not accepted", body: `${q.requestTitle}: ${body.reason ?? "buyer went with another offer"}`, data: { quoteId: q.id, requestId: q.requestId } });
       return { ok: true };
@@ -219,7 +230,8 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
         ip,
         meta: { requestId: row.req.id, partNumber: row.q.partNumber, role: biz.role, note },
       });
-      return updated!;
+      // Only live offers can be approved, so an unnamed seller is still unnamed here.
+      return quoteForBuyer(updated!, updated!.sellerHidden);
     },
     {
       business: { can: { purchase: ["approve_substitute"] } },
@@ -234,12 +246,18 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
     "/v1/quotes/:id/accept",
     async ({ params, body, biz, user, ip, set }) => {
       const { order, handoverCode } = await acceptQuote({ quoteId: params.id, buyerOrgId: biz.id, userId: user.id, buyerPoNumber: body.buyerPoNumber, deliveryAddress: body.deliveryAddress });
+      const what = `${order.quantity} × ${order.partSnapshot.description}`;
+      const buyerName = order.buyerSnapshot.tradeName ?? order.buyerSnapshot.legalName;
       void notifyOrg(order.sellerOrganizationId, { order: ["fulfil"] }, {
         type: "order.placed",
-        title: `🎉 Order ${order.code} placed`,
-        body: `${order.quantity} × ${order.partSnapshot.description} — confirm it now`,
+        title: order.sellerHidden ? `${buyerName} accepted your offer` : `🎉 Order ${order.code} placed`,
+        body: order.sellerHidden ? `${what}. They can't see your name yet. Confirm to share it, or decline and stay hidden.` : `${what} — confirm it now`,
         data: { orderId: order.id },
-        email: { subject: `New order ${order.code} on Spare Setu`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/orders/${order.id}`, ctaLabel: "Confirm order" },
+        email: {
+          subject: `New order ${order.code} on Spare Setu`,
+          ctaUrl: `${env.appUrl.replace(/\/$/, "")}/orders/${order.id}`,
+          ctaLabel: order.sellerHidden ? "Review order" : "Confirm order",
+        },
         sms: {
           text: orderPlacedSms({
             code: order.code,
@@ -253,8 +271,7 @@ export const quotesModule = new Elysia({ tags: ["Quotes"] })
       });
       await audit({ actorUserId: user.id, organizationId: biz.id, action: "order.placed", entityType: "order", entityId: order.id, ip, meta: { quoteId: params.id, totalPaise: order.totalPaise } });
       set.status = 201;
-      const { handoverCodeHash, ...safe } = order;
-      return { order: safe, handoverCode };
+      return { order: presentOrder(order, biz.id), handoverCode };
     },
     {
       business: { can: { purchase: ["accept_quote"] } },

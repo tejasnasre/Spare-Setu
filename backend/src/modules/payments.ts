@@ -16,6 +16,7 @@ import { order, payment } from "../db/schema";
 import { context } from "../plugins/context";
 import { http } from "../plugins/http";
 import { sideOf } from "../lib/orders";
+import { sellerIsHidden } from "../lib/privacy";
 import { notifyOrg } from "../lib/notify";
 import { audit } from "../lib/audit";
 import { AppError, conflict, forbidden, notFound, unprocessable } from "../lib/errors";
@@ -258,6 +259,8 @@ export const paymentsModule = new Elysia({ tags: ["Payments"] })
       if (!o) throw notFound("Order");
       if (sideOf(o, biz.id) !== "buyer") throw forbidden("Only the buyer can pay for an order");
       if (o.status === "cancelled") throw conflict("Order is cancelled");
+      // The checkout page names the seller, and a seller that may still decline shouldn't be paid.
+      if (sellerIsHidden(o)) throw conflict("You can pay once the seller confirms the order");
       if (o.paymentStatus === "paid") throw conflict("Order is already paid");
       if (o.currency !== "INR") throw unprocessable("Online payments support INR orders only");
       if (o.totalPaise < 100) throw unprocessable("Order amount is too small for online payment");

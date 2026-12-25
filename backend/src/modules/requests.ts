@@ -6,6 +6,9 @@
  *   2. broadcast the request to suppliers who list it OR deal in that category/brand nearby,
  *      so it works even when nobody's stock list is complete.
  * Suppliers answer from their inbox with quotes (see quotes.ts).
+ *
+ * Businesses in private mode are asked quietly: the buyer never learns that one was matched, and a
+ * buyer in private mode is not named to suppliers until it accepts their offer (lib/privacy.ts).
  */
 import { Elysia, t } from "elysia";
 import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
@@ -14,6 +17,7 @@ import {
   brand,
   businessProfile,
   mediaAsset,
+  order,
   organization,
   part,
   partRequest,
@@ -23,14 +27,15 @@ import {
 } from "../db/schema";
 import { context, type BusinessCtx } from "../plugins/context";
 import { http } from "../plugins/http";
-import { findLikelySuppliers, findStock } from "../lib/matching";
+import { findLikelySuppliers, findStock, type Audience } from "../lib/matching";
 import { normalizePartNumber } from "../lib/parts";
 import { evaluateQuoteSubstitute } from "../lib/bearings";
-import { distanceKmSql, haversineKm } from "../lib/geo";
+import { cellDistanceKmSql, distanceKmSql, haversineKm, mayBeWithin } from "../lib/geo";
+import { assertUnnamed, buyerIsHiddenFrom, dealState, hiddenBusiness, HIDDEN_NAME, identifies, quoteForBuyer, quoteForSeller, sellerIsHidden } from "../lib/privacy";
 import { shortCode } from "../lib/ids";
 import { notifyOrg } from "../lib/notify";
 import { requestAlertSms } from "../lib/sms";
-import { signedUrl } from "../lib/imagekit";
+import { signedPhotoUrl, signedUrl } from "../lib/imagekit";
 import { audit } from "../lib/audit";
 import { env } from "../config/env";
 import { conflict, forbidden, notFound, unprocessable } from "../lib/errors";
@@ -61,9 +66,10 @@ function strip(r: Req) {
 }
 
 /** Rank candidate suppliers for a request within a radius: stock matches first, then dealers by distance. */
-async function supplierCandidates(req: Req, radiusKm: number) {
+async function supplierCandidates(req: Req, radiusKm: number, audience: Audience) {
   const [stock, likely] = await Promise.all([
     findStock({
+      audience,
       text: [req.title, req.brandText].filter(Boolean).join(" "),
       partNumber: req.rawPartNumber,
       partId: req.partId,
@@ -75,6 +81,7 @@ async function supplierCandidates(req: Req, radiusKm: number) {
       limit: 50,
     }),
     findLikelySuppliers({
+      audience,
       lat: req.lat,
       lng: req.lng,
       radiusKm,
@@ -109,14 +116,16 @@ async function supplierCandidates(req: Req, radiusKm: number) {
   return { stock, ordered: [...recipients.values()] };
 }
 
-function notifyWave(req: Req, inserted: { organizationId: string; reason: string }[]) {
+function notifyWave(req: Req, inserted: { organizationId: string; reason: string }[], quiet: Set<string>) {
   const lineDown = req.urgency === "line_down";
   void Promise.allSettled(
     inserted.map((r) =>
       notifyOrg(r.organizationId, { quote: ["create"] }, {
         type: lineDown ? "request.line_down" : "request.new",
         title: lineDown ? `🚨 Line down: ${req.title}` : `New request: ${req.title}`,
-        body: `${req.quantity} ${req.unit}${r.reason === "stock_match" ? " — matches your stock" : ""}. Reply fast to win the order.`,
+        body: `${req.quantity} ${req.unit}${r.reason === "stock_match" ? " — matches your stock" : ""}. ${
+          quiet.has(r.organizationId) ? "The buyer isn't told we asked you. You can offer without showing your name." : "Reply fast to win the order."
+        }`,
         data: { requestId: req.id, code: req.code },
         email: lineDown
           ? { subject: `Line-down request near you: ${req.title}`, ctaUrl: `${env.appUrl.replace(/\/$/, "")}/incoming/${req.id}`, ctaLabel: "Send a quote" }
@@ -143,16 +152,21 @@ function notifyWave(req: Req, inserted: { organizationId: string; reason: string
  * Send one alert wave: pick the highest-ranked suppliers not contacted yet, record
  * them with the wave number and notify them. Idempotent per supplier. Returns the
  * request's in-stock matches for the buyer (not just the notified wave).
+ *
+ * Private businesses are asked on top of the wave and left out of `recipientsCount`. If they took up
+ * wave slots or were counted, a buyer could tell from the number that a hidden factory has the part.
  */
 export async function dispatchWave(req: Req, opts: { wave: number; limit: number; radiusKm?: number }) {
   const radiusKm = opts.radiusKm ?? req.searchRadiusKm;
-  const { stock, ordered } = await supplierCandidates(req, radiusKm);
-  const existing = await db
-    .select({ organizationId: requestRecipient.organizationId })
-    .from(requestRecipient)
-    .where(eq(requestRecipient.requestId, req.id));
+  const [open, hidden, existing] = await Promise.all([
+    supplierCandidates(req, radiusKm, "public"),
+    supplierCandidates(req, radiusKm, "private"),
+    db.select({ organizationId: requestRecipient.organizationId }).from(requestRecipient).where(eq(requestRecipient.requestId, req.id)),
+  ]);
   const seen = new Set(existing.map((e) => e.organizationId));
-  const picked = ordered.filter((r) => !seen.has(r.organizationId)).slice(0, opts.limit);
+  const next = (list: typeof open.ordered) => list.filter((r) => !seen.has(r.organizationId)).slice(0, opts.limit);
+  const picked = [...next(open.ordered), ...next(hidden.ordered)];
+  const quiet = new Set(hidden.ordered.map((r) => r.organizationId));
   const inserted = picked.length
     ? await db
         .insert(requestRecipient)
@@ -163,15 +177,15 @@ export async function dispatchWave(req: Req, opts: { wave: number; limit: number
   await db
     .update(partRequest)
     .set({
-      recipientsCount: sql`${partRequest.recipientsCount} + ${inserted.length}`,
+      recipientsCount: sql`${partRequest.recipientsCount} + ${inserted.filter((r) => !quiet.has(r.organizationId)).length}`,
       waveCount: sql`greatest(${partRequest.waveCount}, ${opts.wave})`,
       lastWaveAt: new Date(),
       ...(opts.radiusKm !== undefined ? { searchRadiusKm: opts.radiusKm } : {}),
     })
     .where(eq(partRequest.id, req.id));
-  if (inserted.length) notifyWave(req, inserted);
+  if (inserted.length) notifyWave(req, inserted, quiet);
   log.info("request.wave", { requestId: req.id, wave: opts.wave, radiusKm, inserted: inserted.length });
-  return { inserted: inserted.length, stockMatches: stock.filter((s) => s.textScore >= 0.3).slice(0, 20) };
+  return { inserted: inserted.length, stockMatches: open.stock.filter((s) => s.textScore >= 0.3).slice(0, 20) };
 }
 
 /** Initial broadcast on request creation: alert the five best suppliers first. */
@@ -204,8 +218,12 @@ export async function supplierCanSee(req: Req, biz: BusinessCtx) {
     .from(requestRecipient)
     .where(and(eq(requestRecipient.requestId, req.id), eq(requestRecipient.organizationId, biz.id)));
   if (rec) return true;
-  const d = haversineKm(req.lat, req.lng, biz.profile.lat, biz.profile.lng);
-  return d <= Math.max(req.searchRadiusKm, biz.profile.deliveryRadiusKm);
+  return withinReachOf(req, biz.profile, Math.max(req.searchRadiusKm, biz.profile.deliveryRadiusKm));
+}
+
+/** Is the buyer within `radiusKm` of this supplier? A hidden buyer is only placed roughly, so its limit is rough too. */
+export function withinReachOf(req: Req, supplier: { lat: number; lng: number }, radiusKm: number) {
+  return req.buyerHidden ? mayBeWithin(req, supplier, radiusKm) : haversineKm(req.lat, req.lng, supplier.lat, supplier.lng) <= radiusKm;
 }
 
 async function requestMediaList(requestId: string) {
@@ -215,7 +233,8 @@ async function requestMediaList(requestId: string) {
     .innerJoin(mediaAsset, eq(mediaAsset.id, requestMedia.mediaId))
     .where(eq(requestMedia.requestId, requestId))
     .orderBy(requestMedia.sortOrder);
-  return rows.map((m) => ({ id: m.id, url: m.isPrivate ? signedUrl(m.url, 600) : m.url, mimeType: m.mimeType }));
+  const link = (m: (typeof rows)[number]) => (!m.isPrivate ? m.url : m.mimeType?.startsWith("image/") ? signedPhotoUrl(m.url) : signedUrl(m.url, 600));
+  return rows.map((m) => ({ id: m.id, url: link(m), mimeType: m.mimeType }));
 }
 
 const CreateBody = t.Object({
@@ -261,6 +280,7 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
             : `Unverified businesses can have ${cap} open requests. Get verified to post more.`,
         );
       }
+      if (biz.profile.privateMode) assertUnnamed(biz.profile, { title: body.title, description: body.description, machineInfo: body.machineInfo });
       if ((body.lat === undefined) !== (body.lng === undefined)) throw unprocessable("Provide both lat and lng, or neither");
       if (body.neededBy && body.neededBy.getTime() < Date.now() - 60_000) throw unprocessable("neededBy is in the past");
 
@@ -306,6 +326,7 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
           lat: body.lat ?? biz.profile.lat,
           lng: body.lng ?? biz.profile.lng,
           searchRadiusKm: body.searchRadiusKm ?? DEFAULT_RADIUS[urgency],
+          buyerHidden: biz.profile.privateMode,
           expiresAt: new Date(Date.now() + EXPIRY_H[urgency] * 3600_000),
         })
         .returning();
@@ -377,6 +398,7 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
           declinedAt: requestRecipient.declinedAt,
           buyerName: organization.name,
           buyerVerified: sql<boolean>`${businessProfile.verificationStatus} = 'verified'`,
+          buyerHidden: buyerIsHiddenFrom(biz.id),
           myQuoteStatus: sql<string | null>`(select q.status from quote q where q.request_id = ${partRequest.id} and q.organization_id = ${biz.id} order by q.created_at desc limit 1)`,
         })
         .from(requestRecipient)
@@ -393,7 +415,7 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
         // Line-down first, then newest.
         .orderBy(sql`case ${partRequest.urgency} when 'line_down' then 0 when 'urgent' then 1 else 2 end`, desc(partRequest.id))
         .limit(limit + 1);
-      return page(rows, limit);
+      return page(rows.map((r) => (r.buyerHidden ? { ...r, buyerName: HIDDEN_NAME.buyer, distanceKm: null } : r)), limit);
     },
     {
       business: { can: { quote: ["read"] } },
@@ -407,7 +429,8 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
     "/nearby",
     async ({ query, biz }) => {
       const radius = query.radiusKm ?? Math.max(biz.profile.deliveryRadiusKm, 25);
-      const dist = distanceKmSql(partRequest.lat, partRequest.lng, biz.profile.lat, biz.profile.lng);
+      const { lat, lng } = biz.profile;
+      const dist = sql<number>`case when ${partRequest.buyerHidden} then ${cellDistanceKmSql(partRequest.lat, partRequest.lng, lat, lng)} else ${distanceKmSql(partRequest.lat, partRequest.lng, lat, lng)} end`;
       return db
         .select({
           id: partRequest.id,
@@ -421,7 +444,8 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
           categoryId: partRequest.categoryId,
           expiresAt: partRequest.expiresAt,
           quotesCount: partRequest.quotesCount,
-          distanceKm: dist,
+          buyerHidden: partRequest.buyerHidden,
+          distanceKm: sql<number | null>`case when ${partRequest.buyerHidden} then null else ${dist} end`,
         })
         .from(partRequest)
         .where(
@@ -454,10 +478,11 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
 
       if (req.organizationId === biz.id) {
         const quotes = await db
-          .select({ q: quote, sellerName: organization.name, seller: businessProfile })
+          .select({ q: quote, sellerName: organization.name, seller: businessProfile, confirmedAt: order.confirmedAt })
           .from(quote)
           .innerJoin(organization, eq(organization.id, quote.organizationId))
           .innerJoin(businessProfile, eq(businessProfile.organizationId, quote.organizationId))
+          .leftJoin(order, eq(order.quoteId, quote.id))
           .where(eq(quote.requestId, req.id))
           .orderBy(quote.etaMinutes);
         return {
@@ -465,10 +490,11 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
           request: { ...strip(req), brandName, media },
           quotes: quotes.map((r) => {
             const substituteCheck = evaluateQuoteSubstitute({ request: req, quote: r.q });
+            const hidden = sellerIsHidden({ sellerHidden: r.q.sellerHidden, confirmedAt: r.confirmedAt });
             return {
-              ...r.q,
-              seller: { ...publicBusiness(r.seller, { name: r.sellerName, logo: null, slug: "" }) },
-              distanceKm: haversineKm(req.lat, req.lng, r.seller.lat, r.seller.lng),
+              ...quoteForBuyer(r.q, hidden),
+              seller: hidden ? hiddenBusiness("seller", r.seller) : publicBusiness(r.seller, { name: r.sellerName, logo: null, slug: "" }),
+              distanceKm: hidden ? null : haversineKm(req.lat, req.lng, r.seller.lat, r.seller.lng),
               requiresApproval: substituteCheck.requiresApproval,
               substituteCheck,
             };
@@ -481,7 +507,8 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
         .update(requestRecipient)
         .set({ seenAt: new Date() })
         .where(and(eq(requestRecipient.requestId, req.id), eq(requestRecipient.organizationId, biz.id), isNull(requestRecipient.seenAt)));
-      const [[buyer], [myQuote], [rec]] = await Promise.all([
+      const [deal, [buyer], [myQuote], [rec]] = await Promise.all([
+        dealState(req.id, biz.id),
         db
           .select({ p: businessProfile, org: { name: organization.name, logo: organization.logo, slug: organization.slug } })
           .from(businessProfile)
@@ -491,13 +518,26 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
         db.select().from(requestRecipient).where(and(eq(requestRecipient.requestId, req.id), eq(requestRecipient.organizationId, biz.id))),
       ]);
       // Suppliers see the request but not the buyer's budget ceiling or exact coordinates.
-      const { maxBudgetPaise, lat, lng, searchVector, ...safe } = req;
+      const { maxBudgetPaise, lat, lng, searchVector, organizationId, createdByUserId, ...safe } = req;
+      const hidden = req.buyerHidden && !deal.placed;
+      const distanceKm = hidden ? null : haversineKm(lat, lng, biz.profile.lat, biz.profile.lng);
       return {
         view: "supplier" as const,
-        request: { ...safe, brandName, media, distanceKm: haversineKm(lat, lng, biz.profile.lat, biz.profile.lng) },
-        buyer: buyer ? publicBusiness(buyer.p, buyer.org) : null,
-        myQuote: myQuote ?? null,
-        routing: rec ?? null,
+        request: {
+          ...safe,
+          ...(hidden ? {} : { organizationId, createdByUserId }),
+          buyerHidden: hidden,
+          brandName,
+          // A link can name the buyer too: by its id in folders from before lib/upload-folder.ts, or by "asha-forge-bearing.jpg".
+          media: hidden && buyer ? media.filter((m) => !m.url.includes(organizationId) && !identifies(decodeURIComponent(new URL(m.url).pathname), buyer.p)) : media,
+          distanceKm,
+          // Stands in for the distance, so a supplier can still price delivery to a buyer it can't place.
+          inDeliveryArea: biz.profile.offersDelivery ? withinReachOf(req, biz.profile, biz.profile.deliveryRadiusKm) : null,
+        },
+        buyer: !buyer ? null : hidden ? hiddenBusiness("buyer", buyer.p) : publicBusiness(buyer.p, buyer.org),
+        myQuote: myQuote ? quoteForSeller(myQuote, hidden) : null,
+        // The match score is partly distance, so it would give away the exact one.
+        routing: rec && hidden ? { ...rec, distanceKm, matchScore: null } : (rec ?? null),
       };
     },
     { business: { can: { request: ["read"] } }, params: t.Object({ id: Id }) },
@@ -526,6 +566,7 @@ export const requestsModule = new Elysia({ prefix: "/v1/requests", tags: ["Reque
     async ({ params, body, biz }) => {
       const req = await loadOwn(params.id, biz.id);
       if (!["open", "quoted"].includes(req.status)) throw conflict("Only open requests can be edited");
+      if (req.buyerHidden) assertUnnamed(biz.profile, { title: body.title, description: body.description, machineInfo: body.machineInfo });
       const patch: Partial<typeof partRequest.$inferInsert> = { ...body };
       if (body.rawPartNumber !== undefined) patch.normalizedPartNumber = normalizePartNumber(body.rawPartNumber);
       const [u] = await db.update(partRequest).set(patch).where(eq(partRequest.id, req.id)).returning();

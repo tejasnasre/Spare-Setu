@@ -3,6 +3,9 @@
  *
  * Anyone can browse categories, search inventory, view product details and price a
  * guest cart. Login is only required to check out, request, or quote.
+ *
+ * Stock of businesses in private mode must not show up here in any form: not in results, item pages,
+ * suggestions or counts ("Fanuc · 1 listed" is already a leak). `listed` takes care of that.
  */
 import { Elysia, t } from "elysia";
 import { and, asc, desc, eq, gte, inArray, ne, or, sql, type SQL } from "drizzle-orm";
@@ -22,6 +25,7 @@ import {
 import { http } from "../plugins/http";
 import { normalizePartNumber, toTsQuery } from "../lib/parts";
 import { distanceKmSql } from "../lib/geo";
+import { listedPublicly } from "../lib/privacy";
 import { notFound, unprocessable } from "../lib/errors";
 import { Id } from "./_shared";
 import { publicBusiness } from "./business";
@@ -74,7 +78,8 @@ const listingBase = () =>
     .innerJoin(organization, eq(organization.id, inventoryItem.organizationId))
     .leftJoin(brand, eq(brand.id, inventoryItem.brandId));
 
-const liveListing = and(eq(inventoryItem.status, "active"), sql`${available} >= 1`)!;
+const listed = and(eq(inventoryItem.status, "active"), listedPublicly)!;
+const liveListing = and(listed, sql`${available} >= 1`)!;
 
 /** A parent category matches its own items and its children's. */
 const inCategory = (id: string) =>
@@ -410,7 +415,7 @@ export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] 
       const [item] = await db
         .select()
         .from(inventoryItem)
-        .where(and(eq(inventoryItem.id, params.id), eq(inventoryItem.status, "active")));
+        .where(and(eq(inventoryItem.id, params.id), listed));
       if (!item) throw notFound("Item");
 
       const samepart = item.partId
@@ -464,7 +469,7 @@ export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] 
         const [p] = await db.select().from(part).where(eq(part.id, item.partId));
         if (p) {
           const aliases = await db.select({ alias: partAlias.alias, kind: partAlias.kind }).from(partAlias).where(eq(partAlias.partId, p.id));
-          const { searchVector: _, ...rest } = p;
+          const { searchVector: _, createdByUserId: __, ...rest } = p;
           catalogPart = { ...rest, aliases };
         }
       }
@@ -498,7 +503,7 @@ export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] 
     async ({ body }) => {
       const ids = [...new Set(body.lines.map((l) => l.inventoryItemId))];
       const rows = await listingBase()
-        .where(and(inArray(inventoryItem.id, ids), eq(inventoryItem.status, "active")));
+        .where(and(inArray(inventoryItem.id, ids), listed));
       const byId = new Map(rows.map((r) => [r.id, r]));
 
       type Line = { inventoryItemId: string; quantity: number; listing: (typeof rows)[number] | null; issue: string | null; subtotalPaise: number; gstPaise: number };
@@ -577,7 +582,7 @@ export const browseModule = new Elysia({ prefix: "/v1/browse", tags: ["Browse"] 
         })
         .from(businessProfile)
         .innerJoin(organization, eq(organization.id, businessProfile.organizationId))
-        .where(eq(businessProfile.verificationStatus, "verified"))
+        .where(and(eq(businessProfile.verificationStatus, "verified"), eq(businessProfile.privateMode, false)))
         .orderBy(desc(businessProfile.ordersCompleted))
         .limit(8),
       db
