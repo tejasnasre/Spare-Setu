@@ -45,3 +45,8 @@ example
 
 # argent local secrets
 .argent/secrets.env
+
+# build artifacts
+*.apk
+*.aab
+*.ipa
