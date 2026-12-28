@@ -1,0 +1,615 @@
+/*
+ * Landing page layout. Colors come from the app tokens in globals.css.
+ * Flat like the app: solid fills and 1px borders, no shadows or gradients.
+ */
+
+.wrap {
+  inline-size: 100%;
+  max-inline-size: 86rem;
+  margin-inline: auto;
+  padding-inline: var(--side);
+}
+
+:root {
+  --side: clamp(1.25rem, 4.5vw, 5rem);
+  --section: clamp(5rem, 11vw, 10rem);
+}
+
+body {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.6rem, 5.6vw, 5.75rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+h2 {
+  font-size: clamp(2rem, 3.9vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+:is(section, .opening) p {
+  max-inline-size: 44ch;
+  text-wrap: pretty;
+}
+
+[id] {
+  scroll-margin-block-start: 1.5rem;
+}
+
+/* Controls */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 3.5rem;
+  padding: 0.8rem 1.6rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: background-color 160ms ease-out, transform 160ms ease-out;
+}
+.button:active {
+  transform: scale(0.98);
+}
+.button-ink {
+  background: #171717;
+  color: #fff;
+}
+.button-ink:hover {
+  background: #404040;
+}
+.button-accent {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.button-accent:hover {
+  background: var(--accent-hover);
+}
+.button-outline {
+  border-color: #171717;
+  color: #000;
+}
+.button-outline:hover {
+  background: rgb(0 0 0 / 0.08);
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.icon-button:hover {
+  background: rgb(0 0 0 / 0.08);
+}
+/* The accent ring is invisible on accent surfaces. */
+:is(.opening, .downloads) :focus-visible {
+  outline-color: #000;
+}
+
+/* Screenshots */
+.phone {
+  padding: 1.9%;
+  border-radius: 18% / 8.2%;
+  background: #171717;
+}
+.phone img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+[data-theme="dark"] .phone {
+  outline: 1px solid #525252;
+}
+.crop {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+/* Opening */
+.opening {
+  --phone: min(23rem, 27vw, 36svh);
+  display: grid;
+  grid-template-columns: 1.25fr auto 0.75fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "bar bar bar"
+    "title phone ."
+    "context phone action";
+  gap: clamp(1rem, 2vw, 2rem) clamp(2rem, 5vw, 6rem);
+  min-block-size: 100svh;
+  padding: 1.25rem var(--side) clamp(1.5rem, 3.5vw, 3.5rem);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.opening-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.opening-bar nav {
+  display: flex;
+  gap: 0.25rem 1.75rem;
+  margin-inline-start: auto;
+}
+.opening-bar nav a {
+  padding-block: 0.6rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+.opening-bar nav a:hover,
+.footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand img {
+  border-radius: 10px;
+}
+.opening h1 {
+  grid-area: title;
+  align-self: end;
+}
+.opening-context {
+  grid-area: context;
+  font-size: clamp(1.125rem, 1.4vw, 1.375rem);
+  line-height: 1.4;
+}
+.opening-phone {
+  grid-area: phone;
+  align-self: center;
+  inline-size: var(--phone);
+}
+.opening-action {
+  grid-area: action;
+  align-self: end;
+  justify-self: end;
+}
+.opening-action p {
+  margin-block-start: 0.75rem;
+  font-size: 1rem;
+}
+
+/* The problem */
+.problem {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(2rem, 4vw, 4rem) 1.5rem;
+  padding-block: var(--section);
+}
+.problem h2 {
+  grid-column: 1 / 6;
+  font-size: clamp(2.1rem, 4.9vw, 4.75rem);
+}
+.problem p {
+  grid-column: 4 / -1;
+  color: var(--muted);
+}
+
+/* Request, offers, order */
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(2rem, 6vw, 7rem);
+  align-items: center;
+  padding-block-end: var(--section);
+}
+.steps-stage {
+  display: grid;
+  justify-items: center;
+  padding-block: clamp(1.5rem, 4vw, 3.5rem);
+  border-radius: 20px;
+  background: var(--accent-soft);
+}
+.steps-screen {
+  grid-area: 1 / 1;
+  inline-size: min(21rem, 72%);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition: opacity 220ms ease-out, transform 320ms cubic-bezier(0.23, 1, 0.32, 1), visibility 220ms;
+}
+.steps-screen[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.steps-choices > div {
+  margin-block-start: clamp(1.5rem, 3vw, 2.75rem);
+}
+.steps-choices button {
+  display: block;
+  inline-size: 100%;
+  padding: 1.35rem 1.5rem;
+  border-radius: 14px;
+  color: var(--muted);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.steps-choices button:hover {
+  color: var(--fg);
+}
+.steps-choices button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.steps-choices strong {
+  display: block;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.steps-choices span {
+  display: block;
+  max-inline-size: 48ch;
+  margin-block-start: 0.35rem;
+}
+
+/* Substitute check: one record at close range */
+.substitute {
+  background: #171717;
+  color: #e5e5e5;
+}
+[data-theme="dark"] .substitute {
+  background: #0d0d0d;
+}
+.substitute-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: clamp(2rem, 7vw, 8rem);
+  align-items: center;
+  padding-block: clamp(4rem, 8vw, 8rem);
+}
+.substitute p {
+  margin-block-start: 1.5rem;
+  color: #c4c4c4;
+}
+.substitute .crop {
+  max-inline-size: 40rem;
+  border-color: transparent;
+}
+
+/* Search */
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(2rem, 7vw, 8rem);
+  align-items: end;
+  padding-block-start: var(--section);
+}
+.search h2 {
+  max-inline-size: 12em;
+}
+.search > div:first-child {
+  padding-block-end: clamp(2rem, 5vw, 5rem);
+}
+.search dl {
+  display: grid;
+  gap: 1.5rem;
+  margin-block-start: clamp(2rem, 4vw, 3.5rem);
+}
+.search dl > div {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 0.25rem 1.5rem;
+}
+.search dt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-weight: 600;
+}
+.search dt svg {
+  flex: none;
+  margin-block-start: 0.15rem;
+}
+.search dd {
+  max-inline-size: 36ch;
+  color: var(--muted);
+}
+.search-window {
+  overflow: hidden;
+  block-size: clamp(30rem, 50vw, 44rem);
+  padding: clamp(1.5rem, 4vw, 3.5rem) 12% 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--default);
+}
+
+/* Private sellers */
+.private {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(2rem, 4vw, 4rem) clamp(2rem, 6vw, 7rem);
+  align-items: end;
+  padding-block: var(--section);
+}
+.private h2 {
+  grid-column: 1 / -1;
+  max-inline-size: 15em;
+}
+.private .crop {
+  grid-column: 2;
+  grid-row: 2;
+}
+.private p {
+  grid-column: 1;
+  color: var(--muted);
+}
+
+/* Stock */
+.stock {
+  background: var(--accent-soft);
+}
+.stock-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+  gap: clamp(2rem, 9vw, 10rem);
+  align-items: center;
+  padding-block: clamp(3.5rem, 7vw, 7rem);
+}
+.stock h2 {
+  max-inline-size: 13em;
+}
+.stock ul {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 40ch;
+  margin-block-start: 2rem;
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+/* DataBridge */
+.databridge {
+  padding-block: var(--section);
+}
+.databridge-intro {
+  margin-block-start: 1.25rem;
+  color: var(--muted);
+}
+.databridge-stage {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 2000 / 1092;
+  margin-block-start: clamp(2rem, 4vw, 3.5rem);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  cursor: zoom-in;
+}
+.databridge-stage img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+.databridge-choices {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block-start: 1rem;
+}
+.databridge-choices button {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: start;
+}
+.databridge-choices img {
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  margin-block-end: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  object-fit: cover;
+  object-position: left top;
+}
+.databridge-choices button:is(:hover, [aria-pressed="true"]) {
+  color: var(--fg);
+}
+.databridge-choices button[aria-pressed="true"] img {
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+}
+.databridge-caption {
+  min-block-size: 3em;
+  margin-block-start: 1.5rem;
+}
+.lightbox {
+  inline-size: min(96vw, 120rem);
+  max-inline-size: none;
+  max-block-size: 94svh;
+  margin: auto;
+  padding: 0.5rem;
+  border-radius: 14px;
+  background: #fff;
+  color: #171717;
+}
+.lightbox::backdrop {
+  background: rgb(0 0 0 / 0.8);
+}
+.lightbox img {
+  inline-size: 100%;
+  block-size: auto;
+}
+.lightbox .icon-button {
+  margin-inline-start: auto;
+}
+
+/* Video */
+.video {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 2rem 4rem;
+  padding-block-end: var(--section);
+}
+.video h2 {
+  max-inline-size: 12em;
+}
+
+/* Downloads */
+.downloads {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.downloads-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: clamp(3rem, 7vw, 8rem);
+  align-items: end;
+  padding-block: clamp(4.5rem, 9vw, 9rem);
+}
+.downloads h2 {
+  font-size: clamp(2.4rem, 5.2vw, 5.25rem);
+}
+.downloads .button {
+  margin-block: 2rem 0.9rem;
+}
+.downloads h3 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.downloads-second .button {
+  margin-block-start: 1rem;
+}
+.downloads p {
+  font-size: 1rem;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.5rem 3rem;
+  padding-block: 2.5rem;
+  color: var(--muted);
+  font-size: 1rem;
+}
+.footer p {
+  max-inline-size: 48ch;
+}
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+@media (max-width: 860px) {
+  body {
+    font-size: 1.0625rem;
+  }
+  .opening {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas: "bar" "title" "context" "action" "phone";
+    min-block-size: auto;
+    gap: 1.25rem;
+    padding-block-end: 2.5rem;
+  }
+  .opening-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+  }
+  .opening-bar nav {
+    order: 3;
+    flex-wrap: wrap;
+    inline-size: 100%;
+    justify-content: space-between;
+    column-gap: 0.75rem;
+    margin: 0;
+  }
+  .opening h1 {
+    margin-block-start: 1rem;
+  }
+  .opening-action {
+    justify-self: stretch;
+  }
+  .opening-action .button {
+    inline-size: 100%;
+  }
+  .opening-phone {
+    inline-size: min(19rem, 78vw);
+    margin-block-start: 1rem;
+    justify-self: center;
+  }
+  .problem h2,
+  .problem p {
+    grid-column: 1 / -1;
+  }
+  .steps,
+  .substitute-grid,
+  .search,
+  .private,
+  .stock-grid,
+  .downloads-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps-choices h2 {
+    margin-block-end: 0;
+  }
+  .steps-choices button {
+    padding: 1rem 1.15rem;
+  }
+  .search dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .search dd {
+    padding-inline-start: 2.15rem;
+  }
+  .search-window {
+    block-size: 30rem;
+  }
+  .private > * {
+    grid-column: 1;
+  }
+  .private .crop {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .stock-grid .phone {
+    order: 1;
+    inline-size: min(19rem, 80%);
+    margin-inline: auto;
+  }
+  .databridge-choices {
+    grid-template-columns: repeat(5, 9.5rem);
+    margin-inline: calc(var(--side) * -1);
+    padding: 0.25rem var(--side) 0.5rem;
+    overflow-x: auto;
+  }
+}

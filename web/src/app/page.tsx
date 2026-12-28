@@ -1,23 +1,33 @@
-import { AppFeaturesCarousel } from "@/components/AppFeaturesCarousel";
-import { DataBridgePhotoGrid } from "@/components/DataBridgePhotoGrid";
-import { DemoVideoSection } from "@/components/DemoVideoSection";
-import { DownloadsSection } from "@/components/DownloadsSection";
+import { DataBridge } from "@/components/DataBridge";
+import { Downloads } from "@/components/Downloads";
 import { Footer } from "@/components/Footer";
-import { HeroSection } from "@/components/HeroSection";
-import { Navbar } from "@/components/Navbar";
+import { Opening } from "@/components/Opening";
+import { OrderSteps } from "@/components/OrderSteps";
+import {
+  DemoVideo,
+  PrivateSellers,
+  Problem,
+  SearchWays,
+  StockTools,
+  SubstituteCheck,
+} from "@/components/Sections";
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg)] text-[var(--fg)]">
-      <Navbar />
-      <HeroSection />
-      <main className="flex-1">
-        <AppFeaturesCarousel />
-        <DataBridgePhotoGrid />
-        <DemoVideoSection />
-        <DownloadsSection />
+    <>
+      <Opening />
+      <main>
+        <Problem />
+        <OrderSteps />
+        <SubstituteCheck />
+        <SearchWays />
+        <PrivateSellers />
+        <StockTools />
+        <DataBridge />
+        <DemoVideo />
+        <Downloads />
       </main>
       <Footer />
-    </div>
+    </>
   );
 }

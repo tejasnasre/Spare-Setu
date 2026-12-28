@@ -1,9 +1,65 @@
-export interface AppFeatureSlide {
-  id: string;
-  headline: string;
-  imageSrc: string;
-  imageAlt: string;
+/**
+ * Real captures of the Android app with demo data. Full screens are 800x1785
+ * WebP with transparent rounded corners. The repo README shows the same files,
+ * so keep the names when re-shooting a screen.
+ */
+export interface AppScreen {
+  src: string;
+  alt: string;
 }
+
+export const APP_SCREENS = {
+  home: {
+    src: "/screenshots/app-home.webp",
+    alt: "Spare Setu home screen with search, part categories, and open request, offer and order counts",
+  },
+  request: {
+    src: "/screenshots/app-request.webp",
+    alt: "Part request form with Line down selected for conveyor bearing 6205-2RS",
+  },
+  offers: {
+    src: "/screenshots/app-offers.webp",
+    alt: "Offers for a bearing request with price, distance and pickup time",
+  },
+  order: {
+    src: "/screenshots/app-order.webp",
+    alt: "Order ready for pickup with status, seller address and GST total",
+  },
+  search: {
+    src: "/screenshots/app-search.webp",
+    alt: "Search results for 6205 bearings with photos, prices and sellers",
+  },
+  stock: {
+    src: "/screenshots/app-stock.webp",
+    alt: "My stock screen with Add stock, Scan labels, Read register and Import CSV",
+  },
+  substituteOffer: {
+    src: "/screenshots/app-substitute-offer.webp",
+    alt: "Offer for a 6205-ZZ bearing. Inner diameter 25 mm, outer diameter 52 mm and width 15 mm match. The seal differs, so technician approval is required.",
+  },
+  privateSeller: {
+    src: "/screenshots/app-private-seller.webp",
+    alt: "Order card with the seller name hidden, marked Verified by Spare Setu and waiting for the seller to confirm",
+  },
+} satisfies Record<string, AppScreen>;
+
+export const ORDER_STEPS = [
+  {
+    title: "Post the request",
+    body: "Name the part or let AI fill the form from a photo and a voice note. Mark it Line down to alert sellers within 30 km.",
+    screen: APP_SCREENS.request,
+  },
+  {
+    title: "Compare the offers",
+    body: "Each one shows price, distance, condition and pickup time. The fastest is marked.",
+    screen: APP_SCREENS.offers,
+  },
+  {
+    title: "Collect the part",
+    body: "Follow the order and see the GST total. A 6-digit code confirms the handover.",
+    screen: APP_SCREENS.order,
+  },
+] satisfies { title: string; body: string; screen: AppScreen }[];
 
 export interface DataBridgeScreenshot {
   id: string;
@@ -11,103 +67,55 @@ export interface DataBridgeScreenshot {
   caption: string;
   imageSrc: string;
   imageAlt: string;
+  width: number;
+  height: number;
 }
-
-/**
- * Real captures of the mobile app (demo data, 800x1785 WebP with transparent
- * rounded corners). The repo README shows the same files, so keep the names
- * when re-shooting a screen.
- */
-export const APP_FEATURE_SLIDES: AppFeatureSlide[] = [
-  {
-    id: "home-search",
-    headline:
-      "Search nearby spares by part number, voice, barcode, or photo, and track requests and orders from one home screen",
-    imageSrc: "/screenshots/app-home.webp",
-    imageAlt:
-      "Spare Setu home screen with search, part categories, and open request, offer, and order counts",
-  },
-  {
-    id: "request-ai",
-    headline:
-      "Raise a line-down request in under 60 seconds with a box photo or Hindi/Marathi voice note",
-    imageSrc: "/screenshots/app-request.webp",
-    imageAlt: "Spare Setu part request form with Snap & Speak AI and Line down urgency selected",
-  },
-  {
-    id: "smart-match",
-    headline:
-      "Alert the 5 best nearby suppliers first, matching SKF/FAG cross-references before auto-widening",
-    imageSrc: "/screenshots/app-offers.webp",
-    imageAlt: "Spare Setu request with three supplier offers showing price, distance, and pickup time",
-  },
-  {
-    id: "scan-ocr",
-    headline:
-      "Scan barcodes, QR labels, and paper registers into digital stock with on-device PP-OCRv6",
-    imageSrc: "/screenshots/app-stock.webp",
-    imageAlt: "Spare Setu My stock screen with Scan labels, Read register, and Import CSV actions",
-  },
-  {
-    id: "substitute",
-    headline:
-      "Check ISO bearing substitutes by bore, OD, width, and seal with mandatory technician approval",
-    imageSrc: "/screenshots/app-substitute.webp",
-    imageAlt: "Spare Setu substitute finder comparing bearing bore, outer diameter, width, and seal",
-  },
-  {
-    id: "handover-gst",
-    headline:
-      "Verify delivery with a 6-digit handover code, live rider tracking, and GST-ready orders",
-    imageSrc: "/screenshots/app-order.webp",
-    imageAlt: "Spare Setu order ready for pickup with status timeline, seller address, and GST total",
-  },
-];
 
 export const DATABRIDGE_SCREENSHOTS: DataBridgeScreenshot[] = [
   {
-    id: "db-workspace",
-    title: "1. Connected Shop Workspace & Live Sync Log",
-    caption:
-      "Connects directly to your verified Spare Setu shop account, tracks every workbook load and cloud sync event, and keeps local SQLite mappings synced.",
-    imageSrc: "/screenshots/db-1-workspace.jpg",
-    imageAlt:
-      "DataBridge inventory sync workspace showing connected shop and cloud activity log",
-  },
-  {
-    id: "db-sheet-preview",
-    title: "2. Reads Messy & Ambiguous Excel Sheets Read-Only",
-    caption:
-      "Inspects real shop spreadsheets with irregular headers like DESCRIPTION, STOCK, PRICE (COL C), UNNAMED COLUMN (COL E), and BARCODE without changing your source file.",
-    imageSrc: "/screenshots/db-2-sheet-preview.png",
-    imageAlt:
-      "DataBridge raw Excel sheet preview with 23 scanned rows and ambiguous headers",
+    id: "db-realtime-edit",
+    title: "Edit in Excel",
+    caption: "Add or change a row in Excel. DataBridge spots the change and gets it ready to publish.",
+    imageSrc: "/screenshots/db-4-realtime-new-row.jpg",
+    imageAlt: "A new row in Microsoft Excel shown in DataBridge product matching",
+    width: 2000,
+    height: 1092,
   },
   {
     id: "db-column-mapping",
-    title: "3. Map Any Column Without Hassle",
+    title: "Match your columns",
     caption:
-      "Auto-matches Excel headers to standard inventory fields (Product Name, Quantity, Selling Price, Brand) with live sample values and saves your mapping in SQLite.",
+      "Your headers can say anything. DataBridge suggests a match, shows a sample value beside it and remembers your choice.",
     imageSrc: "/screenshots/db-3-column-mapping.jpg",
-    imageAlt:
-      "DataBridge column mapping screen showing required and optional fields with live sample values",
+    imageAlt: "DataBridge column mapping with required and optional fields and sample values",
+    width: 2000,
+    height: 778,
   },
   {
-    id: "db-realtime-edit",
-    title: "4. Excel Edits Detected & Queued Instantly",
-    caption:
-      "Add or edit a row in Excel (like Row 25 'new product') and DataBridge detects it immediately as a new cloud listing (POST /v1/inventory) ready to publish.",
-    imageSrc: "/screenshots/db-4-realtime-new-row.jpg",
-    imageAlt:
-      "Microsoft Excel edit on row 25 reflected immediately in DataBridge product matching",
+    id: "db-sheet-preview",
+    title: "Preview the sheet",
+    caption: "Check the rows DataBridge found before anything is sent, even when some columns have no name.",
+    imageSrc: "/screenshots/db-2-sheet-preview.png",
+    imageAlt: "DataBridge preview of an Excel sheet with 23 rows and unclear headers",
+    width: 1998,
+    height: 910,
   },
   {
     id: "db-cloud-sync",
-    title: "5. Real-Time Inventory Sync & Cloud-Linked IDs",
-    caption:
-      "Existing items stay linked via stable internal IDs (part-000006..part-000022) and sync quantity or price updates live to the Spare Setu app via PATCH /v1/inventory and POST /confirm.",
+    title: "Sync your listings",
+    caption: "Each row stays linked to its listing, so reordering the sheet does not create duplicates.",
     imageSrc: "/screenshots/db-5-cloud-sync.jpg",
-    imageAlt:
-      "DataBridge full cloud-linked inventory table showing POST confirm and PATCH inventory sync actions",
+    imageAlt: "DataBridge inventory table with every row linked to a Spare Setu listing",
+    width: 2000,
+    height: 1080,
+  },
+  {
+    id: "db-workspace",
+    title: "See what happened",
+    caption: "The workspace shows your connected shop and a log of every workbook and sync.",
+    imageSrc: "/screenshots/db-1-workspace.jpg",
+    imageAlt: "DataBridge workspace with a connected shop and an activity log",
+    width: 2000,
+    height: 1060,
   },
 ];
