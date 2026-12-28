@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" fill="none">
+  <rect width="390" height="780" rx="32" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
+  <rect x="20" y="28" width="350" height="44" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="55" fill="#262626" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Scan &amp; Register OCR</text>
+  <rect x="20" y="92" width="350" height="170" rx="12" fill="#171717"/>
+  <rect x="44" y="116" width="302" height="122" rx="8" stroke="#f59e0a" stroke-width="2" stroke-dasharray="6 6"/>
+  <text x="195" y="182" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="14" font-weight="600">PP-OCRv6 + Barcode / QR Viewfinder</text>
+  <rect x="20" y="282" width="350" height="140" rx="12" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="312" fill="#262626" font-family="system-ui,sans-serif" font-size="14" font-weight="700">Parsed Register Items (3)</text>
+  <text x="36" y="340" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">1. SKF 6205-2RSH · Qty 14 · ₹420</text>
+  <text x="36" y="366" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">2. Omron E2B-M12KS04 · Qty 4 · ₹1,350</text>
+  <text x="36" y="392" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">3. Fenner V-Belt B52 · Qty 9 · ₹310</text>
+  <text x="195" y="560" text-anchor="middle" fill="#6b7280" font-family="monospace" font-size="12">Placeholder: public/screenshots/app-3.svg</text>
+</svg>

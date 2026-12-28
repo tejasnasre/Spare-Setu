@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 780" fill="none">
+  <rect width="390" height="780" rx="32" fill="#ffffff" stroke="#e5e7eb" stroke-width="2"/>
+  <rect x="20" y="28" width="350" height="44" rx="10" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="55" fill="#262626" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Substitute Finder (ISO 15)</text>
+  <rect x="20" y="92" width="350" height="230" rx="12" fill="#f9fafb" stroke="#e5e7eb"/>
+  <text x="36" y="122" fill="#262626" font-family="system-ui,sans-serif" font-size="15" font-weight="700">6206-2RS → 6206-ZZ</text>
+  <text x="36" y="154" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">Bore (ID): 30 mm = 30 mm ✓</text>
+  <text x="36" y="182" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">Outer Dia (OD): 62 mm = 62 mm ✓</text>
+  <text x="36" y="210" fill="#6b7280" font-family="system-ui,sans-serif" font-size="13">Width: 16 mm = 16 mm ✓</text>
+  <text x="36" y="238" fill="#b45309" font-family="system-ui,sans-serif" font-size="13">Seal: 2RS (Rubber) → ZZ (Metal Shield) ⚠</text>
+  <rect x="36" y="264" width="318" height="40" rx="8" fill="#f59e0a"/>
+  <text x="195" y="289" text-anchor="middle" fill="#000000" font-family="system-ui,sans-serif" font-size="13" font-weight="700">Technician Approval Required</text>
+  <text x="195" y="560" text-anchor="middle" fill="#6b7280" font-family="monospace" font-size="12">Placeholder: public/screenshots/app-4.svg</text>
+</svg>
