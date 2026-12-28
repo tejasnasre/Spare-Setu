@@ -30,6 +30,27 @@
 
 ---
 
+## 📱 App screenshots
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-home.webp" alt="Home screen with search, categories and order counts" width="200" /><br/><sub><b>Home</b></sub></td>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-search.webp" alt="Search results for 6205 bearings from nearby sellers" width="200" /><br/><sub><b>Search nearby stock</b></sub></td>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-request.webp" alt="Part request form with Snap and Speak AI" width="200" /><br/><sub><b>Post a request</b></sub></td>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-offers.webp" alt="Three supplier offers with price, distance and pickup time" width="200" /><br/><sub><b>Compare offers</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-substitute.webp" alt="Bearing substitute comparison by dimensions and seal" width="200" /><br/><sub><b>Substitute finder</b></sub></td>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-stock.webp" alt="Stock list with scan labels, read register and CSV import" width="200" /><br/><sub><b>My stock</b></sub></td>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-order.webp" alt="Order ready for pickup with status timeline and GST total" width="200" /><br/><sub><b>Order & GST</b></sub></td>
+    <td></td>
+  </tr>
+</table>
+
+<sub>Real captures from the Android app, using demo data.</sub>
+
+---
+
 ## 1. The problem — "The Missing Spare Part"
 
 > A factory production line can stop completely because of one small part, such as a bearing, sensor, belt or valve. Every hour the line is down costs money, delays orders and idles workers. Very often, the same part is sitting unused in a nearby factory's stores, with a local dealer, or in a repair shop a few kilometres away. The factory that needs it doesn't know, and the one that has it doesn't know anyone needs it.
