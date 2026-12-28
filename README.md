@@ -43,11 +43,11 @@
     <td align="center" width="25%"><img src="web/public/screenshots/app-substitute.webp" alt="Bearing substitute comparison by dimensions and seal" width="200" /><br/><sub><b>Substitute finder</b></sub></td>
     <td align="center" width="25%"><img src="web/public/screenshots/app-stock.webp" alt="Stock list with scan labels, read register and CSV import" width="200" /><br/><sub><b>My stock</b></sub></td>
     <td align="center" width="25%"><img src="web/public/screenshots/app-order.webp" alt="Order ready for pickup with status timeline and GST total" width="200" /><br/><sub><b>Order & GST</b></sub></td>
-    <td></td>
+    <td align="center" width="25%"><img src="web/public/screenshots/app-substitute-offer.webp" alt="Substitute offer locked until a technician approves it" width="200" /><br/><sub><b>Technician approval</b></sub></td>
   </tr>
 </table>
 
-<sub>Real captures from the Android app, using demo data.</sub>
+<sub>Real captures from the Android app, using demo data. The <a href="web/">landing page</a> uses the same files.</sub>
 
 ---
 
@@ -268,6 +268,7 @@ Key endpoints: `POST /v1/requests` · `GET /v1/requests/incoming` · `POST /v1/r
 |---|---|
 | [`app/`](app/) | Expo / React Native mobile app (Expo Router). Screens in `app/src/app/`, shared code in `app/src/lib/`, components in `app/src/components/` |
 | [`backend/`](backend/) | Bun + Elysia API. Routes in `backend/src/modules/`, business logic in `backend/src/lib/`, schema in `backend/src/db/schema/` |
+| [`web/`](web/) | Next.js landing page with app and DataBridge screenshots and download links. Uses the app's Amber Minimal colors and Geist font |
 | [`DataBridge/`](DataBridge/) | Windows desktop client that syncs Excel inventory into the backend |
 | [`docs/`](docs/) | Problem statement, solution, and per-feature deep dives (AI/Smart Match, Substitute Finder, delivery, payments, recommendations, deploy…) |
 | `FEATURE-CHECKLIST.md` | Audited feature checklist — 71/71 done |
@@ -276,7 +277,7 @@ Key endpoints: `POST /v1/requests` · `GET /v1/requests/incoming` · `POST /v1/r
 
 ## 9. Run it locally
 
-Package manager is **Bun** everywhere. Run commands from inside `app/` or `backend/`, not the root.
+Package manager is **Bun** everywhere. Run commands from inside `app/`, `backend/` or `web/`, not the root.
 
 ### Backend (Docker-backed Postgres + Redis + Mailpit)
 
@@ -301,6 +302,14 @@ bunx expo start             # or: bunx expo run:android for a dev build
 ```
 
 > The app uses native modules (VisionCamera, on-device OCR/Whisper, push) that **Expo Go doesn't include** — use a development build (`bunx expo run:android` / `eas build --profile development`). EAS profiles (development / preview / production) are in `app/eas.json`.
+
+### Website
+
+```bash
+cd web
+bun install
+bun run dev                 # landing page on :3000 (Next.js picks another port if the API is using it)
+```
 
 Quality gates (also enforced in CI):
 
