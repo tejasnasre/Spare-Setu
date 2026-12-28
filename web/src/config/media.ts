@@ -14,45 +14,53 @@ export interface DataBridgeScreenshot {
 }
 
 /**
- * Swap `imageSrc` values here when replacing dummy placeholders with real
- * mobile app screenshots (e.g. `/screenshots/app-1.png`) and DataBridge
- * desktop captures (e.g. `/screenshots/databridge-1.png`).
+ * Real captures of the mobile app (demo data, 800x1785 WebP with transparent
+ * rounded corners). The repo README shows the same files, so keep the names
+ * when re-shooting a screen.
  */
 export const APP_FEATURE_SLIDES: AppFeatureSlide[] = [
+  {
+    id: "home-search",
+    headline:
+      "Search nearby spares by part number, voice, barcode, or photo, and track requests and orders from one home screen",
+    imageSrc: "/screenshots/app-home.webp",
+    imageAlt:
+      "Spare Setu home screen with search, part categories, and open request, offer, and order counts",
+  },
   {
     id: "request-ai",
     headline:
       "Raise a line-down request in under 60 seconds with a box photo or Hindi/Marathi voice note",
-    imageSrc: "/screenshots/app-1.svg",
-    imageAlt: "Spare Setu new part request and Snap & Speak screen",
+    imageSrc: "/screenshots/app-request.webp",
+    imageAlt: "Spare Setu part request form with Snap & Speak AI and Line down urgency selected",
   },
   {
     id: "smart-match",
     headline:
       "Alert the 5 best nearby suppliers first, matching SKF/FAG cross-references before auto-widening",
-    imageSrc: "/screenshots/app-2.svg",
-    imageAlt: "Spare Setu smart match and supplier quote comparison screen",
+    imageSrc: "/screenshots/app-offers.webp",
+    imageAlt: "Spare Setu request with three supplier offers showing price, distance, and pickup time",
   },
   {
     id: "scan-ocr",
     headline:
       "Scan barcodes, QR labels, and paper registers into digital stock with on-device PP-OCRv6",
-    imageSrc: "/screenshots/app-3.svg",
-    imageAlt: "Spare Setu barcode scan and PP-OCRv6 register intake screen",
+    imageSrc: "/screenshots/app-stock.webp",
+    imageAlt: "Spare Setu My stock screen with Scan labels, Read register, and Import CSV actions",
   },
   {
     id: "substitute",
     headline:
       "Check ISO bearing substitutes by bore, OD, width, and seal with mandatory technician approval",
-    imageSrc: "/screenshots/app-4.svg",
-    imageAlt: "Spare Setu bearing substitute dimension comparison screen",
+    imageSrc: "/screenshots/app-substitute.webp",
+    imageAlt: "Spare Setu substitute finder comparing bearing bore, outer diameter, width, and seal",
   },
   {
     id: "handover-gst",
     headline:
       "Verify delivery with a 6-digit handover code, live rider tracking, and GST-ready orders",
-    imageSrc: "/screenshots/app-5.svg",
-    imageAlt: "Spare Setu handover code, live delivery, and GST order screen",
+    imageSrc: "/screenshots/app-order.webp",
+    imageAlt: "Spare Setu order ready for pickup with status timeline, seller address, and GST total",
   },
 ];
 

@@ -58,7 +58,7 @@ export function AppFeaturesCarousel() {
           {/* Left: Auto-scrolling app screenshot carousel with fade reveal */}
           <div className="flex flex-col items-center lg:col-span-5">
             <div className="w-full max-w-[320px] rounded-[24px] border border-[var(--border)] bg-[var(--default)] p-3">
-              <div className="relative aspect-[1/2] w-full overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]">
+              <div className="relative aspect-[800/1785] w-full overflow-hidden rounded-[18px] border border-[var(--border)] bg-[var(--surface)]">
                 <Image
                   key={active.id}
                   src={active.imageSrc}
