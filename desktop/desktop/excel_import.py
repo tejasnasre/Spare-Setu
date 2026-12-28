@@ -611,7 +611,7 @@ class ExcelImportWidget(QWidget):
         help_head.addStretch(1)
 
         help_desc = QLabel(
-            "Test with sample workbooks in DataBridge/samples or adjust the header row if headers start below row 1."
+            "Test with sample workbooks in desktop/samples or adjust the header row if headers start below row 1."
         )
         help_desc.setObjectName("MutedText")
         help_desc.setWordWrap(True)

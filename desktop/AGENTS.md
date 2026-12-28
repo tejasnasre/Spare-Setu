@@ -4,7 +4,7 @@ Desktop Excel Inventory Synchronization application (Python 3.12+, PySide6, Open
 
 ## Stack & Commands
 
-Run all commands from inside `DataBridge/` using the local virtual environment (`.venv`).
+Run all commands from inside `desktop/` using the local virtual environment (`.venv`).
 
 - Create venv (if missing): `python -m venv .venv`
 - Install dependencies: `.\.venv\Scripts\python -m pip install -r requirements.txt`

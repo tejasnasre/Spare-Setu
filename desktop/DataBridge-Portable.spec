@@ -2,10 +2,10 @@
 
 
 a = Analysis(
-    ['D:/Projects/Spare-Setu/DataBridge/app.py'],
+    ['D:/Projects/Spare-Setu/desktop/app.py'],
     pathex=[],
     binaries=[],
-    datas=[('D:/Projects/Spare-Setu/DataBridge/samples/1_standard_spares_with_sku.xlsx', 'samples'), ('D:/Projects/Spare-Setu/DataBridge/samples/2_no_sku_ambiguous_headers.xlsx', 'samples')],
+    datas=[('D:/Projects/Spare-Setu/desktop/samples/1_standard_spares_with_sku.xlsx', 'samples'), ('D:/Projects/Spare-Setu/desktop/samples/2_no_sku_ambiguous_headers.xlsx', 'samples')],
     hiddenimports=['openpyxl.cell._writer'],
     hookspath=[],
     hooksconfig={},
@@ -35,5 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['D:/Projects/Spare-Setu/DataBridge/assets/databridge.ico'],
+    icon=['D:/Projects/Spare-Setu/desktop/assets/databridge.ico'],
 )

@@ -20,7 +20,7 @@ docs/inspiration/edukaan/
 __pycache__/
 *.py[cod]
 .pytest_cache/
-DataBridge/data/
-DataBridge/logs/
-DataBridge/build/
-DataBridge/installer_out/
+desktop/data/
+desktop/logs/
+desktop/build/
+desktop/installer_out/

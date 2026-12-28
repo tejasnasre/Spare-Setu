@@ -269,7 +269,7 @@ Key endpoints: `POST /v1/requests` · `GET /v1/requests/incoming` · `POST /v1/r
 | [`app/`](app/) | Expo / React Native mobile app (Expo Router). Screens in `app/src/app/`, shared code in `app/src/lib/`, components in `app/src/components/` |
 | [`backend/`](backend/) | Bun + Elysia API. Routes in `backend/src/modules/`, business logic in `backend/src/lib/`, schema in `backend/src/db/schema/` |
 | [`web/`](web/) | Next.js landing page with app and DataBridge screenshots and download links. Uses the app's Amber Minimal colors and Geist font |
-| [`DataBridge/`](DataBridge/) | Windows desktop client that syncs Excel inventory into the backend |
+| [`desktop/`](desktop/) | DataBridge, the Windows desktop client that syncs Excel inventory into the backend |
 | [`docs/`](docs/) | Problem statement, solution, and per-feature deep dives (AI/Smart Match, Substitute Finder, delivery, payments, recommendations, deploy…) |
 | `FEATURE-CHECKLIST.md` | Audited feature checklist — 71/71 done |
 
