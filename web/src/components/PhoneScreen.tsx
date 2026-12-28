@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { AppScreen } from "@/config/media";
 
-/** A real app capture in a thin bezel. The WebP already has rounded, transparent corners. */
+/** A real app capture in a boxy phone casing. The WebP corners are cut to match it. */
 export function PhoneScreen({
   screen,
   preload = false,

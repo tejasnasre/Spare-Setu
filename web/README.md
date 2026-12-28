@@ -26,5 +26,5 @@ bun run build
 
 - Match the app: amber accent, Geist, flat fills, 1px borders, no shadows. If the app palette changes, update `globals.css`.
 - Use real screenshots as the only imagery. Take app captures with demo data.
-- Full app screens are 800x1785 WebP with transparent rounded corners. The repo README uses the same files, so keep the names.
+- Full app screens are 800x1785 WebP with small transparent corners (56px on the 1280px capture), to fit the boxy phone casing in `landing.css`. The repo README uses the same files, so keep the names.
 - The demo video is a link because its owner has turned off playback on other websites.

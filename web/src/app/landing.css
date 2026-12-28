@@ -103,10 +103,29 @@ h2 {
 }
 
 /* Screenshots */
+/* Boxy, Samsung-style casing: tight corners, thin even bezel, keys on the right. */
 .phone {
-  padding: 1.9%;
-  border-radius: 18% / 8.2%;
+  position: relative;
+  padding: 2%;
+  border-radius: 6.2% / 2.8%;
   background: #171717;
+}
+.phone::before,
+.phone::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 100%;
+  inline-size: 1%;
+  border-radius: 0 2px 2px 0;
+  background: #171717;
+}
+.phone::before {
+  inset-block-start: 17%;
+  block-size: 12%;
+}
+.phone::after {
+  inset-block-start: 33%;
+  block-size: 7%;
 }
 .phone img {
   display: block;
@@ -115,6 +134,10 @@ h2 {
 }
 [data-theme="dark"] .phone {
   outline: 1px solid #525252;
+}
+[data-theme="dark"] .phone::before,
+[data-theme="dark"] .phone::after {
+  background: #525252;
 }
 .crop {
   display: block;

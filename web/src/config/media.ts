@@ -1,6 +1,6 @@
 /**
  * Real captures of the Android app with demo data. Full screens are 800x1785
- * WebP with transparent rounded corners. The repo README shows the same files,
+ * WebP with small transparent corners. The repo README shows the same files,
  * so keep the names when re-shooting a screen.
  */
 export interface AppScreen {
