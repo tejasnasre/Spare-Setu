@@ -49,7 +49,10 @@ export function DataBridge() {
         <button type="button" className="icon-button" onClick={() => dialog.current?.close()} aria-label="Close screenshot">
           <X size={20} />
         </button>
-        <Image src={shot.imageSrc} alt={shot.imageAlt} width={shot.width} height={shot.height} />
+        {/* Wider than a phone on purpose, so the text is readable. Scrolls sideways. */}
+        <div className="lightbox-scroll" tabIndex={0} role="group" aria-label="Screenshot, scroll to see all of it">
+          <Image src={shot.imageSrc} alt={shot.imageAlt} width={shot.width} height={shot.height} />
+        </div>
       </dialog>
     </section>
   );

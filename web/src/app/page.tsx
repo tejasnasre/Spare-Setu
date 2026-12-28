@@ -3,6 +3,7 @@ import { Downloads } from "@/components/Downloads";
 import { Footer } from "@/components/Footer";
 import { Opening } from "@/components/Opening";
 import { OrderSteps } from "@/components/OrderSteps";
+import { SiteBar } from "@/components/SiteBar";
 import {
   DemoVideo,
   PrivateSellers,
@@ -15,8 +16,9 @@ import {
 export default function Home() {
   return (
     <>
-      <Opening />
+      <SiteBar />
       <main>
+        <Opening />
         <Problem />
         <OrderSteps />
         <SubstituteCheck />
