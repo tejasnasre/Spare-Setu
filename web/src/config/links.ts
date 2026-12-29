@@ -16,7 +16,7 @@ export const SITE_LINKS = {
   youtubeVideoUrl: "https://youtu.be/p_SFswUFSUg",
   appDownload: {
     label: "Download the app",
-    url: "https://github.com/tejasnasre/Spare-Setu/releases/download/mobile-app-android/Spare-Setu.apk",
+    url: "https://github.com/tejasnasre/Spare-Setu/releases/download/new-apk/application-3f9a73c1-928f-41d8-9f67-64c04213f9d1.apk",
     platform: "APK for Android 10 or newer",
   } satisfies DownloadConfig,
   dataBridgeDownload: {
