@@ -25,3 +25,13 @@ export const SITE_LINKS = {
     platform: "For 64-bit Windows 10 or 11",
   } satisfies DownloadConfig,
 } as const;
+
+/** Shared demo accounts on production. Public on purpose: never list staff (admin, verifier) accounts here. */
+export const TEST_LOGINS = {
+  password: "YourPass123",
+  accounts: [
+    { role: "Factory owner", email: "rajesh@hingnaworks.test" },
+    { role: "Parts dealer", email: "amit@nagpurbearings.test" },
+    { role: "Repair shop", email: "manoj@motorrepair.test" },
+  ],
+} as const;

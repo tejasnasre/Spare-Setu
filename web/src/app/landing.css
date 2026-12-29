@@ -550,6 +550,27 @@ h2 {
 .downloads p {
   font-size: 1rem;
 }
+.test-logins {
+  grid-column: 1 / -1;
+  padding-block-start: 2rem;
+  border-block-start: 1px solid rgb(0 0 0 / 0.25);
+}
+.test-logins dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.25rem 2rem;
+  margin-block: 1.25rem;
+}
+.test-logins dt {
+  font-size: 1rem;
+}
+.test-logins dd {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 
 .footer {
   display: flex;

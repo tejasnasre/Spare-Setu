@@ -1,4 +1,4 @@
-import { SITE_LINKS } from "@/config/links";
+import { SITE_LINKS, TEST_LOGINS } from "@/config/links";
 
 export function Downloads() {
   const { appDownload, dataBridgeDownload } = SITE_LINKS;
@@ -19,6 +19,22 @@ export function Downloads() {
             {dataBridgeDownload.label}
           </a>
           <p>{dataBridgeDownload.platform}. Reads .xlsx and .xlsm files.</p>
+        </div>
+        <div className="test-logins">
+          <h3>Try it with a test login</h3>
+          <dl>
+            {TEST_LOGINS.accounts.map(({ role, email }) => (
+              <div key={email}>
+                <dt>{role}</dt>
+                <dd>{email}</dd>
+              </div>
+            ))}
+            <div>
+              <dt>Password for all three</dt>
+              <dd>{TEST_LOGINS.password}</dd>
+            </div>
+          </dl>
+          <p>Everyone shares these accounts, so don’t enter real business details.</p>
         </div>
       </div>
     </section>
